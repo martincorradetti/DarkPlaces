@@ -1,0 +1,24 @@
+[package]
+name = "dp-ffi"
+description = "C ABI of the engine modules that have been migrated to Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# staticlib is what the engine links; rlib lets dp-oracle call the exports.
+crate-type = ["staticlib", "rlib"]
+
+# One feature per replaced C file, named after it. The makefile enables exactly
+# the ones whose object files it leaves out of the link.
+[features]
+default = ["com_crc16"]
+com_crc16 = ["dep:dp-hash"]
+
+[dependencies]
+dp-hash = { path = "../dp-hash", optional = true }
+
+[lints]
+workspace = true

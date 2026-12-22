@@ -17,6 +17,7 @@ LIB_SND_NULL=
 ###### Common objects and flags #####
 
 # Common objects
+# OBJ_MIGRATED, set in each makefile, holds the ones that also exist in Rust
 OBJ_COMMON= \
 	bih.o \
 	crypto.o \
@@ -39,7 +40,6 @@ OBJ_COMMON= \
 	clvm_cmds.o \
 	cmd.o \
 	collision.o \
-	com_crc16.o \
 	com_ents.o \
 	com_ents4.o \
 	com_game.o \
@@ -117,7 +117,8 @@ OBJ_COMMON= \
 	view.o \
 	wad.o \
 	world.o \
-	zone.o
+	zone.o \
+	$(OBJ_MIGRATED)
 
 OBJ_MENU= \
 	menu.o \

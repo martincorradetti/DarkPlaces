@@ -84,6 +84,24 @@ else
 	OBJ_VIDEO_CAPTURE=
 endif
 
+# C files that have a Rust replacement in rust/, see rust/README.md
+#   DP_RUST=disabled          build all of them from C (default)
+#   DP_RUST=enabled           use every Rust replacement
+#   DP_RUST="com_crc16 ..."   use only the ones listed
+DP_RUST?=disabled
+MIGRATED=com_crc16
+ifeq ($(DP_RUST), disabled)
+	RUST_MODULES=
+else ifeq ($(DP_RUST), enabled)
+	RUST_MODULES=$(MIGRATED)
+else
+	RUST_MODULES=$(filter $(DP_RUST),$(MIGRATED))
+endif
+ifneq ($(filter-out disabled enabled $(MIGRATED),$(DP_RUST)),)
+$(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED),$(DP_RUST))', choose from: $(MIGRATED))
+endif
+OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
+
 # Linux configuration
 ifeq ($(DP_MAKE_TARGET), linux)
 	OBJ_ICON=
@@ -385,11 +403,38 @@ CFLAGS_NET=
 
 ##### GNU Make specific definitions #####
 
-DO_LD=$(CC) -o ../../../$@ $^ $(LDFLAGS)
+DO_LD=$(CC) -o ../../../$@ $(filter-out %.stamp,$^) $(LDFLAGS)
 
 
 ##### Definitions shared by all makefiles #####
 include makefile.inc
+
+
+##### Rust replacements for C files #####
+ifeq ($(LEVEL), 2)
+EXES=$(EXE_SV) $(EXE_SDL) $(EXE_WASM) $(EXE_WASMJS) $(EXE_SVNEXUIZ) $(EXE_SDLNEXUIZ)
+
+ifneq ($(strip $(RUST_MODULES)),)
+CARGO?=cargo
+LIB_RUST=rust-target/release/libdp_ffi.a
+
+# cargo decides what is out of date, and leaves the library alone if nothing is
+.PHONY: cargo-build
+$(LIB_RUST): cargo-build ;
+cargo-build:
+	+cd ../../../rust && $(CARGO) build --release --locked --package dp-ffi \
+		--target-dir '$(CURDIR)/rust-target' \
+		--no-default-features --features '$(RUST_MODULES)'
+
+$(EXES): $(LIB_RUST)
+endif
+
+# Relink when the selection changes, because then no object file has to be newer
+ifneq ($(file <rust-modules.stamp),$(RUST_MODULES))
+$(file >rust-modules.stamp,$(RUST_MODULES))
+endif
+$(EXES): $(wildcard rust-modules.stamp)
+endif
 
 
 ##### Dependency files #####

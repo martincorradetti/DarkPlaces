@@ -1,0 +1,43 @@
+//! Compiles the original C files under different symbol names, so that a test
+//! can call the C and the Rust version of a function side by side.
+
+use std::path::Path;
+
+/// Each migrated C file with the symbols it exports.
+const FILES: &[(&str, &[&str])] = &[(
+    "com_crc16.c",
+    &[
+        "CRC_Block",
+        "CRC_Block_CaseInsensitive",
+        "COM_BlockSequenceCRCByteQW",
+    ],
+)];
+
+fn main() {
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut build = cc::Build::new();
+    // The flags of the engine's release build (OPTIM_RELEASE in makefile.inc),
+    // since they decide how floating point code behaves.
+    build
+        .include(&engine)
+        .no_default_flags(true)
+        .flag("-O3")
+        .flag("-fno-math-errno")
+        .flag("-fno-trapping-math")
+        .flag("-fPIC")
+        .flag("-D_FILE_OFFSET_BITS=64")
+        .flag("-D__KERNEL_STRICT_NAMES")
+        .warnings(false);
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
+        build.flag("-mno-avx");
+    }
+    for (file, symbols) in FILES {
+        let path = engine.join(file);
+        println!("cargo::rerun-if-changed={}", path.display());
+        build.file(path);
+        for symbol in *symbols {
+            build.define(symbol, format!("c_{symbol}").as_str());
+        }
+    }
+    build.compile("dp_original_c");
+}
