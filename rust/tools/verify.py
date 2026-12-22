@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Check a migration step before committing it.
+
+    rust/tools/verify.py                 every check, in the order below
+    rust/tools/verify.py rust link       only some of them
+    rust/tools/verify.py --write-status  also record the result in BUILD_STATUS.md
+
+Checks:
+    lists        makefile, BSDmakefile, dp-ffi and oracle name the same C files
+    rust         formatting, lints and unit tests of the Rust crates
+    compile      every C file and the Rust library, for both values of DP_RUST
+    link         server and client, for both; Rust exports what the C file did
+    equivalence  Rust against the original C functions, called side by side
+    runtime      both servers and both clients run a generated map (rust/smoke)
+    clean        a build from scratch, of tracked files only, gives the same objects
+    bench        Rust against C; reported, never a failure
+
+"compile" and "link" build in the working tree and reuse what is up to date.
+"clean" then catches stale objects and files that were never added to git.
+A check that can't run on this machine is reported as "not run", never as passed,
+and makes the script fail. Linux only.
+"""
+
+import argparse
+import datetime
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RUST = ROOT / "rust"
+OUT = ROOT / "build-obj" / "verify"
+STATUS = ROOT / "BUILD_STATUS.md"
+CONFIGS = ("disabled", "enabled")
+SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
+TARGETS = ("sv-release", "sdl-release")
+# Exported by the C file, deliberately absent from Rust, and used by nothing.
+NOT_REPLACED = {"mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"}}
+SLOWER = 10  # percent
+
+
+class Failed(Exception):
+    pass
+
+
+class NotRun(Exception):
+    pass
+
+
+def run(*command, cwd=ROOT, env=None):
+    """Runs a command, returns its output, and raises Failed with the end of it."""
+    done = subprocess.run([str(c) for c in command], cwd=cwd, env={**os.environ, **(env or {})},
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    if done.returncode:
+        lines = done.stdout.splitlines()
+        # A parallel make can print a lot after the message that matters.
+        errors = [line for line in lines if re.search(r"error|undefined reference|\*\*\*", line, re.I)
+                  and "-Wall" not in line]
+        raise Failed("\n".join([f"$ {' '.join(map(str, command))}", *errors[:20], "...", *lines[-15:]]))
+    return done.stdout
+
+
+def make(config, *arguments, cwd=ROOT):
+    return run("make", f"-j{os.cpu_count()}", *TARGETS, f"DP_RUST={config}", "STRIP=:",
+               f"CC={os.environ.get('CC', 'cc')} -Werror", *arguments, cwd=cwd)
+
+
+def migrated():
+    return re.search(r"^MIGRATED=(.*)$", (ROOT / "makefile").read_text(), re.M)[1].split()
+
+
+def objects(tree, executable):
+    return tree / "build-obj" / "release" / executable
+
+
+def check_lists():
+    names = set(migrated())
+    bsd = re.search(r"^OBJ_MIGRATED=(.*)$", (ROOT / "BSDmakefile").read_text(), re.M)[1]
+    features = re.search(r"^\[features\]\n(.*?)\n\n", (RUST / "crates/dp-ffi/Cargo.toml").read_text(), re.M | re.S)[1]
+    oracle = (RUST / "oracle/build.rs").read_text()
+    for place, found in {
+        "BSDmakefile": {name.removesuffix(".o") for name in bsd.split()},
+        "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default"},
+        "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
+        "oracle/build.rs": set(re.findall(r'"(\w+)\.c"', oracle)),
+    }.items():
+        if found != names:
+            raise Failed(f"{place} differs from MIGRATED in the makefile: {', '.join(sorted(found ^ names))}")
+    listed = set(re.findall(r"\b(\w+)\.o\b", (ROOT / "makefile.inc").read_text().split("OBJ_MENU=")[0]))
+    if listed & names:
+        raise Failed(f"still in OBJ_COMMON in makefile.inc: {', '.join(sorted(listed & names))}")
+    missing = [name for name in names if not (ROOT / f"{name}.c").exists()]
+    if missing:
+        raise Failed(f"no original C file for {', '.join(missing)}")
+    return f"{len(names)} migrated files"
+
+
+def check_rust():
+    passed = 0
+    for directory in (RUST, RUST / "oracle"):
+        run("cargo", "fmt", "--check", cwd=directory)
+        run("cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings", cwd=directory)
+    out = run("cargo", "test", "--locked", cwd=RUST)
+    passed = sum(map(int, re.findall(r"(\d+) passed", out)))
+    return f"no warnings, {passed} unit tests"
+
+
+def check_compile():
+    for config in CONFIGS:
+        # The link command is replaced by one that does nothing.
+        make(config, "DO_LD=:")
+    count = sum(len(list(objects(ROOT, executable).glob("*.o"))) for executable in (SERVER, CLIENT))
+    return f"{count} objects, no warnings, and the Rust library"
+
+
+def check_link():
+    names = migrated()
+    for config in CONFIGS:
+        out = make(config)
+        (OUT / config).mkdir(parents=True, exist_ok=True)
+        for executable in (SERVER, CLIENT):
+            link = [line for line in out.splitlines() if f"-o ../../../{executable} " in line and "builddate.c" in line]
+            if config == "enabled" or link:  # nothing to link when up to date
+                words = {Path(word).name for word in link[-1].split()} if link else set()
+                expected = {f"{name}.o" for name in names}
+                if words & expected != (expected if config == "disabled" else set()):
+                    raise Failed(f"{executable}, DP_RUST={config}: the link command has the wrong objects")
+                if ("libdp_ffi.a" in words) != (config == "enabled"):
+                    raise Failed(f"{executable}, DP_RUST={config}: wrong use of the Rust library")
+            shutil.copy2(ROOT / executable, OUT / config / executable)
+    # A function that only one platform or build uses would go unnoticed otherwise.
+    library = objects(ROOT, SERVER) / "rust-target/release/libdp_ffi.a"
+    exported = symbols(library)
+    for name in names:
+        missing = symbols(objects(ROOT, SERVER) / f"{name}.o") - exported - NOT_REPLACED.get(name, set())
+        if missing:
+            raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but the Rust library doesn't")
+    return "server and client, both configurations"
+
+
+def symbols(path):
+    out = subprocess.run(["nm", "-g", "--defined-only", str(path)], capture_output=True, text=True, check=True).stdout
+    return set(re.findall(r"^[0-9a-f]+ [A-Z] (\S+)$", out, re.M))
+
+
+def check_equivalence():
+    out = run("cargo", "test", "--locked", "--release", "--", "--include-ignored", cwd=RUST / "oracle")
+    return f"{sum(map(int, re.findall(r'(\d+) passed', out)))} differential tests"
+
+
+def check_runtime():
+    binaries = {executable: [OUT / config / executable for config in CONFIGS] for executable in (SERVER, CLIENT)}
+    if not all(path.exists() for paths in binaries.values() for path in paths):
+        raise NotRun("run the link check first")
+    if not (shutil.which("fteqcc") or shutil.which("fteqcc64")):
+        raise NotRun("needs fteqcc")
+    smoke = [sys.executable, RUST / "smoke/smoke.py"]
+    display = shutil.which("xvfb-run")
+    with ThreadPoolExecutor() as pool:
+        server = pool.submit(run, *smoke, *binaries[SERVER])
+        client = display and pool.submit(run, display, "-a", "-s", "-screen 0 1024x768x24", *smoke, "--client",
+                                         "--screenshots", OUT / "screenshots", *binaries[CLIENT])
+    server = server.result().splitlines()[-1]
+    if not client:
+        raise NotRun(f"server {server}, but the client needs xvfb-run")
+    client = client.result().splitlines()[-1]
+    return f"server {server}; client {client}"
+
+
+def check_clean():
+    with tempfile.TemporaryDirectory(prefix="dp-clean-") as tmp:
+        tree = Path(tmp)
+        files = run("git", "ls-files", "-z").split("\0")
+        for name in filter(None, files):
+            if (ROOT / name).is_file():
+                (tree / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / name, tree / name)
+        # C objects don't depend on DP_RUST, so the second build only adds Rust.
+        for config in CONFIGS:
+            make(config, cwd=tree)
+        compared, stale = 0, []
+        for executable in (SERVER, CLIENT):
+            for fresh in sorted(objects(tree, executable).glob("*.o")):
+                used = objects(ROOT, executable) / fresh.name
+                if used.exists():
+                    compared += 1
+                    if used.read_bytes() != fresh.read_bytes():
+                        stale.append(f"{executable}/{fresh.name}")
+        if stale:
+            raise Failed(f"stale objects in build-obj: {', '.join(stale)}")
+    return f"built from tracked files; {compared} objects compared, none stale"
+
+
+def check_bench():
+    out = run("cargo", "bench", "--locked", cwd=RUST / "oracle")
+    lines = [line for line in out.splitlines() if re.search(r"C .* ns .*Rust .* ns", line)]
+    (OUT / "bench.txt").parent.mkdir(parents=True, exist_ok=True)
+    (OUT / "bench.txt").write_text("\n".join(lines) + "\n")
+    slow = [re.sub(r"\s{2,}.*\s", " ", line) for line in lines if float(line.split()[-1].rstrip("%")) > SLOWER]
+    return f"{len(lines)} benchmarks, " + (f"over {SLOWER}% slower: {', '.join(slow)}" if slow
+                                            else f"none over {SLOWER}% slower")
+
+
+CHECKS = {name.removeprefix("check_"): function for name, function in list(globals().items())
+          if name.startswith("check_")}
+
+
+def write_status(results):
+    version = lambda *command: run(*command).splitlines()[0]
+    table = [f"Last full local run: {datetime.date.today()}, {os.uname().machine} Linux, "
+             f"{version(os.environ.get('CC', 'cc').split()[0], '--version')}, {version('rustc', '--version')}.", "",
+             "| Check | Result | Detail |", "|---|---|---|"]
+    table += [f"| {name} | {state} | {detail.splitlines()[0]} |" for name, state, detail in results]
+    begin, end = "<!-- verify.py begin -->", "<!-- verify.py end -->"
+    text = STATUS.read_text()
+    head, rest = text.split(begin)
+    STATUS.write_text(head + begin + "\n" + "\n".join(table) + "\n" + end + rest.split(end)[1])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--write-status", action="store_true")
+    parser.add_argument("checks", nargs="*", metavar="check", help=", ".join(CHECKS))
+    args = parser.parse_args()
+    unknown = set(args.checks) - set(CHECKS)
+    if unknown:
+        parser.error(f"unknown check: {', '.join(unknown)}")
+    if args.write_status and args.checks:
+        parser.error("--write-status records a full run, so don't name checks")
+
+    results = []
+    for name in args.checks or CHECKS:
+        start = time.monotonic()
+        try:
+            state, detail = "passed", CHECKS[name]()
+        except Failed as error:
+            state, detail = "FAILED", str(error)
+        except NotRun as error:
+            state, detail = "not run", str(error)
+        print(f"{name:<12} {state:<8} {time.monotonic() - start:5.0f} s  {detail}", flush=True)
+        results.append((name, state, detail))
+        # Nothing after a failed build says anything about the current source.
+        if state == "FAILED" and name in ("lists", "compile", "link"):
+            break
+    if args.write_status:
+        write_status(results)
+    if len(results) < len(args.checks or CHECKS) or any(state != "passed" for _, state, _ in results):
+        sys.exit("\nNot verified. Don't commit this migration.")
+
+
+if __name__ == "__main__":
+    main()
