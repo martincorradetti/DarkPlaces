@@ -1,6 +1,6 @@
 # Roadmap
 
-DarkPlaces is moving from C to Rust inside the existing engine, one file at a time, on the `rust-migration` branch. The engine builds and runs after every commit. Current state is in [PROGRESS.md](PROGRESS.md).
+DarkPlaces is moving from C to Rust inside the existing engine, one file at a time, on the `rust-migration` branch. The engine builds and runs after every commit. Current state is in [PROGRESS.md](PROGRESS.md) and [BUILD_STATUS.md](../../BUILD_STATUS.md).
 
 This replaces the earlier plan for a separate engine written from scratch.
 
@@ -10,6 +10,7 @@ This replaces the earlier plan for a separate engine written from scratch.
 - Results must equal the C file's, bit for bit for floating point. Any intended difference is written down.
 - `unsafe` stays in `dp-ffi`. The logic goes in crates that forbid it.
 - The interface is redesigned for Rust. Only the outer layer keeps the C signatures.
+- Both configurations must pass `rust/tools/verify.py` before a commit, and GitHub's Linux and Windows checks before the next file is started. A broken build stops the migration until it is fixed.
 - The C file stays, and stays the default, until its replacement is validated.
 
 ## A replacement is validated when

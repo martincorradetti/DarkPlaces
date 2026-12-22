@@ -61,7 +61,7 @@ def run(*command, cwd=ROOT, env=None):
         lines = done.stdout.splitlines()
         # A parallel make can print a lot after the message that matters.
         errors = [line for line in lines if re.search(r"error|undefined reference|\*\*\*", line, re.I)
-                  and "-Wall" not in line]
+                  and " -W" not in line]
         raise Failed("\n".join([f"$ {' '.join(map(str, command))}", *errors[:20], "...", *lines[-15:]]))
     return done.stdout
 

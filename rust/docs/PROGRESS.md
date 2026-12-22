@@ -21,15 +21,7 @@ Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 a
 
 ## Engine checks
 
-- Release builds of the client and the dedicated server link with all three replacements, and with none.
-- The dedicated server gives identical output in both builds on the generated map: 400 traces, 126 brushes, a bouncing entity, hashes from QuakeC, and signed rcon commands.
-- Changing one comparison in the polygon code makes both the comparison tests and this check fail.
-
-Not checked:
-
-- The client was linked but not run; there is no GPU here.
-- No real game, map or mod was used.
-- `BSDmakefile` was edited but not run. Rust builds on macOS, Windows and WebAssembly were not tried.
+Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). In short, the server and the client build, run and behave the same with and without the replacements, on Linux and Windows, on a generated map. No real game, map, mod or graphics driver was used.
 
 ## Intended differences from C
 
@@ -39,7 +31,7 @@ Not checked:
 
 ## Next
 
-`curves.c`, then `svbsp.c`, which can call the Rust polygon code directly, then `bih.c`.
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `curves.c`, then `svbsp.c`, which can call the Rust polygon code directly, then `bih.c`.
 
 ## Reproducing the analysis
 

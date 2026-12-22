@@ -1,0 +1,74 @@
+# Build status
+
+State of the `rust-migration` branch in its two configurations:
+
+- `DP_RUST=disabled`: the original C files. This is the default.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `com_crc16.c`, `mdfour.c`, `polygon.c`.
+
+Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
+
+## What each level means
+
+| Level | What a pass shows | What it doesn't show |
+|---|---|---|
+| Compiled | Every C file and the Rust library compile | That they fit together |
+| Linked | Server and client link, without the replaced C files | That they start |
+| Equivalent | Each Rust function returns the same as the C function, bit for bit for floating point, on the tested inputs | That the engine calls it correctly |
+| Run | The engine loads a map and behaves the same in both configurations | That real games work: the map is generated and small |
+
+## Platforms
+
+| Platform | `DP_RUST` | Compiled | Linked | Equivalent | Server run | Client run |
+|---|---|---|---|---|---|---|
+| Linux x86-64, GCC 13 | disabled | yes | yes | reference | yes | yes, software OpenGL |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot |
+| Windows x86-64, MSYS2 UCRT64, GCC 16 | disabled | yes | yes | reference | yes | yes, software OpenGL |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot |
+| Windows x86-64, cross-compiled on Linux with MinGW | both | yes | yes | not run | not run | not run |
+| Windows, Visual Studio project | disabled | not tried | | | | |
+| | enabled | not supported | | | | |
+| macOS, WebAssembly, 32-bit, ARM | both | not tried | | | | |
+| BSD | both | no, see below | | | | |
+
+The first two platforms are checked on every push, always from a fresh checkout and without caches. The cross-compiled build was checked by hand on 2026-12-22.
+
+## Last local verification
+
+<!-- verify.py begin -->
+Last full local run: 2026-12-22, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.97.0 (2d8144b78 2026-07-07).
+
+| Check | Result | Detail |
+|---|---|---|
+| lists | passed | 3 migrated files |
+| rust | passed | no warnings, 9 unit tests |
+| compile | passed | 218 objects, no warnings, and the Rust library |
+| link | passed | server and client, both configurations |
+| equivalence | passed | 14 differential tests |
+| runtime | passed | server identical: 455 lines; client identical: 407 lines and the screenshot |
+| clean | passed | built from tracked files; 218 objects compared, none stale |
+| bench | passed | 15 benchmarks, none over 10% slower |
+<!-- verify.py end -->
+
+Written by `rust/tools/verify.py --write-status`.
+
+## Test coverage
+
+| C file | Differential tests | Benchmarks | Reached by the runtime test |
+|---|---|---|---|
+| `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
+| `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
+| `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
+
+The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
+
+It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
+
+Not covered by any test: sound, input, menus, demos, saved games, network play between two machines, real game data, real graphics drivers.
+
+## Unresolved issues
+
+1. No replacement has been tried in a real game, so C stays the default.
+2. `BSDmakefile` can't be used: it includes `makefile.inc`, which has GNU make conditionals. This is also the case in `master`. GNU make on BSD is untested.
+3. The Visual Studio project builds C only.
+4. The Windows build has compiler warnings about unused variables from GCC 16, so only the Linux build treats warnings as errors.
+5. macOS ships GNU make 3.81. It lacks a function that the makefile uses to notice changed compiler flags or a changed `DP_RUST`, so run `make clean` there after changing either.
