@@ -1,0 +1,195 @@
+# Every job starts from a fresh checkout, without caches, so each push is also a
+# clean build. The job names say what a green tick means: "Compile and link"
+# says nothing about behaviour, "Equivalence" compares functions in isolation,
+# and "Runtime" runs the engine. rust/tools/verify.py does the same locally.
+name: Rust migration
+
+on:
+  push:
+    branches:
+      - rust-migration
+      - 'claude/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Every push to rust-migration gets a result of its own.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/rust-migration' }}
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  linux-build:
+    name: Compile and link / Linux / DP_RUST=${{ matrix.rust }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: [disabled, enabled]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libsdl2-dev libjpeg-dev zlib1g-dev
+      - name: Compile
+        run: make -j"$(nproc)" sv-release sdl-release DP_RUST=${{ matrix.rust }} CC="cc -Werror" STRIP=true DO_LD=true
+      - name: Link
+        run: make -j"$(nproc)" sv-release sdl-release DP_RUST=${{ matrix.rust }} CC="cc -Werror" STRIP=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.rust }}
+          path: |
+            darkplaces-dedicated
+            darkplaces-sdl
+
+  linux-equivalence:
+    name: Equivalence / Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: File lists agree
+        run: rust/tools/verify.py lists
+      - name: Format, lints and unit tests
+        run: rust/tools/verify.py rust
+      - name: Rust against the original C functions
+        run: rust/tools/verify.py equivalence
+      # Timings on shared machines are too noisy to fail on.
+      - name: Benchmarks
+        run: |
+          rust/tools/verify.py bench
+          { echo '```'; cat build-obj/verify/bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  linux-runtime:
+    name: Runtime / Linux
+    needs: linux-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            fteqcc xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libsdl2-2.0-0 libjpeg-turbo8
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: linux-*
+      - run: chmod +x linux-*/darkplaces-*
+      - name: Dedicated server
+        run: python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated
+      - name: Client
+        run: |
+          xvfb-run -a -s "-screen 0 1024x768x24" python3 rust/smoke/smoke.py --client --screenshots screenshots \
+            linux-disabled/darkplaces-sdl linux-enabled/darkplaces-sdl
+      # fteqcc isn't packaged for Windows, so the Windows job gets its data here.
+      - name: Write game data
+        run: python3 rust/smoke/smoke.py --write-data smoke-data
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smoke-data
+          path: smoke-data
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-linux
+          path: screenshots
+          if-no-files-found: ignore
+
+  windows-build:
+    name: Compile and link / Windows / DP_RUST=${{ matrix.rust }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: [disabled, enabled]
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-SDL2
+      - name: Compile
+        run: make -j"$(nproc)" sv-release sdl-release DP_MAKE_TARGET=mingw DP_LINK_JPEG=dlopen DP_RUST=${{ matrix.rust }} CC=gcc STRIP=true DO_LD=true
+      - name: Link
+        run: make -j"$(nproc)" sv-release sdl-release DP_MAKE_TARGET=mingw DP_LINK_JPEG=dlopen DP_RUST=${{ matrix.rust }} CC=gcc STRIP=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.rust }}
+          path: |
+            darkplaces-dedicated.exe
+            darkplaces-sdl.exe
+
+  windows-equivalence:
+    name: Equivalence / Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-rust
+      - name: Rust against the original C functions
+        run: cd rust/oracle && cargo test --locked --release -- --include-ignored
+
+  windows-runtime:
+    name: Runtime / Windows
+    needs: [windows-build, linux-runtime]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          # Mesa brings a software OpenGL, which the runner doesn't have.
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-mesa
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '{windows-*,smoke-data}'
+      - name: Dedicated server
+        run: |
+          python rust/smoke/smoke.py --data smoke-data \
+            windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated.exe
+      - name: Client
+        run: |
+          for build in disabled enabled; do
+            cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll windows-$build/
+          done
+          GALLIUM_DRIVER=llvmpipe python rust/smoke/smoke.py --client --data smoke-data --screenshots screenshots \
+            windows-disabled/darkplaces-sdl.exe windows-enabled/darkplaces-sdl.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-windows
+          path: screenshots
+          if-no-files-found: ignore
