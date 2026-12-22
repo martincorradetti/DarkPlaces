@@ -41,7 +41,7 @@ DP_VIDEO_CAPTURE?=enabled
 .endif
 
 # The Rust replacements for these can only be selected in the GNU makefile
-OBJ_MIGRATED=com_crc16.o mdfour.o
+OBJ_MIGRATED=com_crc16.o mdfour.o polygon.o
 
 # X11 libs
 UNIX_X11LIBPATH=/usr/X11R6/lib

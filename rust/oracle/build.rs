@@ -17,6 +17,17 @@ const FILES: &[(&str, &[&str])] = &[
         "mdfour.c",
         &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],
     ),
+    (
+        "polygon.c",
+        &[
+            "PolygonF_QuadForPlane",
+            "PolygonD_QuadForPlane",
+            "PolygonF_Clip",
+            "PolygonD_Clip",
+            "PolygonF_Divide",
+            "PolygonD_Divide",
+        ],
+    ),
 ];
 
 fn main() {

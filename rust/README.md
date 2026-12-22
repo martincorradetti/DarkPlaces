@@ -15,6 +15,7 @@ engine and needs no `make clean`. It has only been tested on x86-64 Linux.
 | Path | Contents |
 | --- | --- |
 | `crates/dp-hash` | CRC-16 and MD4. No `unsafe`, no dependencies. |
+| `crates/dp-geometry` | Convex polygon splitting. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map in the dedicated server. |

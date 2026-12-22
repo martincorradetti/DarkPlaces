@@ -14,7 +14,7 @@ use crate::raw;
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn CRC_Block(data: *const u8, size: usize) -> u16 {
     // SAFETY: same contract as this function.
-    crc16::checksum(unsafe { raw::bytes(data, size) })
+    crc16::checksum(unsafe { raw::slice(data, size) })
 }
 
 /// CRC-16 of a block of memory, ignoring ASCII case.
@@ -25,7 +25,7 @@ pub unsafe extern "C" fn CRC_Block(data: *const u8, size: usize) -> u16 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn CRC_Block_CaseInsensitive(data: *const u8, size: usize) -> u16 {
     // SAFETY: same contract as this function.
-    crc16::checksum_ignore_ascii_case(unsafe { raw::bytes(data, size) })
+    crc16::checksum_ignore_ascii_case(unsafe { raw::slice(data, size) })
 }
 
 /// Check byte of a QuakeWorld move command.
@@ -41,5 +41,5 @@ pub unsafe extern "C" fn COM_BlockSequenceCRCByteQW(
 ) -> u8 {
     let length = raw::length(length).min(crc16::QUAKEWORLD_BLOCK_MAX);
     // SAFETY: the length is within what the caller guarantees.
-    crc16::quakeworld_check_byte(unsafe { raw::bytes(base, length) }, sequence)
+    crc16::quakeworld_check_byte(unsafe { raw::slice(base, length) }, sequence)
 }

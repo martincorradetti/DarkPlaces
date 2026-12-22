@@ -27,6 +27,84 @@ pub mod mdfour {
     }
 }
 
+/// `polygon.c`
+pub mod polygon {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_PolygonF_QuadForPlane(
+            out: *mut f32,
+            nx: f32,
+            ny: f32,
+            nz: f32,
+            dist: f32,
+            size: f32,
+        );
+        pub fn c_PolygonF_Clip(
+            n: c_int,
+            points: *const f32,
+            nx: f32,
+            ny: f32,
+            nz: f32,
+            dist: f32,
+            epsilon: f32,
+            max: c_int,
+            out: *mut f32,
+        ) -> c_int;
+        pub fn c_PolygonF_Divide(
+            n: c_int,
+            points: *const f32,
+            nx: f32,
+            ny: f32,
+            nz: f32,
+            dist: f32,
+            epsilon: f32,
+            front_max: c_int,
+            front: *mut f32,
+            front_count: *mut c_int,
+            back_max: c_int,
+            back: *mut f32,
+            back_count: *mut c_int,
+            on_count: *mut c_int,
+        );
+        pub fn c_PolygonD_QuadForPlane(
+            out: *mut f64,
+            nx: f64,
+            ny: f64,
+            nz: f64,
+            dist: f64,
+            size: f64,
+        );
+        pub fn c_PolygonD_Clip(
+            n: c_int,
+            points: *const f64,
+            nx: f64,
+            ny: f64,
+            nz: f64,
+            dist: f64,
+            epsilon: f64,
+            max: c_int,
+            out: *mut f64,
+        ) -> c_int;
+        pub fn c_PolygonD_Divide(
+            n: c_int,
+            points: *const f64,
+            nx: f64,
+            ny: f64,
+            nz: f64,
+            dist: f64,
+            epsilon: f64,
+            front_max: c_int,
+            front: *mut f64,
+            front_count: *mut c_int,
+            back_max: c_int,
+            back: *mut f64,
+            back_count: *mut c_int,
+            on_count: *mut c_int,
+        );
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 
@@ -43,6 +121,11 @@ impl Rng {
     /// A number below `bound`.
     pub fn below(&mut self, bound: usize) -> usize {
         (self.bits() % bound as u64) as usize
+    }
+
+    /// A number in -1..1.
+    pub fn signed(&mut self) -> f64 {
+        (self.bits() >> 11) as f64 / (1_u64 << 52) as f64 - 1.0
     }
 
     /// `len` random bytes.

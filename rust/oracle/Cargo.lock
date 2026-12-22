@@ -16,8 +16,13 @@ dependencies = [
 name = "dp-ffi"
 version = "0.1.0"
 dependencies = [
+ "dp-geometry",
  "dp-hash",
 ]
+
+[[package]]
+name = "dp-geometry"
+version = "0.1.0"
 
 [[package]]
 name = "dp-hash"

@@ -8,20 +8,22 @@
 pub mod com_crc16;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
+#[cfg(feature = "polygon")]
+pub mod polygon;
 
-#[cfg(any(feature = "com_crc16", feature = "mdfour"))]
+#[cfg(any(feature = "com_crc16", feature = "mdfour", feature = "polygon"))]
 mod raw {
     use core::ffi::c_int;
 
-    /// Borrows `len` bytes from C. A null pointer or zero length gives an empty
+    /// Borrows `len` values from C. A null pointer or zero length gives an empty
     /// slice, which C callers may pass but [`core::slice::from_raw_parts`]
     /// doesn't accept.
     ///
     /// # Safety
     ///
-    /// Unless `data` is null, it must be readable for `len` bytes, and nothing
+    /// Unless `data` is null, it must be readable for `len` values, and nothing
     /// may write to them while the slice is alive.
-    pub unsafe fn bytes<'a>(data: *const u8, len: usize) -> &'a [u8] {
+    pub unsafe fn slice<'a, T>(data: *const T, len: usize) -> &'a [T] {
         if data.is_null() || len == 0 {
             return &[];
         }

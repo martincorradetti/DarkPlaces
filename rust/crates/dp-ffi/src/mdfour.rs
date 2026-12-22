@@ -19,7 +19,7 @@ use crate::raw;
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mdfour(out: *mut u8, input: *const u8, n: c_int) {
     // SAFETY: same contract as this function. The borrow ends before the write.
-    let digest = md4::digest(unsafe { raw::bytes(input, raw::length(n)) });
+    let digest = md4::digest(unsafe { raw::slice(input, raw::length(n)) });
     // SAFETY: the caller guarantees 16 writable bytes; byte arrays need no alignment.
     unsafe { out.cast::<[u8; 16]>().write(digest) };
 }
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn mdfour(out: *mut u8, input: *const u8, n: c_int) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn Com_BlockChecksum(buffer: *mut c_void, length: c_int) -> c_uint {
     // SAFETY: same contract as this function.
-    let digest = md4::digest(unsafe { raw::bytes(buffer.cast(), raw::length(length)) });
+    let digest = md4::digest(unsafe { raw::slice(buffer.cast(), raw::length(length)) });
     digest.chunks_exact(4).fold(0, |sum, word| {
         sum ^ c_uint::from_ne_bytes([word[0], word[1], word[2], word[3]])
     })
