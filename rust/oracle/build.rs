@@ -4,14 +4,20 @@
 use std::path::Path;
 
 /// Each migrated C file with the symbols it exports.
-const FILES: &[(&str, &[&str])] = &[(
-    "com_crc16.c",
-    &[
-        "CRC_Block",
-        "CRC_Block_CaseInsensitive",
-        "COM_BlockSequenceCRCByteQW",
-    ],
-)];
+const FILES: &[(&str, &[&str])] = &[
+    (
+        "com_crc16.c",
+        &[
+            "CRC_Block",
+            "CRC_Block_CaseInsensitive",
+            "COM_BlockSequenceCRCByteQW",
+        ],
+    ),
+    (
+        "mdfour.c",
+        &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],
+    ),
+];
 
 fn main() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

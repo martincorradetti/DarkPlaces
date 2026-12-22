@@ -3,7 +3,7 @@
 
 #![allow(non_snake_case)]
 
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uint, c_void};
 
 /// `com_crc16.c`
 pub mod com_crc16 {
@@ -13,6 +13,17 @@ pub mod com_crc16 {
         pub fn c_CRC_Block(data: *const u8, size: usize) -> u16;
         pub fn c_CRC_Block_CaseInsensitive(data: *const u8, size: usize) -> u16;
         pub fn c_COM_BlockSequenceCRCByteQW(base: *mut u8, length: c_int, sequence: c_int) -> u8;
+    }
+}
+
+/// `mdfour.c`
+pub mod mdfour {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_mdfour(out: *mut u8, input: *const u8, n: c_int);
+        pub fn c_Com_BlockChecksum(buffer: *mut c_void, length: c_int) -> c_uint;
+        pub fn c_Com_BlockFullChecksum(buffer: *mut c_void, len: c_int, outbuf: *mut u8);
     }
 }
 

@@ -71,7 +71,6 @@ OBJ_COMMON= \
 	libcurl.o \
 	mathlib.o \
 	matrixlib.o \
-	mdfour.o \
 	meshqueue.o \
 	mod_skeletal_animatevertices_sse.o \
 	mod_skeletal_animatevertices_generic.o \

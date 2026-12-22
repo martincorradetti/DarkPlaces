@@ -14,8 +14,9 @@ crate-type = ["staticlib", "rlib"]
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["com_crc16"]
+default = ["com_crc16", "mdfour"]
 com_crc16 = ["dep:dp-hash"]
+mdfour = ["dep:dp-hash"]
 
 [dependencies]
 dp-hash = { path = "../dp-hash", optional = true }

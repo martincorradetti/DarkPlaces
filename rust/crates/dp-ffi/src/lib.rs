@@ -6,8 +6,10 @@
 
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
+#[cfg(feature = "mdfour")]
+pub mod mdfour;
 
-#[cfg(feature = "com_crc16")]
+#[cfg(any(feature = "com_crc16", feature = "mdfour"))]
 mod raw {
     use core::ffi::c_int;
 
