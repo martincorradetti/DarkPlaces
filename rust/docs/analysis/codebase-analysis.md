@@ -68,9 +68,9 @@ What the first candidates own and touch:
 | File | Memory and state | Watch for |
 |---|---|---|
 | `com_crc16`, `mdfour`, `polygon` | None; callers own every buffer | Migrated |
-| `curves` | None; callers own the buffers | Float width at each step |
+| `curves` | None; callers own the buffers | Migrated |
 | `bih` | Caller allocates; nodes and leafs are shared with C code that walks them | `bih_t` and `bih_node_t` layout has to stay `repr(C)` |
-| `svbsp` | Caller allocates the node array | Uses `polygon`, so it can call the Rust version directly |
+| `svbsp` | Caller allocates the node array | Has its own polygon splitter; the call into `polygon` is commented out |
 | `mathlib` | Constant tables, the random seed | Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
 | `hmac` | Temporary buffers from `tempmempool` | Takes the hash as a C function pointer |
 | `com_infostring` | Edits caller buffers in place | String sizes and the characters it rejects are part of the protocol |

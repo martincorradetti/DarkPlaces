@@ -16,6 +16,54 @@ pub mod com_crc16 {
     }
 }
 
+/// `curves.c`
+pub mod curves {
+    use super::*;
+    use dp_ffi::curves::PatchInfo;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Q3PatchDimForTess(size: c_int, tess: c_int) -> c_int;
+        pub fn c_Q3PatchTesselateFloat(
+            components: c_int,
+            output_stride: c_int,
+            output: *mut f32,
+            width: c_int,
+            height: c_int,
+            input_stride: c_int,
+            input: *mut f32,
+            tess_x: c_int,
+            tess_y: c_int,
+        );
+        pub fn c_Q3PatchTesselationOnX(
+            width: c_int,
+            height: c_int,
+            components: c_int,
+            input: *const f32,
+            tolerance: f32,
+        ) -> c_int;
+        pub fn c_Q3PatchTesselationOnY(
+            width: c_int,
+            height: c_int,
+            components: c_int,
+            input: *const f32,
+            tolerance: f32,
+        ) -> c_int;
+        pub fn c_Q3PatchTriangleElements(
+            elements: *mut c_int,
+            width: c_int,
+            height: c_int,
+            first: c_int,
+        );
+        pub fn c_Q3PatchAdjustTesselation(
+            components: c_int,
+            patch1: *mut PatchInfo,
+            vertices1: *mut f32,
+            patch2: *mut PatchInfo,
+            vertices2: *mut f32,
+        ) -> c_int;
+    }
+}
+
 /// `mdfour.c`
 pub mod mdfour {
     use super::*;

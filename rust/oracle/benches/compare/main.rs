@@ -1,0 +1,59 @@
+//! Times each original C function and its Rust replacement on the same input.
+//!
+//!     cargo bench [-- <filter>]
+//!
+//! The two versions alternate, and each figure is the fastest of many samples,
+//! which is the estimate least disturbed by other work on the machine.
+
+use std::time::{Duration, Instant};
+
+mod com_crc16;
+mod curves;
+mod mdfour;
+mod polygon;
+
+const SAMPLES: usize = 200;
+const SAMPLE_TIME: Duration = Duration::from_micros(500);
+
+fn sample(calls: u32, f: &mut dyn FnMut()) -> f64 {
+    let start = Instant::now();
+    for _ in 0..calls {
+        f();
+    }
+    start.elapsed().as_nanos() as f64 / f64::from(calls)
+}
+
+struct Bench {
+    filter: Option<String>,
+}
+
+impl Bench {
+    fn compare(&self, name: &str, c: &mut dyn FnMut(), rust: &mut dyn FnMut()) {
+        if self.filter.as_ref().is_some_and(|f| !name.contains(f)) {
+            return;
+        }
+        let mut calls = 1;
+        while sample(calls, c) * f64::from(calls) < SAMPLE_TIME.as_nanos() as f64 {
+            calls *= 2;
+        }
+        let (mut best_c, mut best_rust) = (f64::INFINITY, f64::INFINITY);
+        for _ in 0..SAMPLES {
+            best_c = best_c.min(sample(calls, c));
+            best_rust = best_rust.min(sample(calls, rust));
+        }
+        println!(
+            "{name:<34} C {best_c:>12.1} ns   Rust {best_rust:>12.1} ns   {:>+6.1}%",
+            (best_rust / best_c - 1.0) * 100.0
+        );
+    }
+}
+
+fn main() {
+    // cargo passes --bench; anything else that isn't a flag is the filter.
+    let filter = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
+    let bench = Bench { filter };
+    com_crc16::run(&bench);
+    curves::run(&bench);
+    mdfour::run(&bench);
+    polygon::run(&bench);
+}

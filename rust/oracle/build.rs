@@ -14,6 +14,17 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "curves.c",
+        &[
+            "Q3PatchDimForTess",
+            "Q3PatchTesselateFloat",
+            "Q3PatchTesselationOnX",
+            "Q3PatchTesselationOnY",
+            "Q3PatchTriangleElements",
+            "Q3PatchAdjustTesselation",
+        ],
+    ),
+    (
         "mdfour.c",
         &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],
     ),

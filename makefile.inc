@@ -48,7 +48,6 @@ OBJ_COMMON= \
 	common.o \
 	console.o \
 	csprogs.o \
-	curves.o \
 	cvar.o \
 	dpvsimpledecode.o \
 	filematch.o \

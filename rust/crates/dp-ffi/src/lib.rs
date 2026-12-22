@@ -6,12 +6,14 @@
 
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
+#[cfg(feature = "curves")]
+pub mod curves;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
 #[cfg(feature = "polygon")]
 pub mod polygon;
 
-#[cfg(any(feature = "com_crc16", feature = "mdfour", feature = "polygon"))]
+#[allow(dead_code, reason = "which ones are used depends on the features")]
 mod raw {
     use core::ffi::c_int;
 
@@ -29,6 +31,20 @@ mod raw {
         }
         // SAFETY: not null, and the caller guarantees the rest.
         unsafe { core::slice::from_raw_parts(data, len) }
+    }
+
+    /// Like [`slice`], but writable.
+    ///
+    /// # Safety
+    ///
+    /// Unless `data` is null, it must be readable and writable for `len` values,
+    /// and nothing else may use them while the slice is alive.
+    pub unsafe fn slice_mut<'a, T>(data: *mut T, len: usize) -> &'a mut [T] {
+        if data.is_null() || len == 0 {
+            return &mut [];
+        }
+        // SAFETY: not null, and the caller guarantees the rest.
+        unsafe { core::slice::from_raw_parts_mut(data, len) }
     }
 
     /// A C `int` length, with negative values read as zero.
