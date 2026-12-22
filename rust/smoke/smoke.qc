@@ -8,6 +8,7 @@ string mapname;
 float trace_allsolid, trace_startsolid, trace_fraction;
 vector trace_endpos, trace_plane_normal;
 float trace_plane_dist;
+string trace_dphittexturename;
 entity trace_ent;
 void end_sys_globals;
 
@@ -21,6 +22,8 @@ void end_sys_globals;
 .float nextthink;
 .entity groundentity, owner;
 .float flags;
+.vector view_ofs, v_angle;
+.float fixangle, health;
 void end_sys_fields;
 
 void(entity e, vector o) setorigin = #2;
@@ -30,6 +33,7 @@ void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
 string(vector v) vtos = #27;
+void(string command) localcmd = #46;
 void(vector a, vector lo, vector hi, vector b, float nomonsters, entity ignore) tracebox = #90;
 void(string s, ...) print = #339;
 float(float ignorecase, string s, ...) crc16 = #494;
@@ -78,7 +82,7 @@ void() traces =
 		else
 			tracebox(a, '-16 -16 -24', '16 16 32', b, 1, world);
 		print("SMOKE trace ", sprintf("%d %d %.9g %.9v", trace_allsolid, trace_startsolid, trace_fraction, trace_endpos));
-		print(sprintf(" %.9v %.9g\n", trace_plane_normal, trace_plane_dist));
+		print(sprintf(" %.9v %.9g %s\n", trace_plane_normal, trace_plane_dist, trace_dphittexturename));
 	}
 };
 
@@ -115,3 +119,38 @@ void() worldspawn =
 };
 
 void() StartFrame = {};
+
+// Everything below only runs when a client joins: it looks across the map from
+// a corner, takes a screenshot once the ball is done, and quits.
+
+float shot;
+
+void() SetNewParms = {};
+void() SetChangeParms = {};
+void() ClientConnect = {};
+void() ClientDisconnect = {};
+void() ClientKill = {};
+void() PlayerPreThink = {};
+
+void() PutClientInServer =
+{
+	self.classname = "player";
+	self.health = 100;
+	self.movetype = 0; // MOVETYPE_NONE
+	self.solid = 0; // SOLID_NOT
+	setsize(self, '-16 -16 -24', '16 16 32');
+	setorigin(self, '-590 -590 270');
+	self.angles = '20 45 0';
+	self.fixangle = 1;
+};
+
+void() PlayerPostThink =
+{
+	if (frames < 40)
+		return;
+	shot = shot + 1;
+	if (shot == 1)
+		localcmd("screenshot smoke.tga\n");
+	if (shot == 20)
+		localcmd("quit\n");
+};

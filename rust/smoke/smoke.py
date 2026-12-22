@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
-"""Run a generated map in two builds of the dedicated server and compare them.
+"""Run a generated map in two builds of the engine and compare what they do.
 
-    smoke.py <reference darkplaces-dedicated> [<candidate darkplaces-dedicated>]
+    smoke.py [options] <reference executable> [<candidate executable>]
 
-The map is a Quake 3 BSP made of brushes with random slanted planes, so loading
-it exercises the polygon clipper, and the server program (smoke.qc) prints
-hashes, trace results and a bouncing ball. The harness also logs in over the
-network with an HMAC-MD4 signed rcon command and a wrongly signed one.
+The map is a Quake 3 BSP made of brushes with random slanted planes and one
+curved surface, so loading it exercises the polygon clipper and the curve code.
+The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
-Needs Python 3 and fteqcc. No game data is used.
+By default the executables are dedicated servers. The harness then also logs in
+over the network with an HMAC-MD4 signed rcon command and a wrongly signed one.
+With --client they are SDL clients, which host the map, join it and render it.
+The ball is left out of that comparison because its path depends on the frame
+rate, and a screenshot is compared instead, pixel for pixel. The client needs a
+display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
+
+    xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
+
+Needs Python 3, and fteqcc unless --data is given. No game data is used.
 """
 
+import argparse
 import math
 import random
 import shutil
 import socket
 import struct
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -53,6 +61,66 @@ def random_brush(rng):
     return planes
 
 
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def brush_face(planes, index):
+    """The corners of one side of a brush: a large square, cut by the other sides."""
+    *normal, dist = planes[index]
+    up = [0.0, 0.0, 1.0] if abs(normal[2]) < 0.9 else [1.0, 0.0, 0.0]
+    up = [u - dot(up, normal) * n for u, n in zip(up, normal)]
+    length = math.sqrt(dot(up, up))
+    up = [u / length for u in up]
+    right = [up[1] * normal[2] - up[2] * normal[1],
+             up[2] * normal[0] - up[0] * normal[2],
+             up[0] * normal[1] - up[1] * normal[0]]
+    points = [[n * dist + 4096 * (r * i + u * j) for n, r, u in zip(normal, right, up)]
+              for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+    for other, (*n, d) in enumerate(planes):
+        if other == index:
+            continue
+        kept = []
+        for a, b in zip(points, points[1:] + points[:1]):
+            da, db = dot(a, n) - d, dot(b, n) - d
+            if da <= 0:
+                kept.append(a)
+            if (da < 0) != (db < 0) and da != db:
+                kept.append([x + (y - x) * da / (da - db) for x, y in zip(a, b)])
+        points = kept
+    return points
+
+
+def pack_vertex(point, normal):
+    # Shaded by direction, so that a wrong plane shows up in the screenshot.
+    colour = [int(127.5 + 100 * n) for n in normal]
+    return struct.pack("<3f2f2f3f4B", *point, point[0] / 64 + point[2] / 64, point[1] / 64, 0, 0, *normal, *colour, 255)
+
+
+def build_surfaces(brushes):
+    """The vertex, triangle and face lumps: every brush side, and a curved sheet."""
+    vertices, triangles, faces = [], [], []
+    for brush in brushes:
+        for index, plane in enumerate(brush):
+            points = brush_face(brush, index)
+            if len(points) < 3:
+                continue
+            fan = [corner for i in range(2, len(points)) for corner in (0, i - 1, i)]
+            faces.append(struct.pack("<12i14i", 0, -1, 1, len(vertices), len(points), len(triangles), len(fan),
+                                     -1, 0, 0, 0, 0, *[0] * 14))
+            vertices += [pack_vertex(point, plane[:3]) for point in points]
+            triangles += fan
+    size = 5
+    lo, hi = (-500.0, -500.0, -260.0), (500.0, 500.0, 260.0)
+    faces.append(struct.pack("<12i3i6f3i2i", 1, -1, 2, len(vertices), size * size, 0, 0,
+                             -1, 0, 0, 0, 0, 0, 0, 0, *lo, *hi, 0, 0, 0, size, size))
+    for row in range(size):
+        for column in range(size):
+            height = (-250.0, 250.0)[(row + column) % 2] * (1 + row) / size
+            vertices.append(pack_vertex([-500.0 + 250 * column, -500.0 + 250 * row, height], [0.0, 0.0, 1.0]))
+    return b"".join(vertices), struct.pack(f"<{len(triangles)}i", *triangles), b"".join(faces), len(faces)
+
+
 def build_map():
     rng = random.Random(1996)
     size, wall, height = 640, 32, 320
@@ -75,19 +143,21 @@ def build_map():
 
     lo, hi = (-size, -size, -height), (size, size, height)
     leaf_brushes = struct.pack(f"<{len(brushes)}i", *range(len(brushes)))
-    leaf = struct.pack("<12i", 0, 0, *lo, *hi, 0, 0, 0, len(brushes))
+    vertices, triangles, faces, nfaces = build_surfaces(brushes)
+    leaf = struct.pack("<12i", 0, 0, *lo, *hi, 0, nfaces, 0, len(brushes))
     lumps = [
         b'{\n"classname" "worldspawn"\n}\n\0',
-        struct.pack("<64s2i", b"textures/smoke/wall", 0, 1),  # CONTENTS_SOLID
+        struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
+        + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1),
         planes,
         struct.pack("<9i", 0, -1, -2, *lo, *hi),
         leaf + leaf,
-        b"",
+        struct.pack(f"<{nfaces}i", *range(nfaces)),
         leaf_brushes,
-        struct.pack("<6f4i", *lo, *hi, 0, 0, 0, len(brushes)),
+        struct.pack("<6f4i", *lo, *hi, 0, nfaces, 0, len(brushes)),
         brush_lump,
         sides,
-        b"", b"", b"", b"", b"", b"", b"",
+        vertices, triangles, b"", faces, b"", b"", b"",
     ]
     offset = 8 + 8 * 18  # the engine's header struct always has room for 18 lumps
     header, body = struct.pack("<4si", b"IBSP", 46), b""
@@ -144,46 +214,75 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def run(binary, gamedir):
+def run(binary, gamedir, client):
     port = free_port()
     log = gamedir / "smoke.log"
+    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(port),
+               "+developer", "1", "+rcon_password", PASSWORD.decode()]
+    if client:
+        # Nothing on screen but the world, at a size that renders quickly in software.
+        command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
+                    "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0"]
+    else:
+        command += ["+host_maxwait", "0"]
+    command += ["+map", "smoke"]
     with log.open("wb") as out:
-        server = subprocess.Popen(
-            [str(Path(binary).resolve()), "-basedir", str(gamedir), "-userdir", str(gamedir / "user"),
-             "-port", str(port), "+rcon_password", PASSWORD.decode(), "+developer", "1",
-             "+host_maxwait", "0", "+map", "smoke"],
-            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir)
+        engine = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir)
+
+        def fail(what):
+            raise SystemExit(f"{binary}: {what}\n" + log.read_text(errors="replace")[-3000:])
 
         def wait_for(marker, what):
             deadline = time.monotonic() + TIMEOUT
             while marker not in log.read_bytes():
-                if server.poll() is not None:
-                    raise SystemExit(f"{binary}: exited with {server.returncode} before {what}\n"
-                                     + log.read_text(errors="replace")[-3000:])
+                if engine.poll() is not None:
+                    fail(f"exited with {engine.returncode} before {what}")
                 if time.monotonic() > deadline:
-                    raise SystemExit(f"{binary}: timed out waiting for {what}\n"
-                                     + log.read_text(errors="replace")[-3000:])
+                    fail(f"timed out waiting for {what}")
                 time.sleep(0.05)
 
         try:
             wait_for(b"SMOKE done", "the map to finish")
-            rcon(port, b"wrong-password", b"echo SMOKE-BADAUTH")
-            rcon(port, PASSWORD, b"echo SMOKE-RCON; modellist")
-            wait_for(b"SMOKE-RCON", "the signed rcon command")
-            rcon(port, PASSWORD, b"quit")
-            code = server.wait(TIMEOUT)
+            if not client:  # smoke.qc makes a client take a screenshot and quit
+                rcon(port, b"wrong-password", b"echo SMOKE-BADAUTH")
+                rcon(port, PASSWORD, b"echo SMOKE-RCON; modellist")
+                wait_for(b"SMOKE-RCON", "the signed rcon command")
+                rcon(port, PASSWORD, b"quit")
+            try:
+                code = engine.wait(TIMEOUT)
+            except subprocess.TimeoutExpired:
+                fail("didn't quit")
         finally:
-            if server.poll() is None:
-                server.kill()
-                server.wait()
+            if engine.poll() is None:
+                engine.kill()
+                engine.wait()
     text = log.read_text(errors="replace")
     if code != 0:
-        raise SystemExit(f"{binary}: exit code {code}\n{text[-3000:]}")
+        fail(f"exit code {code}")
     # The rejected command text may be logged, but its output never on a line of its own.
     if any(line.strip() == "SMOKE-BADAUTH" for line in text.splitlines()):
-        raise SystemExit(f"{binary}: accepted an rcon command signed with the wrong password")
-    return [line for line in text.splitlines()
-            if line.startswith("SMOKE ") or "Collision_NewBrush" in line]
+        fail("accepted an rcon command signed with the wrong password")
+    lines = [line for line in text.splitlines()
+             if line.startswith("SMOKE ") or "Collision_NewBrush" in line]
+    # How many frames run before the engine quits varies, so stop at "done".
+    lines = lines[:lines.index("SMOKE done") + 1]
+    if client:
+        lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch"))]
+    return lines
+
+
+def read_screenshot(gamedir):
+    """Width, height and pixels of the uncompressed TGA that the client wrote."""
+    files = list(gamedir.rglob("smoke.tga"))
+    if len(files) != 1:
+        raise SystemExit(f"expected one screenshot, found {files}")
+    data = files[0].read_bytes()
+    if data[2] != 2:
+        raise SystemExit(f"{files[0]}: not an uncompressed TGA")
+    width, height, depth = struct.unpack("<2HB", data[12:17])
+    step, start = depth // 8, 18 + data[0]
+    body = data[start:start + width * height * step]
+    return width, height, [body[i:i + step] for i in range(0, len(body), step)]
 
 
 EXPECTED = [  # published test vectors, so that two equally wrong builds don't pass
@@ -194,44 +293,77 @@ EXPECTED = [  # published test vectors, so that two equally wrong builds don't p
 ]
 
 
-def main():
-    if len(sys.argv) not in (2, 3):
-        raise SystemExit(__doc__)
-    assert md4(b"abc").hex() == "a448017aaf21d8525fc10ae87aa6729d"
+def write_data(root):
+    """The files the engine reads: a map, a server program and an empty config."""
     fteqcc = shutil.which("fteqcc") or shutil.which("fteqcc64")
     if not fteqcc:
         raise SystemExit("fteqcc not found (Debian/Ubuntu: apt install fteqcc)")
+    game = root / "id1"
+    (game / "maps").mkdir(parents=True)
+    (game / "maps" / "smoke.bsp").write_bytes(build_map())
+    (game / "quake.rc").write_text("stuffcmds\n")
+    shutil.copy(HERE / "smoke.qc", root / "smoke.qc")
+    (root / "progs.src").write_text("id1/progs.dat\nsmoke.qc\n")
+    done = subprocess.run([fteqcc, "-srcfile", "progs.src"], cwd=root, capture_output=True, text=True)
+    if done.returncode or not (game / "progs.dat").exists():
+        raise SystemExit("fteqcc failed:\n" + done.stdout + done.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--client", action="store_true", help="the executables are clients")
+    parser.add_argument("--write-data", type=Path, metavar="DIR", help="only write the game data, to a new directory")
+    parser.add_argument("--data", type=Path, metavar="DIR", help="use game data written earlier")
+    parser.add_argument("--screenshots", type=Path, metavar="DIR", help="copy the screenshots here")
+    parser.add_argument("executables", nargs="*")
+    args = parser.parse_args()
+    assert md4(b"abc").hex() == "a448017aaf21d8525fc10ae87aa6729d"
+    if args.write_data:
+        write_data(args.write_data)
+        return
+    if len(args.executables) not in (1, 2):
+        parser.error("give one or two executables")
 
     results = []
     with tempfile.TemporaryDirectory(prefix="dp-smoke-") as tmp:
-        for index, binary in enumerate(sys.argv[1:]):
+        data = args.data
+        if not data:
+            data = Path(tmp) / "data"
+            write_data(data)
+        for index, binary in enumerate(args.executables):
             root = Path(tmp) / str(index)
-            game = root / "id1"
-            (game / "maps").mkdir(parents=True)
-            (game / "maps" / "smoke.bsp").write_bytes(build_map())
-            (game / "quake.rc").write_text("stuffcmds\n")
-            shutil.copy(HERE / "smoke.qc", root / "smoke.qc")
-            (root / "progs.src").write_text("id1/progs.dat\nsmoke.qc\n")
-            done = subprocess.run([fteqcc, "-srcfile", "progs.src"], cwd=root, capture_output=True, text=True)
-            if done.returncode or not (game / "progs.dat").exists():
-                raise SystemExit("fteqcc failed:\n" + done.stdout + done.stderr)
-            lines = run(binary, root)
+            shutil.copytree(data, root)
+            lines = run(binary, root, args.client)
             for prefix in EXPECTED:
                 if not any(line.startswith(prefix) for line in lines):
                     raise SystemExit(f"{binary}: no line starts with {prefix!r}")
-            hits = sum(line.startswith("SMOKE trace 0 0 0.") for line in lines)
-            print(f"{binary}: ok, {len(lines)} lines, {hits} traces hit a brush")
-            results.append(lines)
+            hits = {surface: sum(line.endswith("smoke/" + surface) for line in lines) for surface in ("wall", "curve")}
+            print(f"{binary}: ok, {len(lines)} lines, traces hit {hits['wall']} brushes and {hits['curve']} curves")
+            if not all(hits.values()):
+                raise SystemExit(f"{binary}: the traces missed a kind of surface")
+            image = None
+            if args.client:
+                image = read_screenshot(root)
+                colours = len(set(image[2]))
+                print(f"{binary}: rendered {image[0]}x{image[1]} pixels in {colours} colours")
+                if colours < 50:
+                    raise SystemExit(f"{binary}: the screenshot is nearly blank")
+                if args.screenshots:
+                    args.screenshots.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(next(root.rglob("smoke.tga")), args.screenshots / f"{index}.tga")
+            results.append((lines, image))
 
     if len(results) == 2:
-        # How many frames run before the server quits varies, so stop at "done".
-        a, b = (lines[:lines.index("SMOKE done") + 1] for lines in results)
-        if a != b:
-            for x, y in zip(a, b):
-                if x != y:
-                    raise SystemExit(f"first difference:\n  reference: {x}\n  candidate: {y}")
+        (a, image_a), (b, image_b) = results
+        for x, y in zip(a, b):
+            if x != y:
+                raise SystemExit(f"first difference:\n  reference: {x}\n  candidate: {y}")
+        if len(a) != len(b):
             raise SystemExit(f"different line counts: {len(a)} and {len(b)}")
-        print(f"identical: {len(a)} lines")
+        if image_a != image_b:
+            different = sum(x != y for x, y in zip(image_a[2], image_b[2]))
+            raise SystemExit(f"the screenshots differ in {different} pixels")
+        print(f"identical: {len(a)} lines" + (" and the screenshot" if args.client else ""))
 
 
 if __name__ == "__main__":
