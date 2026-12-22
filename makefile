@@ -422,7 +422,7 @@ CARGO?=cargo
 ifeq ($(DP_MAKE_TARGET), mingw)
 	RUST_TARGET?=$(patsubst %-w64-mingw32,%-pc-windows-gnu,$(shell $(CC) -dumpmachine))
 	# What the Rust standard library needs, from rustc --print native-static-libs
-	LIBS_RUST=-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp
+	LIBS_RUST=-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
 endif
 RUST_TARGET?=
 LIB_RUST=rust-target/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/libdp_ffi.a
