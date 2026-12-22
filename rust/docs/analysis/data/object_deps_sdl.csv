@@ -1,0 +1,1463 @@
+from,to,symbols,names
+cap_avi,cl_main,1,cls
+cap_avi,cl_screen,1,vid_pixelheight
+cap_avi,com_msg,4,MSG_WriteLong MSG_WriteShort MSG_WriteString MSG_WriteUnterminatedString
+cap_avi,common,2,FindFraction va
+cap_avi,console,2,Con_DPrintf Con_Printf
+cap_avi,fs,5,FS_Close FS_OpenRealFile FS_Seek FS_Tell FS_Write
+cap_avi,host,1,engineversion
+cap_avi,sys_shared,1,Sys_Error
+cap_avi,vid_shared,1,vid
+cap_avi,zone,3,_Mem_Alloc _Mem_Free tempmempool
+cap_ogg,cl_main,1,cls
+cap_ogg,cl_screen,1,vid_pixelheight
+cap_ogg,common,2,FindFraction va
+cap_ogg,console,2,Con_DPrintf Con_Printf
+cap_ogg,cvar,1,Cvar_RegisterVariable
+cap_ogg,fs,3,FS_Close FS_OpenRealFile FS_Write
+cap_ogg,sys_shared,3,Sys_Error Sys_FreeLibrary Sys_LoadDependency
+cap_ogg,zone,3,_Mem_Alloc _Mem_Free tempmempool
+cd_shared,cl_main,2,CL_StartVideo cls
+cd_shared,cmd,1,Cmd_AddCommand
+cd_shared,common,4,COM_ParseToken_Console com_token dp__strlcpy dpsnprintf
+cd_shared,console,3,Con_DPrintf Con_Print Con_Printf
+cd_shared,cvar,2,Cvar_RegisterVariable Cvar_SetValueQuick
+cd_shared,fs,1,FS_FileExists
+cd_shared,mathlib,1,vec3_origin
+cd_shared,snd_main,7,S_GetChannelPosition S_PrecacheSound S_SetChannelFlag S_SetChannelVolume S_StartSound_StartPosition_Flags S_StopChannel bgmvolume
+cd_shared,sys_shared,1,Sys_CheckParm
+cl_cmd,cl_main,5,CL_Locs_FindLocationName CL_SetInfo cl cl_locs_enable cls
+cl_cmd,cmd,1,Cmd_AddCommand
+cl_cmd,com_infostring,2,InfoString_GetValue InfoString_Print
+cl_cmd,com_msg,4,MSG_WriteByte MSG_WriteLong MSG_WriteString StoreBigLong
+cl_cmd,common,6,SZ_Clear SZ_Write dp__strlcat dp__strlcpy dpsnprintf va
+cl_cmd,console,6,Con_Print Con_Printf rcon_address rcon_password rcon_secure rcon_secure_challengetimeout
+cl_cmd,cvar,7,Cvar_FindVar Cvar_RegisterCallback Cvar_RegisterVariable Cvar_RegisterVirtual Cvar_SetQuick Cvar_SetValueQuick cvars_all
+cl_cmd,hmac,1,hmac
+cl_cmd,host,1,host
+cl_cmd,image,1,Image_FixTransparentPixels_f
+cl_cmd,lhnet,3,LHNETADDRESS_Compare LHNETADDRESS_FromString LHNETADDRESS_ToString
+cl_cmd,mdfour,1,mdfour
+cl_cmd,netconn,5,NetConn_ChooseClientSocketForAddress NetConn_ChooseServerSocketForAddress NetConn_Write NetConn_WriteString sv_netport
+cl_collision,cl_main,2,cl cl_areagrid_link_SOLID_NOT
+cl_collision,collision,9,Collision_Cache_ClipLineToGenericEntitySurfaces Collision_Cache_ClipLineToWorldSurfaces Collision_ClipLineToGenericEntity Collision_ClipLineToWorld Collision_ClipPointToGenericEntity Collision_ClipPointToWorld Collision_ClipToGenericEntity Collision_ClipToWorld Collision_CombineTraces
+cl_collision,com_game,1,gamemode
+cl_collision,console,2,Con_DPrintf Con_Printf
+cl_collision,mathlib,1,vec3_origin
+cl_collision,matrixlib,6,Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateTranslate Matrix4x4_Invert_Simple Matrix4x4_OriginFromMatrix Matrix4x4_Transform Matrix4x4_Transform3x3
+cl_collision,model_brush,1,Collision_ClipTrace_Box
+cl_collision,prvm_edict,3,PRVM_EDICT_NUM_ERROR prvm_badvalue prvm_prog_list
+cl_collision,sv_main,1,sv_debugmove
+cl_collision,view,1,chase_active
+cl_collision,world,2,World_EntitiesInBox World_LinkEdict
+cl_demo,cl_main,8,CL_Disconnect CL_DisconnectEx cl cl_autodemo cl_autodemo_delete cl_autodemo_nameformat cl_startdemos cls
+cl_demo,cl_parse,1,CL_ParseServerMessage
+cl_demo,cl_screen,3,cl_capturevideo cl_capturevideo_demo_stop scr_con_current
+cl_demo,cmd,6,Cbuf_AddText Cbuf_Execute Cbuf_InsertText Cmd_AddCommand Cmd_ExecuteString cmd_local
+cl_demo,com_msg,4,BuffLittleFloat BuffLittleLong MSG_BeginReading MSG_WriteByte
+cl_demo,common,5,SZ_Clear cmdline dp__strlcpy dpsnprintf va
+cl_demo,console,4,Con_DPrintf Con_Print Con_Printf Log_Printf
+cl_demo,cvar,3,Cvar_Callback Cvar_RegisterVariable Cvar_SetQuick
+cl_demo,fs,11,FS_Close FS_DefaultExtension FS_Getc FS_LoadFile FS_OpenRealFile FS_OpenVirtualFile FS_Printf FS_Read FS_RemoveOnClose FS_Seek FS_Write
+cl_demo,host,2,engineversion host
+cl_demo,keys,2,key_consoleactive key_dest
+cl_demo,menu,1,MR_ToggleMenu
+cl_demo,netconn,2,NetConn_UpdateSockets cl_message
+cl_demo,sv_main,1,sv
+cl_demo,sys_shared,4,Sys_CheckParm Sys_Error Sys_TimeString sys
+cl_demo,vid_shared,1,vid_vsync
+cl_demo,zone,4,_Mem_Alloc _Mem_Free tempmempool zonemempool
+cl_ents,cl_input,1,CL_NewFrameReceived
+cl_ents,cl_main,3,CL_ExpandEntities cl cls
+cl_ents,cl_parse,2,CL_MoveLerpEntityStates developer_networkentities
+cl_ents,com_ents,5,EntityFrame_AckFrame EntityFrame_AllocDatabase EntityFrame_Clear EntityFrame_ClearDatabase EntityFrame_FetchFrame
+cl_ents,com_msg,7,MSG_ReadAngle16i MSG_ReadAngle8i MSG_ReadCoord16i MSG_ReadCoord32f MSG_ReadLittleFloat MSG_ReadLittleLong MSG_ReadLittleShort
+cl_ents,console,2,Con_Print Con_Printf
+cl_ents,host,1,Host_Error
+cl_ents,netconn,1,cl_message
+cl_ents,protocol,1,defaultstate
+cl_ents4,cl_ents,2,EntityState_ReadExtendBits EntityState_ReadFields
+cl_ents4,cl_input,1,CL_NewFrameReceived
+cl_ents4,cl_main,3,CL_ExpandEntities cl cls
+cl_ents4,cl_parse,2,CL_MoveLerpEntityStates developer_networkentities
+cl_ents4,com_ents4,5,EntityFrame4_AckFrame EntityFrame4_AddCommitEntity EntityFrame4_AllocDatabase EntityFrame4_GetReferenceEntity EntityFrame4_ResetDatabase
+cl_ents4,com_msg,2,MSG_ReadLittleLong MSG_ReadLittleShort
+cl_ents4,console,2,Con_Print Con_Printf
+cl_ents4,netconn,1,cl_message
+cl_ents4,protocol,1,defaultstate
+cl_ents5,cl_collision,1,CL_GetModelByIndex
+cl_ents5,cl_input,1,CL_NewFrameReceived
+cl_ents5,cl_main,3,CL_ExpandEntities cl cls
+cl_ents5,cl_parse,2,CL_MoveLerpEntityStates developer_networkentities
+cl_ents5,com_msg,6,MSG_ReadAngle16i MSG_ReadAngle8i MSG_ReadCoord13i MSG_ReadCoord32f MSG_ReadLittleLong MSG_ReadLittleShort
+cl_ents5,console,2,Con_Print Con_Printf
+cl_ents5,host,1,Host_Error
+cl_ents5,matrixlib,2,Matrix4x4_FromBonePose7s identitymatrix
+cl_ents5,netconn,1,cl_message
+cl_ents5,protocol,1,defaultstate
+cl_ents5,zone,1,_Mem_Alloc
+cl_ents_nq,cl_main,3,CL_ExpandEntities cl cls
+cl_ents_nq,cl_parse,1,CL_MoveLerpEntityStates
+cl_ents_nq,com_msg,4,MSG_ReadAngle MSG_ReadCoord MSG_ReadLittleFloat MSG_ReadLittleShort
+cl_ents_nq,host,1,Host_Error
+cl_ents_nq,netconn,1,cl_message
+cl_ents_nq,protocol,1,defaultstate
+cl_ents_qw,cl_main,3,CL_ExpandEntities cl cls
+cl_ents_qw,cl_parse,2,CL_MoveLerpEntityStates developer_networkentities
+cl_ents_qw,com_msg,5,MSG_ReadAngle16i MSG_ReadAngle8i MSG_ReadCoord13i MSG_ReadLittleShort MSG_ReadVector
+cl_ents_qw,common,1,Com_CalcRoll
+cl_ents_qw,console,3,Con_DPrintf Con_Print Con_Printf
+cl_ents_qw,host,1,Host_Error
+cl_ents_qw,netconn,1,cl_message
+cl_ents_qw,protocol,1,defaultstate
+cl_ents_qw,view,2,cl_rollangle cl_rollspeed
+cl_ents_qw,zone,2,_Mem_Alloc _Mem_Free
+cl_input,cl_cmd,2,cl_rate cl_rate_burstsize
+cl_input,cl_collision,4,CL_SelectTraceLine CL_TraceBox CL_TraceLine CL_TracePoint
+cl_input,cl_main,13,CL_DisconnectEx cl cl_prydoncursor cl_prydoncursor_notrace cls freelook lookspring lookstrafe m_forward m_pitch m_side m_yaw sensitivity
+cl_input,cl_parse,1,developer_networkentities
+cl_input,cl_screen,2,vid_conheight vid_conwidth
+cl_input,cmd,1,Cmd_AddCommand
+cl_input,collision,1,collision_extendmovelength
+cl_input,com_crc16,1,COM_BlockSequenceCRCByteQW
+cl_input,com_game,1,gamemode
+cl_input,com_msg,8,MSG_WriteAngle16i MSG_WriteAngle32f MSG_WriteAngle8i MSG_WriteByte MSG_WriteCoord16i MSG_WriteFloat MSG_WriteLong MSG_WriteShort
+cl_input,common,1,dp__strlcpy
+cl_input,console,2,Con_Print Con_Printf
+cl_input,csprogs,1,CL_VM_InputEvent
+cl_input,cvar,1,Cvar_RegisterVariable
+cl_input,gl_backend,1,v_flipped
+cl_input,gl_rmain,1,r_refdef
+cl_input,host,1,host
+cl_input,keys,2,key_consoleactive key_dest
+cl_input,mathlib,3,AngleVectors AnglesFromVectors VectorNormalizeLength
+cl_input,matrixlib,2,Matrix4x4_OriginFromMatrix Matrix4x4_Transform
+cl_input,netconn,2,NetConn_CanSend NetConn_SendUnreliableMessage
+cl_input,prvm_edict,1,prvm_prog_list
+cl_input,sv_ccmds,1,noclip_anglehack
+cl_input,sv_main,2,host_timescale sv_gravity
+cl_input,vid_sdl,1,IN_Move
+cl_input,vid_shared,6,in_mouse_x in_mouse_y in_windowmouse_x in_windowmouse_y vid vid_activewindow
+cl_input,view,3,V_StartPitchDrift_f V_StopPitchDrift chase_active
+cl_main,cd_shared,1,CDAudio_Update
+cl_main,cl_cmd,3,CL_InitCommands cl_bottomcolor cl_topcolor
+cl_main,cl_collision,3,CL_FindNonSolidLocation CL_GetModelByIndex CL_TraceLine
+cl_main,cl_demo,4,CL_Demo_Init CL_ReadDemoMessage CL_StopPlayback CL_Stop_f
+cl_main,cl_input,13,CL_ClientMovement_Replay CL_InitInput CL_Input CL_SendMove IN_BestWeapon_ResetData cl_anglespeedkey cl_backspeed cl_forwardspeed cl_movespeedkey cl_pitchspeed cl_sidespeed cl_upspeed cl_yawspeed
+cl_main,cl_parse,4,CL_Parse_ErrorCleanUp CL_Parse_Init CL_Parse_Shutdown cl_nettimesyncboundmode
+cl_main,cl_particles,4,CL_EntityParticles CL_ParticleTrail CL_Particles_Init CL_Particles_Shutdown
+cl_main,cl_screen,7,CL_Screen_Init CL_Screen_NewMap CL_Screen_Shutdown CL_UpdateScreen SCR_BeginLoadingPlaque SCR_ClearLoadingScreen cl_connect_status
+cl_main,cl_video,3,CL_Video_Frame CL_Video_Init CL_Video_Shutdown
+cl_main,cmd,2,Cmd_AddCommand cmd_local
+cl_main,collision,2,Collision_Cache_NewFrame collision_extendmovelength
+cl_main,com_game,1,gamemode
+cl_main,com_infostring,2,InfoString_GetValue InfoString_SetValue
+cl_main,com_msg,3,MSG_WriteByte MSG_WriteChar MSG_WriteString
+cl_main,common,4,dp__strlcpy dpsnprintf dpvsnprintf va
+cl_main,console,6,Con_DPrint Con_DPrintf Con_Print Con_Printf rcon_password rcon_secure
+cl_main,csprogs,2,CL_VM_PreventInformationLeaks CL_VM_ShutDown
+cl_main,cvar,4,Cvar_Callback Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+cl_main,fs,5,FS_Close FS_LoadFile FS_OpenRealFile FS_Printf FS_UnloadPacks_dlcache
+cl_main,gl_rmain,14,FOG_clear R_DecalSystem_Reset Render_Init r_drawworld r_dynamic r_fullbright r_fullbright_directed r_fullbright_directed_ambient r_fullbright_directed_diffuse r_fullbright_directed_pitch r_fullbright_directed_pitch_relative r_hdr_glowintensity r_lerplightstyles r_refdef
+cl_main,host,6,Host_Error engineversion host host_framerate host_isclient host_speeds
+cl_main,keys,3,Key_Init Key_Shutdown key_dest
+cl_main,lhnet,1,LHNETADDRESS_FromString
+cl_main,libcurl,1,Curl_Clear_forthismap
+cl_main,mathlib,4,AngleVectors AnglesFromVectors VectorNormalizeLength vec3_origin
+cl_main,matrixlib,12,Matrix4x4_Concat Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateIdentity Matrix4x4_Invert_Simple Matrix4x4_Normalize Matrix4x4_OriginFromMatrix Matrix4x4_Scale Matrix4x4_ScaleFromMatrix Matrix4x4_SetOrigin Matrix4x4_Transform Matrix4x4_Transform3x3 identitymatrix
+cl_main,menu,3,MR_Init_Commands MR_Shutdown MR_ToggleMenu
+cl_main,model_alias,1,Mod_Alias_GetTagMatrix
+cl_main,model_brush,3,mod_q3bsp_lightgrid_bsp_surfaces mod_q3bsp_lightgrid_texture mod_q3bsp_lightgrid_world_surfaces
+cl_main,model_shared,4,Mod_Mesh_Create Mod_Mesh_Destroy Mod_Mesh_Finalize Mod_Mesh_Reset
+cl_main,model_sprite,1,r_overheadsprites_pushback
+cl_main,netconn,7,NetConn_ChooseClientSocketForAddress NetConn_ClientFrame NetConn_Close NetConn_SendUnreliableMessage NetConn_UpdateSockets cl_netport serverlist_querystage
+cl_main,palette,4,Palette_Init palette_rgb palette_rgb_pantscolormap palette_rgb_shirtcolormap
+cl_main,protocol,1,defaultstate
+cl_main,prvm_cmds,1,VM_FrameBlendFromFrameGroupBlend
+cl_main,prvm_edict,1,prvm_prog_list
+cl_main,r_lightning,1,CL_Beam_AddPolygons
+cl_main,r_modules,3,R_Modules_Init R_Modules_Shutdown R_RegisterModule
+cl_main,r_shadow,2,R_CompleteLightPoint R_RTLight_Update
+cl_main,r_sky,1,R_ResetSkyBox
+cl_main,r_stats,1,R_TimeReport
+cl_main,snd_main,4,S_Init S_StopAllSounds S_Terminate S_Update
+cl_main,sv_ccmds,1,noclip_anglehack
+cl_main,sv_main,1,host_timescale
+cl_main,sys_shared,6,Sys_AllowProfiling Sys_CheckParm Sys_DirtyTime Sys_Error Sys_Sleep Sys_TimeString
+cl_main,vid_sdl,2,VID_Init VID_Shutdown
+cl_main,vid_shared,6,VID_Shared_Init VID_Start in_mouse_x in_mouse_y vid_activewindow vid_vsync
+cl_main,view,6,V_CalcRefdef V_CalcViewBlend V_DriftPitch V_FadeViewFlashs V_Init chase_active
+cl_main,world,1,World_PrintAreaStats
+cl_main,zone,5,_Mem_Alloc _Mem_AllocPool _Mem_EmptyPool _Mem_Free _Mem_FreePool
+cl_parse,cd_shared,3,CDAudio_Pause CDAudio_Play CDAudio_Resume
+cl_parse,cl_cmd,7,CL_ForwardToServer cl_bottomcolor cl_name cl_pmodel cl_rate cl_rate_burstsize cl_topcolor
+cl_parse,cl_collision,2,CL_FindNonSolidLocation CL_GetModelByIndex
+cl_parse,cl_demo,3,CL_NextDemo CL_Stop_f CL_WriteDemoMessage
+cl_parse,cl_ents,1,EntityFrame_CL_ReadFrame
+cl_parse,cl_ents4,1,EntityFrame4_CL_ReadFrame
+cl_parse,cl_ents5,1,EntityFrame5_CL_ReadFrame
+cl_parse,cl_ents_nq,2,EntityFrameQuake_ISeeDeadEntities EntityFrameQuake_ReadEntity
+cl_parse,cl_ents_qw,2,EntityFrameQW_CL_ReadFrame EntityStateQW_ReadPlayerUpdate
+cl_parse,cl_input,1,CL_UpdateMoveVars
+cl_parse,cl_main,18,CL_AllocLightFlash CL_ClearState CL_DisconnectEx CL_Effect CL_ExpandEntities CL_Locs_Reload_f CL_SetInfo CL_UpdateRenderEntity cl cl_autodemo cl_autodemo_delete cl_autodemo_nameformat cl_lerpexcess cl_shownet cls csqc_progcrc csqc_progname csqc_progsize
+cl_parse,cl_particles,7,CL_ParseParticleEffect CL_ParticleCube CL_ParticleEffect CL_ParticleExplosion CL_ParticleExplosion2 CL_ParticleRain CL_ParticleTrail
+cl_parse,cl_screen,7,SCR_BeginLoadingPlaque SCR_CenterPrint SCR_PopLoadingScreen SCR_PushLoadingScreen SHOWLMP_decodehide SHOWLMP_decodeshow cl_connect_status
+cl_parse,cl_video,1,CL_VideoStop
+cl_parse,cmd,4,Cbuf_AddText Cmd_AddCommand Cmd_ExecuteString cmd_local
+cl_parse,collision,1,Collision_Cache_Reset
+cl_parse,com_crc16,1,CRC_Block
+cl_parse,com_game,1,gamemode
+cl_parse,com_infostring,2,InfoString_GetValue InfoString_SetValue
+cl_parse,com_msg,16,MSG_ReadAngle MSG_ReadAngle16i MSG_ReadBytes MSG_ReadCoord MSG_ReadCoord16i MSG_ReadCoord32f MSG_ReadLittleFloat MSG_ReadLittleLong MSG_ReadLittleShort MSG_ReadString MSG_ReadString_len MSG_ReadVector MSG_WriteByte MSG_WriteChar MSG_WriteShort MSG_WriteString
+cl_parse,common,10,COM_ParseToken_Simple SZ_HexDumpToConsole SZ_Write cl_playermodel cl_playerskin com_token dp__strlcat dp__strlcpy dpsnprintf va
+cl_parse,console,7,Con_ClearNotify Con_DPrint Con_DPrintf Con_Print Con_Printf Log_Printf con_chatsound_team_file
+cl_parse,csprogs,9,CL_VM_Event_Sound CL_VM_Init CL_VM_Parse_CenterPrint CL_VM_Parse_StuffCmd CL_VM_Parse_TempEntity CL_VM_UpdateIntermissionState CSQC_AddPrintText CSQC_ReadEntities CSQC_UpdateNetworkTimes
+cl_parse,cvar,3,Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+cl_parse,fs,16,FS_CRCFile FS_ChangeGameDirs FS_CheckNastyPath FS_Close FS_FileExists FS_FileExtension FS_HasZlib FS_Inflate FS_LoadFile FS_OpenRealFile FS_OpenVirtualFile FS_Printf FS_Rescan FS_StripExtension FS_UnloadPacks_dlcache FS_WriteFile
+cl_parse,gl_rmain,2,FOG_clear r_refdef
+cl_parse,host,3,Host_Error developer_extra host
+cl_parse,libcurl,3,Curl_CancelAll Curl_Have_forthismap Curl_Register_predownload
+cl_parse,mathlib,1,vec3_origin
+cl_parse,matrixlib,2,Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateTranslate
+cl_parse,menu,1,MR_NewMap
+cl_parse,model_shared,5,Mod_ClearUsed Mod_FindName Mod_ForName Mod_FreeQ3Shaders Mod_PurgeUnused
+cl_parse,netconn,5,NetConn_ClientFrame NetConn_IsLocalGame NetConn_SendUnreliableMessage cl_message cl_readstring
+cl_parse,palette,1,palette_rgb
+cl_parse,protocol,3,Protocol_EnumForNumber Protocol_NameForEnum defaultstate
+cl_parse,prvm_edict,1,prvm_prog_list
+cl_parse,r_modules,1,R_Modules_NewMap
+cl_parse,r_sky,1,R_SetSkyBox
+cl_parse,snd_main,12,S_ClearUsed S_IsSoundPrecached S_PauseGameSounds S_PrecacheSound S_PurgeUnused S_StartSound S_StartSound_StartPosition_Flags S_StaticSound S_StopAllSounds S_StopSound bgmvolume snd_initialized
+cl_parse,sv_main,1,sv
+cl_parse,sys_shared,4,Sys_AllowProfiling Sys_CheckParm Sys_DirtyTime Sys_TimeString
+cl_parse,vid_shared,1,vid_activewindow
+cl_parse,view,1,V_ParseDamage
+cl_parse,world,2,World_SetSize World_Start
+cl_parse,zone,5,_Mem_Alloc _Mem_CheckSentinelsGlobal _Mem_Free developer_memorydebug tempmempool
+cl_particles,cl_collision,2,CL_TraceLine CL_TracePoint
+cl_particles,cl_main,3,CL_AllocLightFlash cl cls
+cl_particles,cmd,1,Cmd_AddCommand
+cl_particles,collision,1,collision_extendmovelength
+cl_particles,com_game,1,gamemode
+cl_particles,com_msg,1,MSG_ReadVector
+cl_particles,common,5,COM_ParseToken_Simple com_token dp__strlcpy dpsnprintf va
+cl_particles,console,2,Con_DPrintf Con_Printf
+cl_particles,cvar,1,Cvar_RegisterVariable
+cl_particles,fractalnoise,1,fractalnoise
+cl_particles,fs,1,FS_LoadFile
+cl_particles,gl_backend,8,GL_BlendFunc GL_CullFace GL_DepthMask GL_DepthRange GL_DepthTest GL_PolygonOffset R_Mesh_Draw R_Mesh_PrepareVertices_Generic_Arrays
+cl_particles,gl_rmain,12,RSurf_ActiveModelEntity RSurf_FogVertex R_CalcBeam_Vertex3f R_CullFrustum R_DebugLine R_DecalSystem_SplatEntities R_SetupShader_Generic R_SkinFrame_LoadExternal R_SkinFrame_LoadInternalBGRA R_SkinFrame_MarkUsed r_refdef r_showparticleedges
+cl_particles,gl_rsurf,1,R_Stain
+cl_particles,gl_textures,3,R_AllocTexturePool R_FreeTexturePool R_LoadTexture2D
+cl_particles,image,3,image_height image_width loadtextureimage
+cl_particles,mathlib,5,AngleVectors AnglesFromVectors VectorNormalizeLength VectorVectors m_bytenormals
+cl_particles,matrixlib,4,Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateTranslate Matrix4x4_OriginFromMatrix Matrix4x4_Scale
+cl_particles,meshqueue,1,R_MeshQueue_AddTransparent
+cl_particles,netconn,1,cl_message
+cl_particles,palette,1,palette_rgb
+cl_particles,r_explosion,1,R_NewExplosion
+cl_particles,r_modules,1,R_RegisterModule
+cl_particles,r_shadow,2,R_CompleteLightPoint R_RTLight_Update
+cl_particles,sv_main,1,sv_gameplayfix_swiminbmodels
+cl_particles,sys_shared,1,Sys_Error
+cl_particles,vid_shared,1,vid
+cl_particles,zone,3,_Mem_Alloc _Mem_Free tempmempool
+cl_screen,cap_avi,1,SCR_CaptureVideo_Avi_BeginVideo
+cl_screen,cap_ogg,3,SCR_CaptureVideo_Ogg_Available SCR_CaptureVideo_Ogg_BeginVideo SCR_CaptureVideo_Ogg_Init
+cl_screen,cl_cmd,1,cl_rate
+cl_screen,cl_main,12,CL_MeshEntities_Scene_FinalizeRenderEntity CL_UpdateEntityShading cl cl_minfps cl_minfps_fade cl_minfps_force cl_minfps_qualityhysteresis cl_minfps_qualitymax cl_minfps_qualitymin cl_minfps_qualitymultiply cl_minfps_qualitystepmax cls
+cl_screen,cl_video,1,CL_DrawVideo
+cl_screen,cmd,1,Cmd_AddCommand
+cl_screen,com_game,1,gamemode
+cl_screen,com_msg,2,MSG_ReadLittleShort MSG_ReadString
+cl_screen,common,4,dp__strlcat dp__strlcpy dpsnprintf va
+cl_screen,console,9,Con_CenterPrint Con_CheckResize Con_DPrintf Con_DrawConsole Con_DrawNotify Con_Print Con_Printf con_initialized con_vislines
+cl_screen,csprogs,2,CL_VM_DrawHud CL_VM_UpdateView
+cl_screen,cvar,4,Cvar_RegisterVariable Cvar_RegisterVirtual Cvar_SetQuick Cvar_SetValueQuick
+cl_screen,fs,4,FS_FileExtension FS_SysFileExists fs_gamedir scr_screenshot_name
+cl_screen,gl_backend,23,GL_BlendFunc GL_CaptureVideo_BeginVideo GL_CaptureVideo_EndVideo GL_CaptureVideo_VideoFrame GL_Clear GL_Color GL_ColorMask GL_DepthMask GL_DepthRange GL_DepthTest GL_PolygonOffset GL_ReadPixelsBGRA GL_ScissorTest R_Mesh_CopyToTexture R_Mesh_Draw R_Mesh_Finish R_Mesh_PrepareVertices_Generic_Arrays R_Mesh_SetRenderTargets R_Mesh_Start R_SetViewport R_Viewport_InitOrtho polygonelement3i polygonelement3s
+cl_screen,gl_draw,15,DrawQ_Fill DrawQ_Finish DrawQ_Line DrawQ_Pic DrawQ_Start DrawQ_String DrawQ_TextWidth Draw_CachePic Draw_CachePic_Flags Draw_Frame Draw_GetPicHeight Draw_GetPicTexture Draw_GetPicWidth Draw_IsPicLoaded dp_fonts
+cl_screen,gl_rmain,13,R_BufferData_NewFrame R_FrameData_NewFrame R_HDR_UpdateIrisAdaptation R_RenderTarget_FreeUnused R_RenderTarget_Get R_RenderView R_SetupShader_Generic R_SetupShader_Generic_NoTexture R_UpdateFog R_UpdateVariables r_fog_clear r_main_texturepool r_refdef
+cl_screen,gl_rsurf,1,R_View_WorldVisibility_NewFrame
+cl_screen,gl_textures,2,R_FreeTexture R_LoadTexture2D
+cl_screen,host,1,host
+cl_screen,image,3,Image_CopyMux Image_WriteTGABGRA Image_WriteTGABGR_preflipped
+cl_screen,image_png,1,PNG_SaveImage_preflipped
+cl_screen,jpeg,1,JPEG_SaveImage_preflipped
+cl_screen,keys,2,key_consoleactive key_dest
+cl_screen,libcurl,1,Curl_GetDownloadInfo
+cl_screen,matrixlib,3,Matrix4x4_CreateFromQuakeEntity Matrix4x4_OriginFromMatrix identitymatrix
+cl_screen,menu,2,MR_Draw MR_ToggleMenu
+cl_screen,netconn,2,cl_message cl_readstring
+cl_screen,palette,5,BuildGammaTable16 palette_rgb_pantscolormap palette_rgb_pantsscoreboard palette_rgb_shirtcolormap palette_rgb_shirtscoreboard
+cl_screen,prvm_edict,1,prvm_prog_list
+cl_screen,r_shadow,1,R_Shadow_EditLights_DrawSelectedLightProperties
+cl_screen,r_stats,14,R_TimeReport R_TimeReport_BeginFrame R_TimeReport_EndFrame r_speeds_graph r_speeds_graph_filter r_speeds_graph_height r_speeds_graph_length r_speeds_graph_maxdefault r_speeds_graph_maxtimedelta r_speeds_graph_seconds r_speeds_graph_width r_speeds_graph_x r_speeds_graph_y r_timereport_active
+cl_screen,sbar,6,Sbar_Draw Sbar_ShowFPS Sbar_ShowFPS_Update sb_lines sb_showscores sbar_info_pos
+cl_screen,snd_main,2,S_GetSoundChannels S_GetSoundRate
+cl_screen,sv_main,2,sv svs
+cl_screen,sys_shared,4,Sys_CheckParm Sys_DirtyTime Sys_Printf Sys_TimeString
+cl_screen,vid_sdl,1,VID_Finish
+cl_screen,vid_shared,4,qglDrawBuffer qglFlush vid vid_hidden
+cl_screen,view,1,cl_punchangle_applied
+cl_screen,zone,4,_Mem_Alloc _Mem_Free tempmempool zonemempool
+cl_video,cl_main,2,CL_StartVideo cls
+cl_video,cl_screen,3,scr_stipple vid_conheight vid_conwidth
+cl_video,cl_video_libavw,3,LibAvW_CloseLibrary LibAvW_OpenLibrary LibAvW_OpenVideo
+cl_video,cmd,1,Cmd_AddCommand
+cl_video,com_game,1,gamemode
+cl_video,common,5,COM_ParseToken_QuakeC COM_Wordwrap com_token dp__strlcpy dpsnprintf
+cl_video,console,3,Con_DPrintf Con_Print Con_Printf
+cl_video,cvar,4,Cvar_FindVar Cvar_RegisterVariable Cvar_SetValueQuick cvars_all
+cl_video,dpvsimpledecode,1,dpvsimpledecode_open
+cl_video,fs,2,FS_FileExtension FS_LoadFile
+cl_video,gl_draw,10,DrawQ_Fill DrawQ_String DrawQ_SuperPic DrawQ_TextWidth DrawQ_TextWidth_UntilWidth Draw_CachePic_Flags Draw_FreePic Draw_GetPicTexture Draw_NewPic dp_fonts
+cl_video,gl_textures,4,R_AllocTexturePool R_FreeTexturePool R_MakeTextureDynamic R_MarkDirtyTexture
+cl_video,host,1,host
+cl_video,r_modules,1,R_RegisterModule
+cl_video,sys_shared,1,Sys_CheckParm
+cl_video,vid_shared,1,vid
+cl_video,zone,2,_Mem_Alloc _Mem_Free
+cl_video_libavw,common,2,dp__strlcat dpsnprintf
+cl_video_libavw,console,1,Con_Printf
+cl_video_libavw,cvar,1,Cvar_RegisterVariable
+cl_video_libavw,fs,6,FS_Close FS_FileSize FS_OpenVirtualFile FS_Read FS_Seek FS_StripExtension
+cl_video_libavw,mathlib,1,vec3_origin
+cl_video_libavw,snd_main,3,S_PrecacheSound S_StartSound S_StopChannel
+cl_video_libavw,sys_shared,3,Sys_CheckParm Sys_FreeLibrary Sys_LoadDependency
+cl_video_libavw,zone,3,_Mem_Alloc _Mem_Free zonemempool
+clvm_cmds,cl_collision,8,CL_FindNonSolidLocation CL_GenericHitSuperContentsMask CL_GetModelByIndex CL_GetModelFromEdict CL_LinkEdict CL_TraceBox CL_TraceLine CL_TracePoint
+clvm_cmds,cl_input,3,CL_ClientMovement_PlayerMove_Frame CL_RotateMoves cl_ignoremousemoves
+clvm_cmds,cl_main,15,CL_AllocLightFlash CL_Effect CL_MeshEntities_Scene_Clear CL_MeshEntities_Scene_FinalizeRenderEntity CL_UpdateEntityShading CL_UpdateRenderEntity CL_UpdateViewEntities CSQC_RelinkAllEntities cl cl_meshentities cls csqc_lowres csqc_polygons_defaultmaterial_nocullface viewmodelmatrix_nobob viewmodelmatrix_withbob
+clvm_cmds,cl_parse,3,CL_NewBeam cl_readpicture_force cl_sound_ric_gunshot
+clvm_cmds,cl_particles,9,CL_NewParticle CL_ParticleBox CL_ParticleCube CL_ParticleEffect CL_ParticleEffectIndexForName CL_ParticleExplosion CL_ParticleExplosion2 CL_ParticleRain CL_ParticleTrail
+clvm_cmds,cl_screen,2,vid_conheight vid_conwidth
+clvm_cmds,cmd,1,Cmd_AddCommand
+clvm_cmds,collision,3,collision_extendmovelength collision_extendtraceboxlength collision_extendtracelinelength
+clvm_cmds,com_infostring,1,InfoString_GetValue
+clvm_cmds,com_msg,7,MSG_ReadAngle MSG_ReadBytes MSG_ReadCoord MSG_ReadLittleFloat MSG_ReadLittleLong MSG_ReadLittleShort MSG_ReadString_len
+clvm_cmds,common,4,COM_ParseToken_VM_Tokenize com_token dp__strlcpy dpsnprintf
+clvm_cmds,console,2,Con_DPrintf Con_Printf
+clvm_cmds,csprogs,4,CL_VM_GetEntitySoundOrigin CSQC_AddRenderEdict CSQC_Predraw CSQC_Think
+clvm_cmds,gl_backend,1,v_flipped
+clvm_cmds,gl_draw,20,DrawQ_Color DrawQ_Fill DrawQ_Line DrawQ_Pic DrawQ_RecalcView DrawQ_ResetClipArea DrawQ_RotPic DrawQ_SetClipArea DrawQ_String_Scale DrawQ_SuperPic DrawQ_TextWidth_UntilWidth_TrackColors_Scale Draw_CachePic_Flags Draw_FreePic Draw_GetPicHeight Draw_GetPicWidth Draw_IsPicLoaded Draw_NewPic FindFont LoadFont dp_fonts
+clvm_cmds,gl_rmain,5,R_GetCubemap R_RenderView r_drawworld r_fullbright r_refdef
+clvm_cmds,host,2,developer_extra host
+clvm_cmds,image,2,image_height image_width
+clvm_cmds,jpeg,1,JPEG_LoadImage_BGRA
+clvm_cmds,keys,2,key_consoleactive key_dest
+clvm_cmds,mathlib,3,AngleVectors AngleVectorsFLU vec3_origin
+clvm_cmds,matrixlib,19,Matrix4x4_Accumulate Matrix4x4_Concat Matrix4x4_ConcatScale Matrix4x4_Copy Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateIdentity Matrix4x4_CreateTranslate Matrix4x4_FromBonePose7s Matrix4x4_FromVectors Matrix4x4_Interpolate Matrix4x4_Invert_Full Matrix4x4_Normalize3 Matrix4x4_OriginFromMatrix Matrix4x4_QuakeToDuke3D Matrix4x4_Scale Matrix4x4_ScaleFromMatrix Matrix4x4_ToVectors Matrix4x4_Transform identitymatrix
+clvm_cmds,model_alias,3,Mod_Alias_GetExtendedTagInfoForIndex Mod_Alias_GetTagIndexForName Mod_Alias_GetTagMatrix
+clvm_cmds,model_brush,1,Mod_Q1BSP_NativeContentsFromSuperContents
+clvm_cmds,model_shared,7,Mod_BuildNormals Mod_FindName Mod_ForName Mod_Mesh_AddSurface Mod_Mesh_AddTriangle Mod_Mesh_GetTexture Mod_Mesh_IndexForVertex
+clvm_cmds,netconn,2,cl_message cl_readstring
+clvm_cmds,palette,1,palette_rgb
+clvm_cmds,prvm_cmds,177,VM_CL_getextresponse VM_CL_isdemo VM_CL_videoplaying VM_CheckEmptyString VM_Cmd_Init VM_Cmd_Reset VM_FrameBlendFromFrameGroupBlend VM_GenerateFrameGroupBlend VM_SetTraceGlobals VM_UpdateEdictSkeleton VM_Warning VM_acos VM_argv VM_argv_end_index VM_argv_start_index VM_asin VM_atan VM_atan2 VM_bitshift VM_bound VM_break VM_buf_copy VM_buf_create VM_buf_cvarlist VM_buf_del VM_buf_getsize VM_buf_implode VM_buf_loadfile VM_buf_sort VM_buf_writefile VM_bufstr_add VM_bufstr_find VM_bufstr_free VM_bufstr_get VM_bufstr_set VM_callfunction VM_ceil VM_centerprint VM_changepitch VM_changeyaw VM_checkextension VM_chr2str VM_coredump VM_cos VM_coverage VM_crc16 VM_cvar VM_cvar_defstring VM_cvar_description VM_cvar_set VM_cvar_string VM_cvar_type VM_digest_hex VM_dprint VM_entityfieldname VM_entityfieldtype VM_eprint VM_error VM_etof VM_etos VM_fabs VM_fclose VM_fgets VM_find VM_findchain VM_findchainflags VM_findchainfloat VM_findflags VM_findfloat VM_findkeysforcommand VM_floor VM_fopen VM_fputs VM_ftoe VM_ftos VM_gecko_create VM_gecko_destroy VM_gecko_get_texture_extent VM_gecko_keyevent VM_gecko_movemouse VM_gecko_navigate VM_gecko_resize VM_getbindmaps VM_getentityfieldstring VM_getkeybind VM_getsoundtime VM_getsurfaceclippedpoint VM_getsurfacenearpoint VM_getsurfacenormal VM_getsurfacenumpoints VM_getsurfacenumtriangles VM_getsurfacepoint VM_getsurfacepointattribute VM_getsurfacetexture VM_getsurfacetriangle VM_gettime VM_infoadd VM_infoget VM_isfunction VM_isserver VM_keynumtostring VM_loadfromdata VM_loadfromfile VM_localcmd VM_localsound VM_log VM_matchpattern VM_max VM_min VM_modulo VM_nextent VM_normalize VM_nudgeoutofsolid VM_numentityfields VM_objerror VM_parseentitydata VM_physics_addforce VM_physics_addtorque VM_physics_enable VM_pow VM_precache_file VM_precache_sound VM_print VM_putentityfieldstring VM_random VM_randomvec VM_registercvar VM_remove VM_rint VM_search_begin VM_search_end VM_search_getfilename VM_search_getsize VM_setbindmaps VM_setkeybind VM_sin VM_soundlength VM_sprintf VM_sqrt VM_stof VM_stov VM_str2chr VM_strcat VM_strconv VM_strdecolorize VM_strftime VM_stringtokeynum VM_strireplace VM_strlen VM_strlennocol VM_strncasecmp VM_strncmp VM_strpad VM_strreplace VM_strstrofs VM_strtolower VM_strtoupper VM_strunzone VM_strzone VM_substring VM_tan VM_tokenize VM_tokenize_console VM_tokenizebyseparator VM_traceoff VM_traceon VM_uri_escape VM_uri_get VM_uri_unescape VM_vectoangles VM_vectorvectors VM_vectoyaw VM_vlen VM_vtos VM_wasfreed VM_whichpack VM_writetofile
+clvm_cmds,prvm_edict,8,PRVM_EDICT_NUM_ERROR PRVM_ED_Alloc PRVM_ED_Free PRVM_GetString PRVM_SetEngineString PRVM_SetTempString prvm_badvalue prvm_prog_list
+clvm_cmds,r_shadow,2,R_CompleteLightPoint R_RTLight_Update
+clvm_cmds,sbar,2,Sbar_GetSortedPlayerIndex Sbar_SortFrags
+clvm_cmds,snd_main,4,S_FindName S_StartSound S_StartSound_StartPosition_Flags S_StaticSound
+clvm_cmds,sv_main,4,sv_gameplayfix_blowupfallenzombies sv_gameplayfix_findradiusdistancetobox sv_gameplayfix_swiminbmodels sv_stepheight
+clvm_cmds,sys_shared,1,Sys_DirtyTime
+clvm_cmds,vid_shared,5,in_mouse_x in_mouse_y in_windowmouse_x in_windowmouse_y vid
+clvm_cmds,view,3,V_CalcRefdefUsing cl_viewmodel_scale v_yshearing
+clvm_cmds,world,2,World_End World_EntitiesInBox
+clvm_cmds,zone,5,_Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool tempmempool
+cmd,cl_cmd,1,CL_ForwardToServer_f
+cmd,cl_main,1,cls
+cmd,com_game,2,com_startupgamegroup gamemode
+cmd,common,7,COM_ParseToken_Console com_token dp__strlcat dp__strlcpy dp_ustr2stp dpsnprintf va
+cmd,console,3,Con_DPrintf Con_Print Con_Printf
+cmd,csprogs,1,CL_VM_ConsoleCommand
+cmd,cvar,17,Cvar_Command Cvar_Del_f Cvar_FindVar Cvar_List_f Cvar_LockDefaults_f Cvar_PrintHelp Cvar_ResetToDefaults_All_f Cvar_ResetToDefaults_NoSaveOnly_f Cvar_ResetToDefaults_SaveOnly_f Cvar_RestoreInitState Cvar_SaveInitState Cvar_SetA_f Cvar_SetQuick Cvar_SetValueQuick Cvar_Set_f cvars_all cvars_null
+cmd,filematch,1,matchpattern_with_separator
+cmd,fs,3,FS_FreeSearch FS_LoadFile FS_Search
+cmd,host,2,host host_isclient
+cmd,prvm_edict,1,prvm_runawaycheck
+cmd,sv_ccmds,1,sv_cheats
+cmd,sv_main,2,host_client svs
+cmd,sv_send,1,SV_ClientPrintf
+cmd,svvm_cmds,1,SV_VM_ConsoleCommand
+cmd,sys_shared,3,Sys_CheckParm Sys_ConsoleInput sys
+cmd,thread_sdl,3,_Thread_CreateMutex _Thread_LockMutex _Thread_UnlockMutex
+cmd,zone,7,_Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool _Mem_strdup tempmempool zonemempool
+collision,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+collision,cvar,1,Cvar_RegisterVariable
+collision,gl_rmain,1,r_refdef
+collision,host,1,developer_extra
+collision,mathlib,1,vec3_origin
+collision,matrixlib,3,Matrix4x4_Transform Matrix4x4_TransformPositivePlane identitymatrix
+collision,model_brush,2,Collision_ClipTrace_Box Collision_ClipTrace_Point
+collision,polygon,2,PolygonD_Divide PolygonD_QuadForPlane
+collision,zone,3,_Mem_Alloc _Mem_AllocPool _Mem_Free
+com_ents,zone,2,_Mem_Alloc _Mem_Free
+com_ents4,cl_parse,1,developer_networkentities
+com_ents4,console,2,Con_Print Con_Printf
+com_ents4,protocol,1,defaultstate
+com_ents4,zone,2,_Mem_Alloc _Mem_Free
+com_game,common,2,COM_ToLowerString dp__strlcpy
+com_game,console,1,Con_Printf
+com_game,fs,5,FS_FileWithoutPath FS_SetGameDirs FS_StripExtension fs_gamedirs fs_numgamedirs
+com_game,host,1,Host_UpdateVersion
+com_game,sys_shared,3,Sys_CheckParm Sys_Error sys
+com_infostring,common,2,dp__strlcpy dpsnprintf
+com_infostring,console,1,Con_Printf
+com_msg,common,2,SZ_GetSpace SZ_Write
+common,console,2,Con_Print Con_Printf
+common,cvar,3,Cvar_RegisterVariable Cvar_RegisterVirtual Cvar_SetQuick
+common,host,1,Host_Error
+common,mathlib,1,AngleVectors
+common,sys_shared,2,Sys_Print sys
+common,utf8lib,5,u8_fromchar u8_getchar_utf8_enabled u8_tolower u8_toupper utf8_enable
+console,cl_main,2,cl cls
+console,cl_screen,13,scr_conalpha scr_conalpha2factor scr_conalpha3factor scr_conalphafactor scr_conbrightness scr_conscroll2_x scr_conscroll2_y scr_conscroll3_x scr_conscroll3_y scr_conscroll_x scr_conscroll_y vid_conheight vid_conwidth
+console,cmd,7,Cmd_AddCommand Cmd_CompleteAliasBuildList Cmd_CompleteAliasCountPossible Cmd_CompleteAliasPrint Cmd_CompleteBuildList Cmd_CompleteCommandPrint Cmd_CompleteCountPossible
+console,com_game,1,gamemode
+console,com_msg,2,BuffLittleLong StoreBigLong
+console,common,10,COM_ParseToken_Console COM_ParseToken_Simple COM_Wordwrap com_token dp__strlcat dp__strlcpy dp_ustr2stp dpsnprintf dpvsnprintf va
+console,cvar,8,Cvar_CompleteBuildList Cvar_CompleteCountPossible Cvar_CompleteCvarPrint Cvar_RegisterCallback Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick Cvar_VariableString
+console,filematch,4,stringlistappend stringlistfreecontents stringlistinit stringlistsort
+console,fs,12,FS_Close FS_FileType FS_FreeSearch FS_LoadFile FS_OpenRealFile FS_OpenVirtualFile FS_Print FS_Read FS_Search FS_Seek FS_VPrintf FS_Write
+console,gl_draw,13,DrawQ_Fill DrawQ_String DrawQ_SuperPic DrawQ_TextWidth DrawQ_TextWidth_UntilWidth DrawQ_TextWidth_UntilWidth_TrackColors Draw_CachePic_Flags Draw_IsPicLoaded dp_fonts r_draw2d_force r_textbrightness r_textcontrast string_colors
+console,host,6,developer developer_extra engineversion host timeformat timestamps
+console,keys,8,chat_buffer chat_bufferpos chat_mode key_consoleactive key_dest key_insert key_line key_linepos
+console,lhnet,1,LHNETADDRESS_FromString
+console,netconn,8,NetConn_ChooseClientSocketForAddress NetConn_ChooseServerSocketForAddress NetConn_CloseServerPorts NetConn_HaveClientPorts NetConn_HaveServerPorts NetConn_OpenServerPorts NetConn_Write NetConn_WriteString
+console,snd_main,1,S_LocalSound
+console,sys_shared,5,Sys_CheckParm Sys_Print Sys_Printf Sys_TimeString sys
+console,thread_sdl,5,Thread_HasThreads _Thread_CreateMutex _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex
+console,utf8lib,4,u8_encodech u8_getchar_utf8_enabled u8_quake2utf8map utf8_enable
+console,zone,4,_Mem_Alloc _Mem_Free tempmempool zonemempool
+crypto,cl_main,1,cls
+crypto,cmd,1,Cmd_AddCommand
+crypto,com_crc16,1,CRC_Block
+crypto,com_infostring,1,InfoString_GetValue
+crypto,com_msg,2,BuffBigLong BuffLittleLong
+crypto,common,6,Com_HexDumpToConsole base64_encode dp__strlcat dp__strlcpy dpsnprintf va
+crypto,console,3,Con_DPrintf Con_Print Con_Printf
+crypto,cvar,1,Cvar_RegisterVariable
+crypto,fs,8,FS_Close FS_CreatePath FS_Printf FS_Read FS_SysOpen FS_Write fs_basedir fs_userdir
+crypto,hmac,1,hmac
+crypto,host,3,Host_LockSession host sessionid
+crypto,lhnet,3,LHNETADDRESS_Compare LHNETADDRESS_FromString LHNETADDRESS_ToString
+crypto,libcurl,1,Curl_Begin_ToMemory
+crypto,netconn,4,challenges developer_networking net_sourceaddresscheck sv_public
+crypto,sv_main,1,svs
+crypto,sys_shared,3,Sys_DirtyTime Sys_FreeLibrary Sys_LoadDependency
+crypto,thread_sdl,5,Thread_HasThreads _Thread_CreateMutex _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex
+crypto,zone,5,_Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool zonemempool
+csprogs,cl_collision,2,CL_GetModelFromEdict CL_LinkEdict
+csprogs,cl_demo,3,CL_CutDemo CL_PasteDemo CL_WriteDemoMessage
+csprogs,cl_main,13,CL_DisconnectEx CL_ExpandCSQCRenderEntities CL_NewTempEntity CL_SetEntityColormapColors CL_UpdateRenderEntity cl cl_noplayershadow cls csqc_lowres csqc_progcrc csqc_progname csqc_progsize csqc_usedemoprogs
+csprogs,cl_screen,3,SCR_CenterPrint vid_conheight vid_conwidth
+csprogs,clvm_cmds,8,CLVM_init_cmd CLVM_reset_cmd CL_GetTagMatrix CSQC_R_RecalcView csqc_main_r_refdef_view csqc_original_r_refdef_view vm_cl_builtins vm_cl_numbuiltins
+csprogs,cmd,4,Cbuf_AddText Cmd_ClearCSQCCommands Cmd_ExecuteString cmd_local
+csprogs,com_crc16,1,CRC_Block
+csprogs,com_game,1,gamename
+csprogs,com_msg,5,MSG_ReadLittleShort MSG_WriteByte MSG_WriteLong MSG_WriteShort MSG_WriteString
+csprogs,common,3,SZ_Clear SZ_Write va
+csprogs,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+csprogs,cvar,1,Cvar_SetValueQuick
+csprogs,fs,1,FS_LoadFile
+csprogs,gl_rmain,4,R_DecalSystem_Reset R_RenderView_UpdateViewVectors r_fullbright r_refdef
+csprogs,host,2,Host_Error host
+csprogs,keys,1,key_dest
+csprogs,mathlib,1,AnglesFromVectors
+csprogs,matrixlib,6,Matrix4x4_Concat Matrix4x4_FromVectors Matrix4x4_Invert_Full Matrix4x4_OriginFromMatrix Matrix4x4_ToVectors Matrix4x4_TransformPositivePlane
+csprogs,netconn,1,cl_message
+csprogs,prvm_cmds,6,PRVM_ConsoleCommand VM_ClearTraceGlobals VM_FrameBlendFromFrameGroupBlend VM_GenerateFrameGroupBlend VM_RemoveEdictSkeleton VM_UpdateEdictSkeleton
+csprogs,prvm_edict,11,PRVM_EDICT_NUM_ERROR PRVM_ED_Alloc PRVM_ED_FindFunction PRVM_GarbageCollection PRVM_Prog_Init PRVM_Prog_Load PRVM_Prog_Reset PRVM_SetEngineString PRVM_SetTempString prvm_badvalue prvm_prog_list
+csprogs,prvm_exec,1,CLVM_ExecuteProgram
+csprogs,r_stats,1,R_TimeReport
+csprogs,sbar,3,Sbar_DeathmatchOverlay cl_deathscoreboard sb_showscores
+csprogs,svvm_cmds,1,vm_sv_extensions
+csprogs,vid_shared,1,vid
+csprogs,world,2,World_UnlinkAll World_UnlinkEdict
+csprogs,zone,3,_Mem_AllocPool _Mem_Free tempmempool
+cvar,cl_main,1,CL_SetInfo
+cvar,cmd,3,Cmd_Exists Cmd_QuoteString cmd_local
+cvar,com_crc16,1,CRC_Block
+cvar,common,2,dpsnprintf va
+cvar,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+cvar,filematch,1,matchpattern_with_separator
+cvar,fs,1,FS_Printf
+cvar,host,1,developer_extra
+cvar,prvm_edict,2,PRVM_ChangeEngineString prvm_prog_list
+cvar,sv_main,2,sv sv_disablenotify
+cvar,sv_send,1,SV_BroadcastPrintf
+cvar,zone,5,_Mem_Alloc _Mem_Free _Mem_strdup tempmempool zonemempool
+dpvsimpledecode,common,1,dp__strlcat
+dpvsimpledecode,fs,4,FS_Close FS_OpenVirtualFile FS_Read FS_StripExtension
+dpvsimpledecode,mathlib,1,vec3_origin
+dpvsimpledecode,snd_main,3,S_PrecacheSound S_StartSound S_StopChannel
+dpvsimpledecode,zone,3,_Mem_Alloc _Mem_Free zonemempool
+filematch,common,1,dpsnprintf
+filematch,zone,3,_Mem_Alloc _Mem_Free zonemempool
+fractalnoise,console,1,Con_Printf
+fractalnoise,zone,3,_Mem_Alloc _Mem_Free tempmempool
+fs,cl_main,2,CL_Disconnect cls
+fs,cmd,3,Cbuf_InsertText Cmd_AddCommand cmd_local
+fs,com_crc16,1,CRC_Block
+fs,com_game,9,COM_ChangeGameTypeForGameDirs COM_InitGameType com_modname com_startupgamegroup gamedirname1 gamedirname2 gamemode gamescreenshotname gameuserdirname
+fs,com_msg,3,BuffBigLong BuffLittleLong BuffLittleShort
+fs,common,10,COM_ParseToken_Console SZ_Write com_token dp__strlcat dp__strlcpy dp_ustr2stp dpsnprintf dpvsnprintf registered va
+fs,console,4,Con_DPrintf Con_Print Con_Printf con_linewidth
+fs,cvar,3,Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+fs,filematch,6,listdirectory matchpattern stringlistappend stringlistfreecontents stringlistinit stringlistsort
+fs,host,4,Host_SaveConfig developer_extra developer_loadfile developer_loading
+fs,snd_main,1,S_UnloadAllSounds_f
+fs,sv_main,1,sv
+fs,sys_shared,3,Sys_CheckParm Sys_Error sys
+fs,thread_sdl,5,Thread_HasThreads _Thread_CreateMutex _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex
+fs,wad,1,W_UnloadAll
+fs,zone,7,_Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool _Mem_strdup tempmempool zonemempool
+ft2,cl_screen,2,vid_conheight vid_conwidth
+ft2,common,3,dp__strlcpy dpsnprintf va
+ft2,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+ft2,cvar,1,Cvar_RegisterVariable
+ft2,fs,2,FS_FileExists FS_LoadFile
+ft2,gl_draw,4,Draw_GetPicName Draw_IsPicLoaded Draw_NewPic dp_fonts
+ft2,mathlib,1,CeilPowerOf2
+ft2,sys_shared,2,Sys_FreeLibrary Sys_LoadDependency
+ft2,vid_shared,2,vid vid_height
+ft2,zone,4,_Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool
+gl_backend,cl_main,1,cls
+gl_backend,cmd,1,Cmd_AddCommand
+gl_backend,common,1,dp__strlcpy
+gl_backend,console,3,Con_DPrintf Con_Print Con_Printf
+gl_backend,cvar,1,Cvar_RegisterVariable
+gl_backend,gl_rmain,4,R_BufferData_Store R_EntityMatrix r_main_mempool r_refdef
+gl_backend,gl_textures,1,R_RealGetTexture
+gl_backend,host,2,developer developer_extra
+gl_backend,matrixlib,8,Matrix4x4_Concat Matrix4x4_ConcatRotate Matrix4x4_CreateRotate Matrix4x4_FromArrayFloatGL Matrix4x4_Invert_Full Matrix4x4_Transform Matrix4x4_Transform3x3 Matrix4x4_Transform4
+gl_backend,r_modules,1,R_RegisterModule
+gl_backend,sys_shared,1,Sys_Error
+gl_backend,vid_shared,71,qglActiveTexture qglAttachShader qglBindAttribLocation qglBindBuffer qglBindFragDataLocation qglBindFramebuffer qglBindTexture qglBindVertexArray qglBlendEquation qglBlendFunc qglBlendFuncSeparate qglBlitFramebuffer qglBufferData qglBufferSubData qglCheckFramebufferStatus qglClear qglClearColor qglClearDepth qglClearStencil qglColorMask qglCompileShader qglCopyTexSubImage2D qglCreateProgram qglCreateShader qglCullFace qglDebugMessageCallbackARB qglDebugMessageControlARB qglDeleteBuffers qglDeleteFramebuffers qglDeleteProgram qglDeleteShader qglDeleteTextures qglDepthFunc qglDepthMask qglDepthRange qglDisable qglDisableVertexAttribArray qglDrawArrays qglDrawBuffer qglDrawBuffers qglDrawElements qglEnable qglEnableVertexAttribArray qglFinish qglFramebufferRenderbuffer qglFramebufferTexture2D qglGenBuffers qglGenFramebuffers qglGenTextures qglGenVertexArrays qglGetIntegerv qglGetProgramInfoLog qglGetProgramiv qglGetShaderInfoLog qglGetShaderiv qglLinkProgram qglMapBuffer qglPolygonOffset qglReadBuffer qglReadPixels qglScissor qglShaderSource qglStencilFunc qglStencilMask qglStencilOp qglTexImage2D qglUnmapBuffer qglVertexAttrib4f qglVertexAttribPointer qglViewport vid
+gl_backend,zone,7,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeArray Mem_ExpandableArray_FreeRecord Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Free
+gl_draw,cl_main,1,cl_meshentities
+gl_draw,cl_screen,2,vid_conheight vid_conwidth
+gl_draw,cmd,1,Cmd_AddCommand
+gl_draw,com_crc16,1,CRC_Block
+gl_draw,common,5,COM_ParseToken_Simple com_token dp__strlcpy dpsnprintf va
+gl_draw,console,3,Con_DPrintf Con_Printf con_linewidth
+gl_draw,cvar,1,Cvar_RegisterVariable
+gl_draw,fs,1,FS_LoadFile
+gl_draw,ft2,11,Font_GetKerningForMap Font_GetMapForChar Font_IndexForSize Font_LoadFont Font_MapForIndex Font_SnapTo Font_UnloadFont developer_font font_newmap font_shutdown font_start
+gl_draw,gl_backend,3,GL_DepthMask GL_Scissor GL_ScissorTest
+gl_draw,gl_rmain,10,R_DrawModelSurfaces R_ResetViewRendering2D_Common R_SkinFrame_LoadExternal R_SkinFrame_LoadExternal_SkinFrame R_SkinFrame_LoadInternalBGRA R_SkinFrame_MarkUsed R_SkinFrame_PurgeSkinFrame r_draw2d r_refdef r_textureframe
+gl_draw,gl_textures,7,R_AllocTexturePool R_FreeTexturePool R_TextureHeight R_TextureWidth R_UpdateTexture gl_texturecompression gl_texturecompression_2d
+gl_draw,host,1,host
+gl_draw,image,1,Image_GetStockPicSize
+gl_draw,model_shared,6,Mod_Mesh_AddSurface Mod_Mesh_AddTriangle Mod_Mesh_Finalize Mod_Mesh_GetTexture Mod_Mesh_IndexForVertex Mod_Mesh_Reset
+gl_draw,r_modules,1,R_RegisterModule
+gl_draw,utf8lib,3,u8_getnchar_utf8_enabled u8_quake2utf8map utf8_enable
+gl_draw,vid_shared,1,vid
+gl_draw,zone,4,_Mem_Alloc _Mem_AllocPool _Mem_Free tempmempool
+gl_rmain,bih,1,BIH_GetTriangleListForBox
+gl_rmain,cl_collision,2,CL_Cache_TraceLineSurfaces CL_TraceLine
+gl_rmain,cl_main,6,CL_Locs_FindNearest CL_MeshEntities_Init cl cl_locs_show cl_meshentities cls
+gl_rmain,cl_parse,1,CL_ParseEntityLump
+gl_rmain,cl_particles,11,R_DrawParticles R_Particles_Init cl_decals_bias cl_decals_fadetime cl_decals_max cl_decals_models cl_decals_newsystem_intensitymultiplier cl_decals_time decalskinframe r_drawdecals r_drawparticles
+gl_rmain,cl_screen,9,R_ClearScreen R_Stereo_Active R_Stereo_ColorMasking loadingscreentexture r_stereo_angle r_stereo_separation r_stereo_side vid_conheight vid_conwidth
+gl_rmain,cl_video,1,cl_videoplaying
+gl_rmain,cmd,2,Cmd_AddCommand cmd_local
+gl_rmain,collision,1,Collision_Cache_Reset
+gl_rmain,com_crc16,1,CRC_Block
+gl_rmain,com_game,1,gamemode
+gl_rmain,common,4,dp__strlcat dp__strlcpy dpsnprintf va
+gl_rmain,console,3,Con_DPrintf Con_Print Con_Printf
+gl_rmain,csprogs,1,CL_VM_TransformView
+gl_rmain,cvar,3,Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+gl_rmain,fractalnoise,1,noise4f
+gl_rmain,fs,4,FS_Close FS_LoadFile FS_OpenRealFile FS_Print
+gl_rmain,ft2,1,Font_Init
+gl_rmain,gl_backend,50,GL_AlphaToCoverage GL_Backend_CompileProgram GL_Backend_FreeProgram GL_BlendFunc GL_Clear GL_Color GL_ColorMask GL_CullFace GL_DepthFunc GL_DepthMask GL_DepthRange GL_DepthTest GL_PolygonOffset GL_Scissor GL_ScissorTest R_Mesh_ColorPointer R_Mesh_CopyToTexture R_Mesh_CreateFramebufferObject R_Mesh_CreateMeshBuffer R_Mesh_DestroyFramebufferObject R_Mesh_DestroyMeshBuffer R_Mesh_Draw R_Mesh_PrepareVertices_Generic_Arrays R_Mesh_PrepareVertices_Mesh_Arrays R_Mesh_PrepareVertices_Vertex3f R_Mesh_ResetTextureState R_Mesh_SetRenderTargets R_Mesh_TexBind R_Mesh_TexCoordPointer R_Mesh_UpdateMeshBuffer R_Mesh_VertexPointer R_ScissorForBBox R_SetViewport R_Viewport_InitOrtho R_Viewport_InitOrtho3D R_Viewport_InitPerspective R_Viewport_InitPerspectiveInfinite R_Viewport_TransformToScreen gl_backend_init gl_modelmatrix gl_modelmatrixchanged gl_modelview16f gl_modelviewmatrix gl_modelviewprojection16f gl_modelviewprojectionmatrix gl_projectionmatrix gl_viewmatrix polygonelement3i polygonelement3s r_renderview
+gl_rmain,gl_draw,3,DrawQ_Finish DrawQ_Start GL_Draw_Init
+gl_rmain,gl_rsurf,9,GL_Surf_Init R_BuildLightMap R_DrawPortals R_View_WorldVisibility r_ambient r_lockpvs r_lockvisibility r_q3bsp_renderskydepth r_vis_bouncevis
+gl_rmain,gl_textures,21,R_AllocTexturePool R_FreeTexture R_FreeTexturePool R_LoadTexture2D R_LoadTextureCubeMap R_LoadTextureDDSFile R_LoadTextureRenderBuffer R_PicmipForFlags R_PurgeTexture R_SaveTextureDDSFile R_TextureFlags R_Textures_Frame R_Textures_Init R_UpdateTexture gl_texturecompression gl_texturecompression_color gl_texturecompression_gloss gl_texturecompression_glow gl_texturecompression_lightcubemaps gl_texturecompression_normal gl_texturecompression_reflectmask
+gl_rmain,host,3,developer_extra developer_loading host
+gl_rmain,image,9,Image_Copy8bitBGRA Image_CopyMux Image_GenerateNoTexture Image_HeightmapToNormalmap_BGRA Image_StripImageExtension LoadPCX_QWSkin image_height image_width loadimagepixelsbgra
+gl_rmain,mathlib,5,AngleVectors AnglesFromVectors LoopingFrameNumberFromDouble PlaneClassify vec3_origin
+gl_rmain,matrixlib,21,Matrix4x4_Concat Matrix4x4_ConcatRotate Matrix4x4_ConcatScale3 Matrix4x4_ConcatTranslate Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateIdentity Matrix4x4_CreateScale3 Matrix4x4_CreateTranslate Matrix4x4_FromArray12FloatGL Matrix4x4_Invert_Full Matrix4x4_Invert_Simple Matrix4x4_Normalize3 Matrix4x4_OriginFromMatrix Matrix4x4_Reflect Matrix4x4_ScaleFromMatrix Matrix4x4_ToArrayFloatGL Matrix4x4_ToVectors Matrix4x4_Transform Matrix4x4_Transform3x3 Matrix4x4_TransformStandardPlane identitymatrix
+gl_rmain,meshqueue,3,R_MeshQueue_AddTransparent R_MeshQueue_BeginScene R_MeshQueue_RenderTransparent
+gl_rmain,model_alias,1,Mod_Skeletal_BuildTransforms
+gl_rmain,model_brush,2,r_novis r_trippy
+gl_rmain,model_shared,9,Mod_BuildNormals Mod_BuildTextureVectorsFromNormals Mod_Mesh_AddSurface Mod_Mesh_AddTriangle Mod_Mesh_GetTexture Mod_Mesh_IndexForVertex Mod_RenderInit r_mipnormalmaps r_mipskins
+gl_rmain,palette,11,palette_bgra_complete palette_bgra_nocolormap palette_bgra_nocolormapnofullbrights palette_bgra_nofullbrights palette_bgra_nofullbrights_transparent palette_bgra_onlyfullbrights palette_bgra_onlyfullbrights_transparent palette_bgra_pantsaswhite palette_bgra_shirtaswhite palette_bgra_transparent palette_featureflags
+gl_rmain,polygon,3,PolygonD_Divide PolygonD_QuadForPlane PolygonF_Clip
+gl_rmain,prvm_edict,3,PRVM_EDICT_NUM_ERROR prvm_badvalue prvm_prog_list
+gl_rmain,r_explosion,2,R_DrawExplosions R_Explosion_Init
+gl_rmain,r_lightning,1,R_LightningBeams_Init
+gl_rmain,r_modules,1,R_RegisterModule
+gl_rmain,r_shadow,54,R_CompleteLightPoint R_Shadow_DrawCoronas R_Shadow_DrawLights R_Shadow_DrawPrepass R_Shadow_DrawShadowMaps R_Shadow_Init R_Shadow_PrepareLights R_Shadow_PrepareModelShadows R_Shadow_ShadowMappingEnabled R_Shadow_UpdateBounceGridTexture R_Shadow_UpdateWorldLightSelection gl_flashblend r_shadow_attenuationgradienttexture r_shadow_bouncegrid_state r_shadow_bumpscale_basetexture r_shadow_bumpscale_bumpmap r_shadow_frontsidecasting r_shadow_gloss r_shadow_gloss2exponent r_shadow_gloss2intensity r_shadow_glossexact r_shadow_glossexponent r_shadow_glossintensity r_shadow_lightshadowmap_parameters r_shadow_lightshadowmap_texturescale r_shadow_modelshadowmap_parameters r_shadow_modelshadowmap_texturescale r_shadow_occlusion_buf r_shadow_prepassgeometrynormalmaptexture r_shadow_prepasslightingdiffusetexture r_shadow_prepasslightingspeculartexture r_shadow_realtime_dlight r_shadow_realtime_dlight_shadows r_shadow_realtime_world r_shadow_realtime_world_lightmaps r_shadow_realtime_world_shadows r_shadow_shadowmap2ddepthbuffer r_shadow_shadowmap2ddepthtexture r_shadow_shadowmapatlas_modelshadows_size r_shadow_shadowmapmatrix r_shadow_shadowmappcf r_shadow_shadowmapsampler r_shadow_shadowmapvsdct r_shadow_shadowmapvsdcttexture r_shadow_usingdeferredprepass r_shadow_usingshadowmap2d r_shadow_usingshadowmaportho r_shadow_viewcolortexture r_shadow_viewdepthtexture r_shadow_viewfbo r_shadow_viewheight r_shadow_viewwidth r_shadow_viewx r_shadow_viewy
+gl_rmain,r_sky,7,R_Sky R_SkyStartFrame R_Sky_Init r_sky_scissor skyrenderlater skyrendermasked skyscissor
+gl_rmain,r_stats,2,R_TimeReport r_timereport_active
+gl_rmain,sbar,1,Sbar_Init
+gl_rmain,sv_main,1,sv
+gl_rmain,sys_shared,1,Sys_Error
+gl_rmain,vid_shared,23,VID_BuildGammaTables qglBindBufferRange qglDeleteQueries qglEnable qglGetIntegerv qglGetUniformBlockIndex qglGetUniformLocation qglPolygonMode qglUniform1f qglUniform1i qglUniform2f qglUniform3f qglUniform4f qglUniformBlockBinding qglUniformMatrix3fv qglUniformMatrix4fv qglUseProgram v_glslgamma_2d vid vid_gammatables_serial vid_gammatables_trivial vid_sRGB vid_sRGB_fallback
+gl_rmain,view,3,V_MakeViewIsometric chase_active v_isometric
+gl_rmain,zone,11,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeArray Mem_ExpandableArray_FreeRecord Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_strdup tempmempool
+gl_rsurf,cl_collision,1,CL_Cache_TraceLineSurfaces
+gl_rsurf,cl_main,2,cl cls
+gl_rsurf,cmd,1,Cmd_AddCommand
+gl_rsurf,console,3,Con_DPrintf Con_Print Con_Printf
+gl_rsurf,cvar,1,Cvar_RegisterVariable
+gl_rsurf,filematch,1,matchpattern
+gl_rsurf,gl_backend,13,GL_BlendFunc GL_Color GL_ColorMask GL_CullFace GL_DepthMask GL_DepthRange GL_DepthTest GL_PolygonOffset R_Mesh_Draw R_Mesh_PrepareVertices_Generic_Arrays R_Mesh_PrepareVertices_Vertex3f polygonelement3i polygonelement3s
+gl_rsurf,gl_rmain,27,RSurf_ActiveModelEntity RSurf_DrawBatch RSurf_PrepareVerticesForBatch R_CanSeeBox R_CullBox R_CullFrustum R_DebugBox R_DebugLine2 R_DrawModelSurfaces R_EntityMatrix R_FrameData_Alloc R_FrameData_ReturnToMark R_FrameData_SetMark R_GetCurrentTexture R_SetupShader_Generic_NoTexture R_SkinFrame_LoadExternal R_Water_AddWaterPlane r_fb r_main_mempool r_nearclip r_q1bsp_lightmap_updates_combine r_refdef r_svbsp r_texture_blanknormalmap r_textureframe r_transparent_sortsurfacesbynearest rsurface
+gl_rsurf,gl_textures,1,R_UpdateTexture
+gl_rsurf,host,2,developer_extra host
+gl_rsurf,image,1,Image_MakesRGBColorsFromLinear_Lightmap
+gl_rsurf,mathlib,5,BoxOnPlaneSide Math_RandomSeed_FromInts Math_crandomf Math_randomf ixtable
+gl_rsurf,matrixlib,2,Matrix4x4_Transform identitymatrix
+gl_rsurf,meshqueue,1,R_MeshQueue_AddTransparent
+gl_rsurf,model_brush,2,r_novis r_trippy
+gl_rsurf,model_shared,2,Mod_ShadowMesh_Begin Mod_ShadowMesh_Finish
+gl_rsurf,portals,1,Portal_Visibility
+gl_rsurf,r_shadow,21,R_Shadow_ChooseSidesFromBox R_Shadow_PrepareShadowSides R_Shadow_RenderLighting R_Shadow_RenderMode_ActiveLight R_Shadow_RenderMode_Begin R_Shadow_RenderMode_End R_Shadow_RenderMode_Lighting R_Shadow_SetupEntityLight R_Shadow_ShadowMapFromList numshadowsides r_shadow_compilingrtlight r_shadow_frontsidecasting r_shadow_realtime_dlight_portalculling r_shadow_realtime_dlight_svbspculling r_shadow_realtime_world_compileportalculling r_shadow_realtime_world_compilesvbsp r_shadow_sortsurfaces r_shadow_usebihculling r_shadow_usingdeferredprepass shadowsides shadowsideslist
+gl_rsurf,svbsp,2,SVBSP_AddPolygon SVBSP_Init
+gl_rsurf,vid_shared,3,vid vid_sRGB vid_sRGB_fallback
+gl_rsurf,zone,2,_Mem_Alloc _Mem_Free
+gl_textures,cl_main,1,cls
+gl_textures,cl_parse,1,CL_KeepaliveMessage
+gl_textures,cl_screen,2,scr_screenshot_jpeg scr_screenshot_png
+gl_textures,cmd,1,Cmd_AddCommand
+gl_textures,com_msg,2,BuffLittleLong StoreLittleLong
+gl_textures,common,1,dp__strlcpy
+gl_textures,console,4,Con_DPrintf Con_Print Con_Printf Log_Printf
+gl_textures,cvar,2,Cvar_RegisterVariable Cvar_SetValueQuick
+gl_textures,fs,2,FS_LoadFile FS_WriteFile
+gl_textures,gl_backend,3,GL_ActiveTexture R_Mesh_ClearBindingsForTexture R_Mesh_TexBound
+gl_textures,gl_rmain,1,r_texture_white
+gl_textures,host,1,Host_Error
+gl_textures,image,5,Image_Copy8bitBGRA Image_CopyMux Image_MakeLinearColorsFromsRGB Image_MipReduce32 Image_Resample32
+gl_textures,image_png,1,PNG_OpenLibrary
+gl_textures,jpeg,2,JPEG_CloseLibrary JPEG_OpenLibrary
+gl_textures,r_modules,1,R_RegisterModule
+gl_textures,sys_shared,1,Sys_Error
+gl_textures,vid_shared,19,gl_version qglBindRenderbuffer qglBindTexture qglCompressedTexImage2D qglDeleteRenderbuffers qglDeleteTextures qglGenRenderbuffers qglGenTextures qglGetCompressedTexImage qglGetTexImage qglGetTexLevelParameteriv qglHint qglPixelStorei qglRenderbufferStorage qglTexImage2D qglTexImage3D qglTexParameteri qglTexSubImage2D vid
+gl_textures,zone,10,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeArray Mem_ExpandableArray_FreeRecord Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray _Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool tempmempool
+hmac,zone,3,_Mem_Alloc _Mem_Free tempmempool
+host,cl_main,6,CL_DisconnectEx CL_Frame CL_Init CL_Shutdown CL_StartVideo cls
+host,cl_parse,2,CL_Parse_DumpPacket CL_Parse_ErrorCleanUp
+host,cl_screen,1,SCR_BeginLoadingPlaque
+host,cmd,11,Cbuf_AddText Cbuf_Clear Cbuf_Execute Cbuf_Frame Cbuf_InsertText Cmd_AddCommand Cmd_Init Cmd_RestoreInitState Cmd_SaveInitState Cmd_Shutdown cmd_local
+host,com_game,2,gamemode gamename
+host,common,5,COM_Init_Commands dp__strlcpy dpsnprintf dpvsnprintf va
+host,console,8,Con_DPrint Con_Init Con_Printf Con_Rcon_Redirect_Abort Con_Shutdown Log_Close Log_DestBuffer_Flush Log_Start
+host,crypto,3,Crypto_Init Crypto_Init_Commands Crypto_Shutdown
+host,cvar,6,Cvar_RegisterCallback Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick Cvar_WriteVariables cvars_all
+host,fs,8,FS_Close FS_CreatePath FS_FileExists FS_Init FS_OpenRealFile FS_SysOpen fs_basedir fs_userdir
+host,gl_backend,2,gl_paranoid gl_printcheckerror
+host,jpeg,1,r_texture_jpeg_fastpicmip
+host,keys,1,Key_WriteBindings
+host,libcurl,4,Curl_Frame Curl_Init Curl_Init_Commands Curl_Shutdown
+host,mathlib,1,Mathlib_Init
+host,menu,2,MR_Init MR_Shutdown
+host,model_shared,1,Mod_Init
+host,netconn,3,NetConn_Init NetConn_Shutdown NetConn_UpdateSockets
+host,prvm_edict,1,PRVM_Init
+host,prvm_exec,1,PRVM_Crash
+host,r_stats,1,R_TimeReport
+host,snd_main,1,S_Startup
+host,sv_main,7,SV_Frame SV_Init SV_StartThread SV_StopThread sv sv_random_seed svs
+host,sys_sdl,2,Sys_SDL_Init Sys_SDL_Shutdown
+host,sys_shared,8,Sys_AllowProfiling Sys_CheckParm Sys_DirtyTime Sys_Error Sys_InitProcessNice Sys_Init_Commands Sys_MakeProcessMean sys
+host,taskqueue,3,TaskQueue_Frame TaskQueue_Init TaskQueue_Shutdown
+host,thread_sdl,2,Thread_Init Thread_Shutdown
+host,utf8lib,1,u8_Init
+host,vid_sdl,2,Sys_SDL_HandleEvents cl_available
+host,world,1,World_Init
+host,zone,8,Memory_Init Memory_Init_Commands Memory_Shutdown _Mem_Alloc _Mem_CheckSentinelsGlobal developer_memory developer_memorydebug zonemempool
+image,cl_cmd,1,r_fixtrans_auto
+image,cl_parse,1,CL_KeepaliveMessage
+image,com_game,1,gamemode
+image,com_msg,2,BuffLittleLong BuffLittleShort
+image,common,3,dp__strlcpy dpsnprintf va
+image,console,4,Con_DPrintf Con_Print Con_Printf Log_Printf
+image,fs,9,FS_FileExists FS_FileExtension FS_FreeSearch FS_LoadFile FS_SanitizePath FS_Search FS_StripExtension FS_WriteFile FS_WriteFileInBlocks
+image,gl_rmain,1,developer_texturelogging
+image,gl_textures,2,R_LoadTexture2D R_PicmipForFlags
+image,host,1,developer_loading
+image,image_png,1,PNG_LoadImage_BGRA
+image,jpeg,1,JPEG_LoadImage_BGRA
+image,palette,4,palette_bgra_embeddedpic palette_bgra_font palette_bgra_transparent q2palette_bgra_complete
+image,wad,1,W_GetLumpName
+image,zone,3,_Mem_Alloc _Mem_Free tempmempool
+image_png,console,2,Con_Print Con_Printf
+image_png,fs,3,FS_Close FS_OpenRealFile FS_Write
+image_png,image,2,image_height image_width
+image_png,sys_shared,2,Sys_FreeLibrary Sys_LoadDependency
+image_png,zone,3,_Mem_Alloc _Mem_Free tempmempool
+jpeg,cl_screen,1,scr_screenshot_jpeg_quality
+jpeg,com_crc16,1,CRC_Block
+jpeg,common,2,dp__strlcpy va
+jpeg,console,2,Con_DPrintf Con_Printf
+jpeg,fs,3,FS_Close FS_OpenRealFile FS_Write
+jpeg,image,5,Image_CopyMux Image_MipReduce32 image_height image_width loadimagepixelsbgra
+jpeg,image_png,1,PNG_OpenLibrary
+jpeg,sv_main,1,sv_writepicture_quality
+jpeg,zone,4,_Mem_Alloc _Mem_Free tempmempool zonemempool
+keys,cl_cmd,1,CL_ForwardToServer
+keys,cl_main,1,cls
+keys,cl_screen,2,CL_UpdateScreen vid_conheight
+keys,cl_video,2,CL_Video_KeyEvent cl_videoplaying
+keys,cmd,6,Cbuf_AddText Cbuf_InsertText Cmd_AddCommand Cmd_ExecuteString Cmd_QuoteString cmd_local
+keys,com_game,1,gamemode
+keys,common,3,dp__strlcat dp__strlcpy va
+keys,console,12,ConBuffer_AddLine ConBuffer_Clear ConBuffer_GetLine ConBuffer_Init ConBuffer_Shutdown Con_CompleteCommandLine Con_DPrintf Con_Print Con_Printf Con_ToggleConsole_f con_backscroll con_textsize
+keys,csprogs,1,CL_VM_InputEvent
+keys,cvar,5,Cvar_RegisterVariable Cvar_SetValueQuick Cvar_VariableDefString Cvar_VariableString cvars_all
+keys,filematch,1,matchpattern_with_separator
+keys,fs,4,FS_Close FS_Getc FS_OpenRealFile FS_Printf
+keys,host,1,developer_insane
+keys,menu,2,MR_KeyEvent MR_ToggleMenu
+keys,sys_sdl,1,Sys_SDL_GetClipboardData
+keys,sys_shared,1,Sys_CheckParm
+keys,utf8lib,7,u8_bytelen u8_charidx u8_fromchar u8_getnchar_utf8_enabled u8_prevbyte u8_quake2utf8map utf8_enable
+keys,zone,3,_Mem_Alloc _Mem_Free zonemempool
+lhnet,common,1,dpsnprintf
+lhnet,console,3,Con_DPrintf Con_Print Con_Printf
+lhnet,host,1,host
+lhnet,netconn,1,net_fakelag
+lhnet,zone,3,_Mem_Alloc _Mem_Free zonemempool
+libcurl,cl_main,3,CL_Disconnect cl cls
+libcurl,cmd,3,Cbuf_AddText Cmd_AddCommand cmd_local
+libcurl,com_infostring,1,InfoString_GetValue
+libcurl,common,6,COM_ParseToken_Simple com_token dp__strlcat dp__strlcpy dpsnprintf va
+libcurl,console,3,Con_DPrintf Con_Print Con_Printf
+libcurl,cvar,2,Cvar_RegisterVariable Cvar_RegisterVirtual
+libcurl,filematch,1,matchpattern
+libcurl,fs,10,FS_AddPack FS_Close FS_FileExists FS_LoadFile FS_OpenRealFile FS_Read FS_Seek FS_Tell FS_WhichPack FS_Write
+libcurl,gl_draw,1,Draw_NewPic
+libcurl,gl_rmain,1,R_SkinFrame_LoadInternalBGRA
+libcurl,host,4,Host_Error developer engineversion host
+libcurl,image,2,image_height image_width
+libcurl,image_png,1,PNG_LoadImage_BGRA
+libcurl,jpeg,1,JPEG_LoadImage_BGRA
+libcurl,sv_send,1,SV_ClientCommands
+libcurl,sys_shared,2,Sys_FreeLibrary Sys_LoadDependency
+libcurl,thread_sdl,5,Thread_HasThreads _Thread_CreateMutex _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex
+libcurl,zone,4,_Mem_Alloc _Mem_Free tempmempool zonemempool
+mathlib,console,1,Con_Printf
+matrixlib,mathlib,3,AngleVectorsDuke3DFLU AnglesFromVectors VectorNormalizeLength
+menu,cd_shared,1,cdaudioinitialized
+menu,cl_cmd,4,cl_bottomcolor cl_name cl_rate cl_topcolor
+menu,cl_input,2,cl_backspeed cl_forwardspeed
+menu,cl_main,11,CL_StartVideo cl cl_beams_instantaimhack cl_beams_lightatend cl_beams_polygons cl_beams_quakepositionhack cl_stainmaps cl_stainmaps_clearonload cls m_pitch sensitivity
+menu,cl_particles,12,cl_decals cl_particles cl_particles_blood cl_particles_blood_alpha cl_particles_blood_bloodhack cl_particles_bubbles cl_particles_bulletimpacts cl_particles_explosions_shell cl_particles_quake cl_particles_quality cl_particles_smoke cl_particles_sparks
+menu,cl_screen,5,cl_connect_status scr_fov vid_conheight vid_conwidth vid_pixelheight
+menu,cmd,5,Cbuf_AddText Cbuf_Clear Cbuf_InsertText Cmd_AddCommand cmd_local
+menu,com_game,2,gamedirname1 gamemode
+menu,common,8,COM_ParseToken_Simple com_token dp__strlcat dp__strlcpy dpsnprintf dpvsnprintf registered va
+menu,console,4,Con_DPrint Con_Print Con_Printf Con_ToggleConsole_f
+menu,cvar,3,Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+menu,filematch,4,listdirectory stringlistfreecontents stringlistinit stringlistsort
+menu,fs,11,FS_ChangeGameDirs FS_CheckGameDir FS_Close FS_FileExists FS_LoadFile FS_OpenRealFile FS_Read fs_basedir fs_checkgamedir_missing fs_gamedirs fs_numgamedirs
+menu,gl_backend,2,gl_polyblend r_waterwarp
+menu,gl_draw,10,DrawQ_Fill DrawQ_Pic DrawQ_String DrawQ_SuperPic Draw_CachePic Draw_CachePic_Flags Draw_GetPicWidth Draw_IsPicLoaded Draw_NewPic dp_fonts
+menu,gl_rmain,16,R_SelectScene r_bloom r_bloom_blur r_bloom_brighten r_bloom_colorexponent r_bloom_colorscale r_bloom_colorsubtract r_bloom_resolution r_hdr_glowintensity r_hdr_scenebrightness r_lerplightstyles r_lerpmodels r_lerpsprites r_refdef r_wateralpha r_waterscroll
+menu,gl_textures,3,gl_picmip gl_texture_anisotropy gl_texturecompression
+menu,host,1,host
+menu,keys,5,Key_FindKeysForCommand Key_KeynumToString Key_SetBinding key_dest keybindings
+menu,mvm_cmds,5,MVM_init_cmd MVM_reset_cmd vm_m_builtins vm_m_extensions vm_m_numbuiltins
+menu,netconn,14,Net_SlistQW_f Net_Slist_f ServerList_GetPlayerStatistics hostname masterquerycount masterquerytime masterreplycount serverlist_cache serverlist_viewcount serverlist_viewlist serverquerycount serverreplycount sv_netport sv_public
+menu,palette,1,palette_bgra_transparent
+menu,prvm_edict,7,PRVM_EDICT_NUM_ERROR PRVM_ED_FindFunction PRVM_GarbageCollection PRVM_Prog_Init PRVM_Prog_Load PRVM_Prog_Reset prvm_prog_list
+menu,prvm_exec,2,MVM_ExecuteProgram PRVM_Crash
+menu,r_explosion,1,r_explosionclip
+menu,r_lightning,7,r_lightningbeam_color_blue r_lightningbeam_color_green r_lightningbeam_color_red r_lightningbeam_qmbtexture r_lightningbeam_repeatdistance r_lightningbeam_scroll r_lightningbeam_thickness
+menu,r_shadow,8,gl_flashblend r_coronas r_shadow_gloss r_shadow_realtime_dlight r_shadow_realtime_dlight_shadows r_shadow_realtime_world r_shadow_realtime_world_lightmaps r_shadow_realtime_world_shadows
+menu,r_sky,2,r_skyscroll1 r_skyscroll2
+menu,sbar,3,cl_showdate cl_showfps cl_showtime
+menu,snd_main,4,S_LocalSound bgmvolume snd_initialized volume
+menu,sv_main,9,coop deathmatch fraglimit skill sv sv_maxrate svs teamplay timelimit
+menu,sys_shared,3,Sys_CheckParm Sys_Error sys
+menu,vid_sdl,1,VID_ListModes
+menu,vid_shared,29,VID_ApplyGammaToColor VID_SortModes in_client_mouse v_brightness v_color_black_b v_color_black_g v_color_black_r v_color_enable v_color_grey_b v_color_grey_g v_color_grey_r v_color_white_b v_color_white_g v_color_white_r v_contrast v_gamma vid vid_bitsperpixel vid_desktopfullscreen vid_display vid_fullscreen vid_height vid_info_displaycount vid_minheight vid_minwidth vid_refreshrate vid_samples vid_vsync vid_width
+menu,view,1,crosshair
+menu,zone,4,_Mem_Alloc _Mem_AllocPool _Mem_Free tempmempool
+meshqueue,cl_main,1,cls
+meshqueue,cvar,1,Cvar_SetValueQuick
+meshqueue,gl_rmain,5,r_refdef r_transparent_sortarraysize r_transparent_sortmaxdist r_transparent_sortmindist r_transparent_useplanardistance
+meshqueue,zone,2,_Mem_Alloc _Mem_Free
+mod_skeletal_animatevertices_generic,model_alias,2,Mod_Skeletal_AnimateVertices_AllocBuffers Mod_Skeletal_BuildTransforms
+mod_skeletal_animatevertices_sse,model_alias,7,Mod_Skeletal_AnimateVertices_AllocBuffers r_skeletal_debugbone r_skeletal_debugbonecomponent r_skeletal_debugbonevalue r_skeletal_debugtranslatex r_skeletal_debugtranslatey r_skeletal_debugtranslatez
+model_alias,collision,3,Collision_BrushForBox Collision_TraceBrushTriangleMeshFloat Collision_TraceLineTriangleMeshFloat
+model_alias,com_msg,5,BuffBigFloat BuffBigLong BuffLittleFloat BuffLittleLong BuffLittleShort
+model_alias,common,3,dp__strlcat dp__strlcpy dpsnprintf
+model_alias,console,2,Con_DPrintf Con_Printf
+model_alias,cvar,1,Cvar_RegisterVariable
+model_alias,fs,2,FS_LoadFile FS_StripExtension
+model_alias,gl_rmain,6,R_SkinFrame_LoadExternal R_SkinFrame_LoadInternalQuake R_SkinFrame_LoadMissing r_fullbrights r_nolerp_list r_smoothnormals_areaweighting
+model_alias,gl_rsurf,7,R_Mod_CompileShadowMap R_Mod_Draw R_Mod_DrawDebug R_Mod_DrawDepth R_Mod_DrawLight R_Mod_DrawPrepass R_Mod_DrawShadowMap
+model_alias,host,2,Host_Error developer_extra
+model_alias,image,1,Image_StripImageExtension
+model_alias,mathlib,2,R_ConcatTransforms m_bytenormals
+model_alias,matrixlib,13,Matrix4x4_Accumulate Matrix4x4_Clear Matrix4x4_Concat Matrix4x4_FromArray12FloatD3D Matrix4x4_FromArray12FloatGL Matrix4x4_FromBonePose7s Matrix4x4_FromDoom3Joint Matrix4x4_FromOriginQuat Matrix4x4_Invert_Simple Matrix4x4_Normalize3 Matrix4x4_ToArray12FloatD3D Matrix4x4_ToBonePose7s identitymatrix
+model_alias,mod_skeletal_animatevertices_generic,1,Mod_Skeletal_AnimateVertices_Generic
+model_alias,mod_skeletal_animatevertices_sse,1,Mod_Skeletal_AnimateVertices_SSE
+model_alias,model_brush,6,Mod_CollisionBIH_PointSuperContents_Mesh Mod_CollisionBIH_TraceBox Mod_CollisionBIH_TraceBrush Mod_CollisionBIH_TraceLine Mod_CollisionBIH_TracePoint_Mesh Mod_MakeCollisionBIH
+model_alias,model_shared,10,Mod_BuildNormals Mod_BuildTextureVectorsFromNormals Mod_FreeSkinFiles Mod_LoadCustomMaterial Mod_LoadSkinFiles Mod_LoadTextureFromQ3Shader Mod_MakeSortedSurfaces Mod_ValidateElements loadmodel r_mipskins
+model_alias,sys_shared,1,Sys_HaveSSE
+model_alias,zone,4,_Mem_Alloc _Mem_Free tempmempool zonemempool
+model_brush,bih,1,BIH_Build
+model_brush,cl_main,2,cl_stainmaps cls
+model_brush,cl_parse,1,CL_KeepaliveMessage
+model_brush,collision,9,Collision_BrushForBox Collision_NewBrushFromPlanes Collision_TraceBrushBrushFloat Collision_TraceBrushTriangleFloat Collision_TraceLineBrushFloat Collision_TraceLineTriangleFloat Collision_TracePointBrushFloat collision_bih_fullrecursion collision_impactnudge
+model_brush,com_crc16,1,CRC_Block
+model_brush,com_game,1,gamemode
+model_brush,com_msg,8,BuffLittleFloat BuffLittleLong BuffLittleShort MSG_InitReadBuffer MSG_ReadBytes MSG_ReadLittleFloat MSG_ReadLittleLong MSG_ReadLittleShort
+model_brush,common,6,COM_ParseToken_Simple com_token dp__strlcat dp__strlcpy dpsnprintf va
+model_brush,console,3,Con_DPrintf Con_Print Con_Printf
+model_brush,curves,6,Q3PatchAdjustTesselation Q3PatchDimForTess Q3PatchTesselateFloat Q3PatchTesselationOnX Q3PatchTesselationOnY Q3PatchTriangleElements
+model_brush,cvar,4,Cvar_Get Cvar_RegisterVariable Cvar_SetQuick cvars_all
+model_brush,fs,2,FS_LoadFile FS_StripExtension
+model_brush,gl_rmain,8,R_SkinFrame_LoadExternal R_SkinFrame_LoadInternalBGRA R_SkinFrame_LoadInternalQuake R_SkinFrame_LoadMissing r_fullbrights r_refdef r_smoothnormals_areaweighting r_texture_blanknormalmap
+model_brush,gl_rsurf,8,R_Mod_CompileShadowMap R_Mod_Draw R_Mod_DrawDebug R_Mod_DrawDepth R_Mod_DrawLight R_Mod_DrawPrepass R_Mod_DrawShadowMap R_Mod_GetLightInfo
+model_brush,gl_textures,8,R_AllocTexturePool R_LoadTexture2D R_LoadTexture3D R_TextureHeight R_TextureWidth gl_max_lightmapsize gl_texturecompression_q3bspdeluxemaps gl_texturecompression_q3bsplightmaps
+model_brush,host,3,Host_Error developer_extra developer_loading
+model_brush,image,5,Image_MakesRGBColorsFromLinear_Lightmap LoadWAL_GetMetadata image_height image_width loadimagepixelsbgra
+model_brush,mathlib,4,BoxFromPoints BoxOnPlaneSide CeilPowerOf2 PlaneClassify
+model_brush,matrixlib,4,Matrix4x4_ConcatTranslate Matrix4x4_CreateScale3 Matrix4x4_FromArrayDoubleD3D Matrix4x4_Transform
+model_brush,mdfour,1,Com_BlockChecksum
+model_brush,model_alias,2,Mod_BuildAliasSkinsFromSkinFiles mod_md3_sin
+model_brush,model_shared,19,Mod_AllocLightmap_Block Mod_AllocLightmap_Init Mod_AllocLightmap_Reset Mod_AllocSurfMesh Mod_BuildNormals Mod_BuildTextureVectorsFromNormals Mod_BuildVBOs Mod_CreateShaderPass Mod_FindName Mod_FreeSkinFiles Mod_LoadSkinFiles Mod_LoadTextureFromQ3Shader Mod_MakeSortedSurfaces Mod_RemoveDegenerateTriangles Mod_SetDrawSkyAndWater Mod_SnapVertices Mod_ValidateElements loadmodel mod_base
+model_brush,palette,2,palette_bgra_complete palette_rgb
+model_brush,polygon,2,PolygonD_Divide PolygonD_QuadForPlane
+model_brush,sv_main,1,sv_gameplayfix_q1bsptracelinereportstexture
+model_brush,vid_shared,3,vid vid_sRGB vid_sRGB_fallback
+model_brush,wad,3,W_ConvertWAD3TextureBGRA W_GetTextureBGRA W_LoadTextureWadFile
+model_brush,zone,8,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeArray Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_Free tempmempool
+model_shared,cl_main,5,CL_StartVideo cl cl_stainmaps_clearonload cls vid_opened
+model_shared,cl_parse,1,CL_KeepaliveMessage
+model_shared,cl_screen,2,SCR_PopLoadingScreen SCR_PushLoadingScreen
+model_shared,cmd,1,Cmd_AddCommand
+model_shared,com_crc16,2,CRC_Block CRC_Block_CaseInsensitive
+model_shared,common,6,COM_ParseToken_QuakeC COM_ParseToken_Simple com_token dp__strlcpy dpsnprintf va
+model_shared,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+model_shared,cvar,3,Cvar_RegisterVariable Cvar_VariableValue cvars_all
+model_shared,fs,6,FS_FileExtension FS_FreeSearch FS_LoadFile FS_Search FS_StripExtension FS_WriteFile
+model_shared,gl_backend,3,R_Mesh_CreateMeshBuffer R_Mesh_DestroyMeshBuffer gl_paranoid
+model_shared,gl_rmain,7,R_BufferData_Store R_GetCubemap R_SkinFrame_LoadExternal R_SkinFrame_LoadMissing R_SkinFrame_MarkUsed R_SkinFrame_PurgeSkinFrame r_refdef
+model_shared,gl_rsurf,9,R_Mod_Draw R_Mod_DrawAddWaterPlanes R_Mod_DrawDebug R_Mod_DrawDepth R_Mod_DrawLight R_Mod_DrawPrepass R_Mod_DrawShadowMap R_Mod_DrawSky R_Mod_GetLightInfo
+model_shared,gl_textures,4,R_AllocTexturePool R_FreeTexture R_FreeTexturePool R_LoadTexture2D
+model_shared,host,4,Host_Error developer_extra developer_insane developer_loading
+model_shared,mathlib,1,AnglesFromVectors
+model_shared,matrixlib,2,Matrix4x4_FromBonePose7s Matrix4x4_ToArray12FloatGL
+model_shared,model_alias,9,Mod_AliasInit Mod_DARKPLACESMODEL_Load Mod_IDP0_Load Mod_IDP2_Load Mod_IDP3_Load Mod_INTERQUAKEMODEL_Load Mod_PSKMODEL_Load Mod_Skeletal_FreeBuffers Mod_ZYMOTICMODEL_Load
+model_shared,model_brush,21,Mod_2PSB_Load Mod_BSP2_Load Mod_BrushInit Mod_HLBSP_Load Mod_IBSP_Load Mod_MAP_Load Mod_OBJ_Load Mod_Q1BSP_Load Mod_Q2BSP_SuperContentsFromNativeContents Mod_VBSP_Load mod_noshader_default_offsetmapping mod_obj_orientation mod_q3bsp_nolightmaps mod_q3shader_default_offsetmapping mod_q3shader_default_offsetmapping_bias mod_q3shader_default_offsetmapping_scale mod_q3shader_default_polygonfactor mod_q3shader_default_polygonoffset mod_q3shader_default_refractive_index mod_q3shader_force_addalpha mod_q3shader_force_terrain_alphaflag
+model_shared,model_sprite,3,Mod_IDS2_Load Mod_IDSP_Load Mod_SpriteInit
+model_shared,r_modules,1,R_RegisterModule
+model_shared,r_shadow,3,R_Shadow_GetRTLightInfo r_shadow_lightattenuationdividebias r_shadow_lightattenuationlinearscale
+model_shared,svbsp,2,SVBSP_AddPolygon SVBSP_Init
+model_shared,vid_shared,1,vid
+model_shared,zone,12,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeRecord Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool _Mem_strdup tempmempool zonemempool
+model_sprite,cl_main,1,cls
+model_sprite,com_msg,2,BuffLittleFloat BuffLittleLong
+model_sprite,common,1,dpsnprintf
+model_sprite,console,1,Con_Printf
+model_sprite,cvar,1,Cvar_RegisterVariable
+model_sprite,gl_rmain,3,R_SkinFrame_LoadExternal R_SkinFrame_LoadInternalBGRA R_SkinFrame_LoadMissing
+model_sprite,gl_textures,2,gl_texturecompression gl_texturecompression_sprites
+model_sprite,host,1,Host_Error
+model_sprite,image,1,Image_Copy8bitBGRA
+model_sprite,model_shared,2,Mod_CreateShaderPass loadmodel
+model_sprite,palette,1,palette_bgra_transparent
+model_sprite,r_sprites,1,R_Model_Sprite_Draw
+model_sprite,zone,2,_Mem_Alloc _Mem_Free
+mvm_cmds,cl_screen,2,vid_conheight vid_conwidth
+mvm_cmds,cl_video,5,CL_CloseVideo CL_GetVideoByName CL_OpenVideo CL_RestartVideo CL_SetVideoState
+mvm_cmds,clvm_cmds,17,VM_drawcharacter VM_drawcolorcodedstring VM_drawfill VM_drawline VM_drawpic VM_drawresetcliparea VM_drawrotpic VM_drawsetcliparea VM_drawstring VM_drawsubpic VM_findfont VM_freepic VM_getimagesize VM_iscachedpic VM_loadfont VM_precache_pic VM_stringwidth
+mvm_cmds,cmd,1,Cmd_AddCommand
+mvm_cmds,com_msg,7,MSG_WriteAngle MSG_WriteByte MSG_WriteChar MSG_WriteCoord MSG_WriteLong MSG_WriteShort MSG_WriteString
+mvm_cmds,common,2,dp__strlcpy dpsnprintf
+mvm_cmds,crypto,2,Crypto_RetrieveHostKey Crypto_RetrieveLocalKey
+mvm_cmds,fs,2,fs_all_gamedirs fs_all_gamedirs_count
+mvm_cmds,gl_rmain,1,R_GetScenePointer
+mvm_cmds,keys,2,key_consoleactive key_dest
+mvm_cmds,lhnet,1,LHNETADDRESS_FromString
+mvm_cmds,menu,6,mp_abort serverlist_callbackentry video_resolutions video_resolutions_count video_resolutions_hardcoded video_resolutions_hardcoded_count
+mvm_cmds,netconn,15,ServerList_QueryList ServerList_RebuildViewList ServerList_ResetMasks masterquerycount masterreplycount serverlist_andmasks serverlist_cache serverlist_cachecount serverlist_ormasks serverlist_sortbyfield serverlist_sortflags serverlist_viewcount serverlist_viewlist serverquerycount serverreplycount
+mvm_cmds,prvm_cmds,172,PRVM_ConsoleCommand VM_CL_getextresponse VM_CL_isdemo VM_CL_videoplaying VM_CheckEmptyString VM_Cmd_Init VM_Cmd_Reset VM_Warning VM_acos VM_altstr_count VM_altstr_get VM_altstr_ins VM_altstr_prepare VM_altstr_set VM_argv VM_argv_end_index VM_argv_start_index VM_asin VM_atan VM_atan2 VM_bound VM_bprint VM_buf_copy VM_buf_create VM_buf_cvarlist VM_buf_del VM_buf_getsize VM_buf_implode VM_buf_loadfile VM_buf_sort VM_buf_writefile VM_bufstr_add VM_bufstr_find VM_bufstr_free VM_bufstr_get VM_bufstr_set VM_callfunction VM_ceil VM_centerprint VM_changelevel VM_checkextension VM_chr VM_chr2str VM_clientcount VM_clientstate VM_coredump VM_cos VM_coverage VM_crash VM_crc16 VM_cvar VM_cvar_defstring VM_cvar_description VM_cvar_set VM_cvar_string VM_cvar_type VM_digest_hex VM_dprint VM_entityfieldname VM_entityfieldtype VM_eprint VM_error VM_etof VM_etos VM_fabs VM_fclose VM_fgets VM_find VM_findchain VM_findchainflags VM_findchainfloat VM_findflags VM_findfloat VM_findkeysforcommand VM_floor VM_fopen VM_fputs VM_ftoe VM_ftos VM_gecko_create VM_gecko_destroy VM_gecko_get_texture_extent VM_gecko_keyevent VM_gecko_movemouse VM_gecko_navigate VM_gecko_resize VM_getbindmaps VM_getentityfieldstring VM_getkeybind VM_getsoundtime VM_gettime VM_infoadd VM_infoget VM_isfunction VM_isserver VM_itof VM_keynumtostring VM_loadfromdata VM_loadfromfile VM_localcmd VM_localsound VM_log VM_matchpattern VM_max VM_min VM_modulo VM_netaddress_resolve VM_nextent VM_normalize VM_numentityfields VM_objerror VM_parseentitydata VM_pow VM_precache_file VM_precache_sound VM_print VM_putentityfieldstring VM_random VM_randomvec VM_registercvar VM_remove VM_rint VM_search_begin VM_search_end VM_search_getfilename VM_search_getsize VM_setbindmaps VM_setkeybind VM_sin VM_soundlength VM_spawn VM_sprint VM_sprintf VM_sqrt VM_stackdump VM_stof VM_stov VM_str2chr VM_strcat VM_strconv VM_strdecolorize VM_strftime VM_stringtokeynum VM_strireplace VM_strlen VM_strlennocol VM_strncasecmp VM_strncmp VM_strpad VM_strreplace VM_strstrofs VM_strtolower VM_strtoupper VM_strunzone VM_strzone VM_substring VM_tan VM_tokenize VM_tokenize_console VM_tokenizebyseparator VM_traceoff VM_traceon VM_uri_escape VM_uri_get VM_uri_unescape VM_vectoangles VM_vectoyaw VM_vlen VM_vtos VM_wasfreed VM_whichpack VM_writetofile
+mvm_cmds,prvm_edict,4,PRVM_EDICT_NUM_ERROR PRVM_GetString PRVM_SetTempString prvm_prog_list
+mvm_cmds,sv_main,2,sv svs
+mvm_cmds,vid_sdl,1,VID_GetDesktopMode
+mvm_cmds,vid_shared,6,in_client_mouse in_mouse_x in_mouse_y in_windowmouse_x in_windowmouse_y vid
+mvm_cmds,zone,1,_Mem_Alloc
+netconn,cl_cmd,3,CL_ForwardToServer cl_rate cl_rate_burstsize
+netconn,cl_main,5,CL_Disconnect CL_DisconnectEx cl cls qport
+netconn,cl_parse,1,CL_ParseServerMessage
+netconn,cl_screen,1,cl_connect_status
+netconn,cmd,3,Cmd_AddCommand Cmd_PreprocessAndExecuteString cmd_local
+netconn,com_game,3,com_modname gamemode gamenetworkfiltername
+netconn,com_infostring,2,InfoString_GetValue InfoString_SetValue
+netconn,com_msg,13,BuffBigLong BuffLittleLong BuffLittleShort MSG_BeginReading MSG_ReadLittleLong MSG_ReadString MSG_WriteByte MSG_WriteChar MSG_WriteLong MSG_WriteString MSG_WriteUnterminatedString StoreBigLong StoreLittleLong
+netconn,common,12,COM_ParseToken_Console COM_StringDecolorize Com_HexDumpToConsole SZ_Clear SZ_HexDumpToConsole SZ_Write base64_encode com_token dp__strlcpy dp_ustr2stp dpsnprintf va
+netconn,console,9,Con_DPrint Con_DPrintf Con_Print Con_Printf Con_Rcon_Redirect_End Con_Rcon_Redirect_Init rcon_password rcon_secure rcon_secure_challengetimeout
+netconn,crypto,13,Crypto_ClientParsePacket Crypto_DecryptPacket Crypto_EncryptPacket Crypto_FinishInstance Crypto_GetInfoResponseDataString Crypto_LoadKeys Crypto_RetrieveHostKey Crypto_ServerAppendToChallenge Crypto_ServerGetInstance Crypto_ServerParsePacket crypto_aeslevel crypto_developer crypto_keyfp_recommended_length
+netconn,cvar,7,Cvar_FindVarAfter Cvar_RegisterCallback Cvar_RegisterVariable Cvar_RegisterVirtual Cvar_SetQuick Cvar_SetValueQuick cvars_all
+netconn,filematch,1,matchpattern_with_separator
+netconn,hmac,1,hmac
+netconn,host,3,Host_Error developer_extra host
+netconn,keys,1,key_dest
+netconn,lhnet,14,LHNETADDRESS_Compare LHNETADDRESS_FromPort LHNETADDRESS_FromString LHNETADDRESS_GetPort LHNETADDRESS_SetPort LHNETADDRESS_ToString LHNET_AddressFromSocket LHNET_CloseSocket LHNET_DefaultDSCP LHNET_Init LHNET_OpenSocket_Connectionless LHNET_Read LHNET_Shutdown LHNET_Write
+netconn,mdfour,1,mdfour
+netconn,menu,2,MR_GetServerListEntryCategory m_state
+netconn,protocol,1,Protocol_Names
+netconn,prvm_edict,4,PRVM_EDICT_NUM_ERROR PRVM_GetString prvm_badvalue prvm_prog_list
+netconn,sv_ccmds,1,sv_status_privacy
+netconn,sv_main,6,SV_ConnectClient SV_SendServerinfo host_client sv svs teamplay
+netconn,sv_user,1,SV_ReadClientMessage
+netconn,sys_shared,3,Sys_CheckParm Sys_DirtyTime sys
+netconn,thread_sdl,5,Thread_HasThreads _Thread_CreateMutex _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex
+netconn,zone,3,_Mem_Alloc _Mem_AllocPool _Mem_Free
+palette,console,1,Con_DPrint
+palette,cvar,1,Cvar_RegisterVariable
+palette,fs,1,FS_LoadFile
+palette,image,1,LoadPCX_PaletteOnly
+palette,r_modules,1,R_RegisterModule
+palette,sys_shared,2,Sys_CheckParm sys
+palette,zone,2,_Mem_Free tempmempool
+phys,cl_collision,1,CL_TraceBox
+phys,cl_main,2,cl cl_gameplayfix_nudgeoutofsolid_separation
+phys,collision,1,collision_extendmovelength
+phys,console,1,Con_Printf
+phys,mathlib,1,vec3_origin
+phys,model_brush,1,Mod_CollisionBIH_TraceBox
+phys,prvm_edict,2,prvm_badvalue prvm_prog_list
+phys,sv_main,2,sv sv_gameplayfix_nudgeoutofsolid_separation
+phys,sv_phys,3,SV_GenericHitSuperContentsMask SV_PointSuperContents SV_TraceBox
+phys,sys_shared,1,Sys_Error
+portals,console,2,Con_Print Con_Printf
+portals,mathlib,1,ixtable
+portals,polygon,1,PolygonF_Divide
+protocol,com_msg,2,MSG_WriteByte MSG_WriteLong
+protocol,common,1,dp__strlcat
+protocol,sv_main,2,host_client sv
+prvm_cmds,cd_shared,1,CDAudio_GetPosition
+prvm_cmds,cl_collision,2,CL_GetModelFromEdict CL_LinkEdict
+prvm_cmds,cl_main,1,cls
+prvm_cmds,cl_screen,1,SCR_CenterPrint
+prvm_cmds,cl_video,2,CL_PurgeOwner cl_videoplaying
+prvm_cmds,clvm_cmds,1,CL_GetEntityMatrix
+prvm_cmds,cmd,3,Cbuf_AddText Cmd_Exists cmd_local
+prvm_cmds,com_crc16,2,CRC_Block CRC_Block_CaseInsensitive
+prvm_cmds,com_infostring,2,InfoString_GetValue InfoString_SetValue
+prvm_cmds,com_msg,2,MSG_WriteChar MSG_WriteString
+prvm_cmds,common,14,COM_ParseToken_Console COM_ParseToken_Simple COM_ParseToken_VM_Tokenize COM_StringDecolorize COM_ToLowerString COM_ToUpperString base64_encode com_token com_token_len dp__strlcat dp__strlcpy dpsnprintf dpvsnprintf va
+prvm_cmds,console,3,Con_DPrintf Con_Print Con_Printf
+prvm_cmds,crypto,3,Crypto_Available Crypto_SignDataDetached sha256
+prvm_cmds,cvar,8,Cvar_FindVar Cvar_Get Cvar_SetQuick Cvar_VariableDefString Cvar_VariableDescription Cvar_VariableString Cvar_VariableValue cvar_dummy_description
+prvm_cmds,filematch,1,matchpattern_with_separator
+prvm_cmds,fs,11,FS_CheckNastyPath FS_Close FS_FreeSearch FS_Getc FS_LoadFile FS_OpenRealFile FS_OpenVirtualFile FS_Search FS_UnGetc FS_WhichPack FS_Write
+prvm_cmds,gl_rmain,2,r_lerpmodels r_lerpsprites
+prvm_cmds,host,3,developer developer_extra host
+prvm_cmds,keys,7,Key_FindKeysForCommand Key_GetBind Key_GetBindMap Key_KeynumToString Key_SetBindMap Key_SetBinding Key_StringToKeynum
+prvm_cmds,lhnet,2,LHNETADDRESS_FromString LHNETADDRESS_ToString
+prvm_cmds,libcurl,2,Curl_Available Curl_Begin_ToMemory_POST
+prvm_cmds,mathlib,4,AngleVectors AnglesFromVectors Math_atov VectorVectors
+prvm_cmds,matrixlib,5,Matrix4x4_Invert_Full Matrix4x4_Transform Matrix4x4_Transform3x3 Matrix4x4_TransformPositivePlane identitymatrix
+prvm_cmds,mdfour,1,mdfour
+prvm_cmds,netconn,6,cl_net_extresponse cl_net_extresponse_count cl_net_extresponse_last sv_net_extresponse sv_net_extresponse_count sv_net_extresponse_last
+prvm_cmds,phys,1,PHYS_NudgeOutOfSolid
+prvm_cmds,prvm_edict,21,PRVM_AllocString PRVM_AllocationOrigin PRVM_EDICT_NUM_ERROR PRVM_ED_Alloc PRVM_ED_FindFunction PRVM_ED_Free PRVM_ED_LoadFromFile PRVM_ED_ParseEdict PRVM_ED_ParseEpair PRVM_ED_Print PRVM_ED_PrintNum PRVM_ED_Write PRVM_FreeString PRVM_GetString PRVM_SetTempString PRVM_UglyValueString prvm_backtraceforwarnings prvm_badvalue prvm_coverage prvm_prog_list prvm_type_size
+prvm_cmds,prvm_exec,3,PRVM_ExplicitCoverageEvent PRVM_PrintState PRVM_StackTrace
+prvm_cmds,snd_main,6,S_GetEntChannelPosition S_LocalSound S_LocalSoundEx S_PrecacheSound S_SoundLength snd_initialized
+prvm_cmds,sv_main,3,SV_GetModelFromEdict sv svs
+prvm_cmds,sv_phys,1,SV_LinkEdict
+prvm_cmds,sv_send,1,SV_BroadcastPrint
+prvm_cmds,svvm_cmds,1,SV_GetEntityMatrix
+prvm_cmds,sys_shared,3,Sys_DirtyTime Sys_Error sys
+prvm_cmds,utf8lib,11,u8_COM_StringLengthNoColors u8_bytelen u8_byteofs u8_encodech u8_fromchar u8_getchar_utf8_enabled u8_strlen u8_strnlen u8_strpad u8_strpad_colorcodes utf8_enable
+prvm_cmds,zone,9,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeRecord Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_Free tempmempool zonemempool
+prvm_edict,cl_main,2,cl csqc_progname
+prvm_edict,cmd,1,Cmd_AddCommand
+prvm_edict,com_crc16,1,CRC_Block
+prvm_edict,com_msg,2,BuffLittleLong BuffLittleShort
+prvm_edict,common,7,COM_ParseToken_Console COM_ParseToken_Simple com_token dp__strlcat dp__strlcpy dpsnprintf va
+prvm_edict,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+prvm_edict,crypto,1,Crypto_LoadKeys
+prvm_edict,cvar,4,Cvar_FindVar Cvar_Get Cvar_Readonly Cvar_RegisterVariable
+prvm_edict,filematch,1,matchpattern
+prvm_edict,fs,6,FS_Close FS_LoadFile FS_OpenRealFile FS_Print FS_Printf FS_StripExtension
+prvm_edict,host,5,Host_LockSession developer developer_entityparsing developer_insane host
+prvm_edict,mvm_cmds,1,vm_m_extensions
+prvm_edict,prvm_cmds,1,VM_Warning
+prvm_edict,prvm_exec,7,PRVM_CallProfile_f PRVM_ChildProfile_f PRVM_Init_Exec PRVM_PrintFunction_f PRVM_PrintState PRVM_Profile_f PRVM_ShortStackTrace
+prvm_edict,sv_main,1,sv
+prvm_edict,sv_phys,1,SV_LinkEdict
+prvm_edict,sv_save,1,SV_Savegame_to
+prvm_edict,svvm_cmds,1,vm_sv_extensions
+prvm_edict,sys_shared,2,Sys_CheckParm Sys_DirtyTime
+prvm_edict,zone,7,Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_Free _Mem_FreePool tempmempool
+prvm_exec,common,4,dp__strlcpy dp_stpecpy dpsnprintf va
+prvm_exec,console,3,Con_DPrintf Con_Print Con_Printf
+prvm_exec,host,1,developer_insane
+prvm_exec,prvm_cmds,1,VM_Warning
+prvm_exec,prvm_edict,20,PRVM_Breakpoint PRVM_EDICT_NUM_ERROR PRVM_ED_FieldAtOfs PRVM_ED_FindFunction PRVM_ED_Print PRVM_FriendlyProgFromString PRVM_GetString PRVM_GlobalString PRVM_Prog_Reset PRVM_Watchpoint prvm_badvalue prvm_coverage prvm_errordump prvm_gameplayfix_div0is0 prvm_garbagecollection_enable prvm_prog_list prvm_runawaycheck prvm_statementprofiling prvm_timeprofiling prvm_traceqc
+prvm_exec,sv_save,1,SV_Savegame_to
+prvm_exec,sv_send,1,SV_FlushBroadcastMessages
+prvm_exec,sys_shared,1,Sys_DirtyTime
+r_explosion,cl_collision,1,CL_TraceLine
+r_explosion,cl_main,6,cl cl_explosions_alpha_end cl_explosions_alpha_start cl_explosions_lifetime cl_explosions_size_end cl_explosions_size_start
+r_explosion,collision,1,collision_extendmovelength
+r_explosion,cvar,1,Cvar_RegisterVariable
+r_explosion,fractalnoise,2,fractalnoise fractalnoisequick
+r_explosion,gl_backend,9,GL_BlendFunc GL_Color GL_CullFace GL_DepthMask GL_DepthRange GL_DepthTest GL_PolygonOffset R_Mesh_Draw R_Mesh_PrepareVertices_Generic_Arrays
+r_explosion,gl_rmain,3,R_EntityMatrix R_SetupShader_Generic r_refdef
+r_explosion,gl_textures,3,R_AllocTexturePool R_FreeTexturePool R_LoadTexture2D
+r_explosion,matrixlib,1,identitymatrix
+r_explosion,meshqueue,1,R_MeshQueue_AddTransparent
+r_explosion,r_modules,1,R_RegisterModule
+r_lightning,cl_main,2,CL_Beam_CalculatePositions cl_meshentities
+r_lightning,cvar,2,Cvar_RegisterVariable Cvar_SetValueQuick
+r_lightning,gl_rmain,4,R_SkinFrame_LoadInternalBGRA R_SkinFrame_MarkUsed r_main_mempool r_refdef
+r_lightning,model_shared,5,Mod_LoadCustomMaterial Mod_LoadTextureFromQ3Shader Mod_Mesh_AddSurface Mod_Mesh_AddTriangle Mod_Mesh_IndexForVertex
+r_lightning,r_modules,1,R_RegisterModule
+r_lightning,zone,3,_Mem_Alloc _Mem_Free tempmempool
+r_modules,cl_main,1,CL_StartVideo
+r_modules,cl_screen,1,SCR_BeginLoadingPlaque
+r_modules,cmd,1,Cmd_AddCommand
+r_modules,console,3,Con_DPrintf Con_Print Con_Printf
+r_modules,gl_rmain,2,R_SkinFrame_PrepareForPurge R_SkinFrame_Purge
+r_modules,sys_shared,1,Sys_Error
+r_shadow,cl_collision,3,CL_Cache_TraceLineSurfaces CL_TraceLine CL_TracePoint
+r_shadow,cl_main,1,cl
+r_shadow,cl_screen,1,vid_conwidth
+r_shadow,cmd,2,Cmd_AddCommand cmd_local
+r_shadow,collision,1,collision_extendmovelength
+r_shadow,common,5,COM_ParseToken_Simple com_token dp__strlcpy dpsnprintf va
+r_shadow,console,3,Con_DPrintf Con_Print Con_Printf
+r_shadow,cvar,3,Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+r_shadow,fs,2,FS_LoadFile FS_WriteFile
+r_shadow,gl_backend,25,GL_BlendEquationSubtract GL_BlendFunc GL_Clear GL_Color GL_ColorMask GL_CullFace GL_DepthFunc GL_DepthMask GL_DepthRange GL_DepthTest GL_PolygonOffset GL_Scissor R_Mesh_CreateFramebufferObject R_Mesh_DestroyFramebufferObject R_Mesh_Draw R_Mesh_PrepareVertices_Generic_Arrays R_Mesh_PrepareVertices_Vertex3f R_Mesh_ResetTextureState R_Mesh_SetRenderTargets R_ScissorForBBox R_SetViewport R_Viewport_InitOrtho R_Viewport_InitRectSideView polygonelement3i polygonelement3s
+r_shadow,gl_draw,3,DrawQ_Pic DrawQ_String dp_fonts
+r_shadow,gl_rmain,43,RSurf_ActiveCustomEntity RSurf_ActiveModelEntity RSurf_DrawBatch RSurf_PrepareVerticesForBatch RSurf_SetupDepthAndCulling R_AnimCache_GetEntity R_CalcSprite_Vertex3f R_CanSeeBox R_CompileShader_CheckStaticParms R_CullBox R_CullFrustum R_DrawCustomSurface R_EntityMatrix R_FrameData_ReturnToMark R_FrameData_SetMark R_FrameData_Store R_GLSL_Restart_f R_GetCubemap R_SetupShader_DeferredLight R_SetupShader_DepthOrShadow R_SetupShader_Generic_NoTexture R_SetupShader_Surface R_SkinFrame_LoadInternal8bit R_SkinFrame_LoadInternalBGRA R_SkinFrame_MarkUsed r_fb r_main_mempool r_maxqueries r_numqueries r_queries r_refdef r_shadows r_shadows_castfrombmodels r_shadows_darken r_shadows_focus r_shadows_shadowmapbias r_shadows_shadowmapscale r_shadows_throwdirection r_shadows_throwdistance r_showdisabledepthtest r_showlighting r_texture_whitecube rsurface
+r_shadow,gl_rsurf,1,R_BounceVis
+r_shadow,gl_textures,11,R_AllocTexturePool R_FreeTexture R_FreeTexturePool R_LoadTexture2D R_LoadTexture3D R_LoadTextureCubeMap R_LoadTextureRenderBuffer R_LoadTextureShadowMap2D R_TextureHeight R_TextureWidth R_UpdateTexture
+r_shadow,host,2,developer_extra host
+r_shadow,mathlib,5,Math_RandomSeed_FromInts Math_atov Math_crandomf PlaneClassify vec3_origin
+r_shadow,matrixlib,15,Matrix4x4_Abs Matrix4x4_AdjustOrigin Matrix4x4_Concat Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateScale3 Matrix4x4_FromArray12FloatD3D Matrix4x4_FromArrayFloatD3D Matrix4x4_Invert_Full Matrix4x4_Invert_Simple Matrix4x4_OriginFromMatrix Matrix4x4_Scale Matrix4x4_ScaleFromMatrix Matrix4x4_Transform Matrix4x4_Transform3x3 identitymatrix
+r_shadow,meshqueue,1,R_MeshQueue_AddTransparent
+r_shadow,model_brush,1,r_trippy
+r_shadow,model_shared,6,Mod_AllocLightmap_Block Mod_AllocLightmap_Free Mod_AllocLightmap_Init Mod_AllocLightmap_Reset Mod_ShadowMesh_AddMesh Mod_ShadowMesh_Free
+r_shadow,palette,1,palette_bgra_embeddedpic
+r_shadow,r_modules,1,R_RegisterModule
+r_shadow,r_stats,2,R_TimeReport r_timereport_active
+r_shadow,taskqueue,5,TaskQueue_Enqueue TaskQueue_Setup TaskQueue_Task_CheckTasksDone TaskQueue_WaitForTaskDone TaskQueue_Yield
+r_shadow,vid_shared,12,gl_renderer gl_vendor gl_version qglBeginQuery qglBindBuffer qglBindBufferBase qglBufferData qglEndQuery qglGenBuffers qglGenQueries qglGetQueryObjectiv vid
+r_shadow,zone,8,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeRecord Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_Free tempmempool
+r_sky,cmd,1,Cmd_AddCommand
+r_sky,common,3,dp__strlcpy dpsnprintf va
+r_sky,console,2,Con_Print Con_Printf
+r_sky,cvar,1,Cvar_RegisterVariable
+r_sky,gl_backend,2,GL_Scissor GL_ScissorTest
+r_sky,gl_rmain,5,RSurf_ActiveCustomEntity R_DrawCustomSurface R_SkinFrame_LoadInternalBGRA R_SkinFrame_PurgeSkinFrame r_refdef
+r_sky,gl_textures,3,R_AllocTexturePool R_FreeTexturePool gl_texturecompression_sky
+r_sky,host,1,developer_loading
+r_sky,image,4,Image_CopyMux image_height image_width loadimagepixelsbgra
+r_sky,matrixlib,4,Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateTranslate Matrix4x4_Invert_Simple identitymatrix
+r_sky,r_modules,1,R_RegisterModule
+r_sky,vid_shared,1,vid
+r_sky,zone,3,_Mem_Alloc _Mem_Free tempmempool
+r_sprites,cl_screen,2,vid_conheight vid_conwidth
+r_sprites,console,1,Con_Printf
+r_sprites,gl_backend,2,polygonelement3i polygonelement3s
+r_sprites,gl_rmain,9,RSurf_ActiveCustomEntity R_CalcSprite_Vertex3f R_DebugLine R_DrawCustomSurface_Texture R_GetCurrentTexture r_fb r_refdef r_showspriteedges rsurface
+r_sprites,matrixlib,5,Matrix4x4_CreateRotate Matrix4x4_OriginFromMatrix Matrix4x4_ToVectors Matrix4x4_Transform identitymatrix
+r_sprites,meshqueue,1,R_MeshQueue_AddTransparent
+r_sprites,model_sprite,10,r_labelsprites_roundtopixels r_labelsprites_scale r_overheadsprites_perspective r_overheadsprites_pushback r_overheadsprites_scalex r_overheadsprites_scaley r_track_sprites r_track_sprites_flags r_track_sprites_scaleh r_track_sprites_scalew
+r_stats,cl_main,3,CL_Locs_FindNearest cl cls
+r_stats,cl_screen,2,vid_conheight vid_conwidth
+r_stats,common,2,dp__strlcat dpsnprintf
+r_stats,cvar,1,Cvar_SetValueQuick
+r_stats,gl_backend,1,GL_Finish
+r_stats,gl_draw,5,DrawQ_Fill DrawQ_Line DrawQ_String dp_fonts r_draw2d_force
+r_stats,gl_rmain,2,r_refdef r_speeds
+r_stats,host,1,host
+r_stats,sbar,1,sb_lines
+r_stats,sys_shared,1,Sys_DirtyTime
+r_stats,zone,2,_Mem_Alloc _Mem_Free
+sbar,cl_collision,1,CL_TraceLine
+sbar,cl_main,3,cl cl_prydoncursor cls
+sbar,cl_screen,3,r_letterbox vid_conheight vid_conwidth
+sbar,cmd,1,Cmd_AddCommand
+sbar,collision,1,collision_extendmovelength
+sbar,com_game,1,gamemode
+sbar,com_msg,2,MSG_WriteByte MSG_WriteString
+sbar,common,3,dp__strlcpy dpsnprintf va
+sbar,console,1,Con_DPrintf
+sbar,csprogs,1,CL_VM_UpdateShowingScoresState
+sbar,cvar,2,Cvar_RegisterVariable Cvar_RegisterVirtual
+sbar,gl_draw,12,DrawQ_Fill DrawQ_Pic DrawQ_String DrawQ_SuperPic DrawQ_TextWidth Draw_CachePic Draw_CachePic_Flags Draw_GetPicHeight Draw_GetPicWidth Draw_IsPicLoaded dp_fonts r_draw2d_force
+sbar,gl_rmain,1,r_refdef
+sbar,host,1,host
+sbar,matrixlib,2,Matrix4x4_OriginFromMatrix Matrix4x4_Transform
+sbar,palette,2,palette_rgb_pantsscoreboard palette_rgb_shirtscoreboard
+sbar,prvm_edict,1,prvm_prog_list
+sbar,r_modules,1,R_RegisterModule
+sbar,sv_main,2,sv teamplay
+sbar,sv_phys,1,SV_TraceLine
+sbar,sys_shared,1,Sys_TimeString
+sbar,view,5,crosshair v_dmg_pitch v_dmg_roll v_dmg_time v_kicktime
+snd_main,cd_shared,4,CDAudio_Init CDAudio_Shutdown CDAudio_Startup CDAudio_Stop
+snd_main,cl_collision,1,CL_GetModelByIndex
+snd_main,cl_main,2,cl cls
+snd_main,cl_parse,1,cl_gameplayfix_soundsmovewithentities
+snd_main,cmd,2,Cmd_AddCommand Cmd_NoOperation_f
+snd_main,common,3,dp__strlcat dp__strlcpy va
+snd_main,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+snd_main,csprogs,2,CL_VM_GetEntitySoundOrigin CL_VM_GetViewEntity
+snd_main,cvar,4,Cvar_RegisterVariable Cvar_SetValueQuick Cvar_VariableValueOr cvars_all
+snd_main,gl_backend,1,v_flipped
+snd_main,host,2,developer_loading host
+snd_main,mathlib,1,vec3_origin
+snd_main,matrixlib,5,Matrix4x4_Concat Matrix4x4_CreateFromQuakeEntity Matrix4x4_Invert_Simple Matrix4x4_OriginFromMatrix Matrix4x4_Transform
+snd_main,prvm_edict,1,prvm_prog_list
+snd_main,r_stats,1,R_TimeReport
+snd_main,snd_mem,2,S_LoadSound Snd_CreateRingBuffer
+snd_main,snd_mix,2,S_MixToBuffer S_SetUnderwaterIntensity
+snd_main,snd_ogg,2,OGG_CloseLibrary OGG_OpenLibrary
+snd_main,snd_sdl,6,SndSys_GetSoundTime SndSys_Init SndSys_LockRenderBuffer SndSys_Shutdown SndSys_Submit SndSys_UnlockRenderBuffer
+snd_main,snd_xmp,2,XMP_CloseLibrary XMP_OpenLibrary
+snd_main,sys_shared,2,Sys_CheckParm sys
+snd_main,vid_shared,2,vid_activewindow vid_hidden
+snd_main,zone,4,_Mem_Alloc _Mem_AllocPool _Mem_Free _Mem_FreePool
+snd_mem,cl_screen,2,SCR_PopLoadingScreen SCR_PushLoadingScreen
+snd_mem,common,1,dpsnprintf
+snd_mem,console,1,Con_Printf
+snd_mem,host,1,developer_loading
+snd_mem,snd_main,2,snd_mempool snd_renderbuffer
+snd_mem,snd_ogg,1,OGG_LoadVorbisFile
+snd_mem,snd_wav,1,S_LoadWavFile
+snd_mem,snd_xmp,1,XMP_LoadModFile
+snd_mem,zone,1,_Mem_Alloc
+snd_mix,cl_main,2,cl cls
+snd_mix,cl_screen,1,SCR_CaptureVideo_SoundFrame
+snd_mix,snd_main,8,S_StopChannel channels snd_renderbuffer snd_softclip snd_speakerlayout snd_usethreadedmixing snd_waterfx total_channels
+snd_mix,snd_mem,1,S_LoadSound
+snd_ogg,console,1,Con_Printf
+snd_ogg,fs,1,FS_LoadFile
+snd_ogg,host,1,developer_loading
+snd_ogg,snd_main,3,snd_mempool snd_streaming snd_streaming_length
+snd_ogg,snd_wav,1,wav_fetcher
+snd_ogg,sys_shared,3,Sys_CheckParm Sys_FreeLibrary Sys_LoadDependency
+snd_ogg,zone,3,_Mem_Alloc _Mem_Free mem_bigendian
+snd_sdl,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+snd_sdl,cvar,1,Cvar_SetValueQuick
+snd_sdl,host,1,developer_insane
+snd_sdl,mathlib,1,CeilPowerOf2
+snd_sdl,snd_main,6,snd_blocked snd_bufferlength snd_channellayout snd_renderbuffer snd_threaded snd_usethreadedmixing
+snd_sdl,snd_mem,1,Snd_CreateRingBuffer
+snd_sdl,snd_mix,1,S_MixToBuffer
+snd_sdl,sys_shared,1,Sys_Error
+snd_sdl,vid_shared,1,vid_activewindow
+snd_sdl,zone,1,_Mem_Free
+snd_wav,com_msg,2,BuffLittleLong BuffLittleShort
+snd_wav,console,2,Con_Print Con_Printf
+snd_wav,fs,1,FS_LoadFile
+snd_wav,host,1,developer_loading
+snd_wav,snd_main,1,snd_mempool
+snd_wav,zone,3,_Mem_Alloc _Mem_Free mem_bigendian
+snd_xmp,console,1,Con_Printf
+snd_xmp,fs,1,FS_LoadFile
+snd_xmp,host,1,developer_loading
+snd_xmp,snd_main,4,S_GetSoundChannels S_GetSoundRate S_GetSoundWidth snd_mempool
+snd_xmp,sys_shared,3,Sys_CheckParm Sys_FreeLibrary Sys_LoadDependency
+snd_xmp,zone,2,_Mem_Alloc _Mem_Free
+sv_ccmds,cl_cmd,1,cl_name
+sv_ccmds,cl_main,1,cl
+sv_ccmds,cmd,1,Cmd_AddCommand
+sv_ccmds,collision,1,collision_extendmovelength
+sv_ccmds,com_game,1,gamemode
+sv_ccmds,com_msg,4,MSG_WriteByte MSG_WriteShort MSG_WriteString MSG_WriteUnterminatedString
+sv_ccmds,common,5,COM_ParseToken_Simple dp__strlcat dp__strlcpy dpsnprintf va
+sv_ccmds,console,3,Con_DPrint Con_Print Con_Printf
+sv_ccmds,cvar,6,Cvar_RegisterCallback Cvar_RegisterVariable Cvar_Set Cvar_SetQuick Cvar_VariableString cvars_all
+sv_ccmds,host,3,engineversion host host_isclient
+sv_ccmds,matrixlib,2,Matrix4x4_OriginFromMatrix Matrix4x4_Transform
+sv_ccmds,model_shared,1,Mod_ForName
+sv_ccmds,netconn,1,hostname
+sv_ccmds,protocol,2,Protocol_NameForEnum Protocol_NumberForEnum
+sv_ccmds,prvm_edict,13,PRVM_EDICT_NUM_ERROR PRVM_ED_Alloc PRVM_ED_CallPostspawnFunction PRVM_ED_CallPrespawnFunction PRVM_ED_CallSpawnFunction PRVM_ED_ClearEdict PRVM_ED_FindField PRVM_ED_Free PRVM_ED_ParseEpair PRVM_GetString PRVM_SetEngineString prvm_badvalue prvm_prog_list
+sv_ccmds,sv_demo,1,SV_WriteNetnameIntoDemo
+sv_ccmds,sv_main,12,SV_DropClient SV_SaveSpawnparms SV_Shutdown SV_SpawnServer SV_TimingReport deathmatch host_client pausable sv sv_mempool svs teamplay
+sv_ccmds,sv_phys,2,SV_LinkEdict SV_TraceLine
+sv_ccmds,sv_save,2,SV_Loadgame_f SV_Savegame_f
+sv_ccmds,sv_send,4,SV_BroadcastPrintf SV_ClientCommands SV_ClientPrint SV_ClientPrintf
+sv_ccmds,sv_user,3,SV_Begin_f SV_PreSpawn_f SV_Spawn_f
+sv_ccmds,svvm_cmds,1,SV_GetEntityMatrix
+sv_ccmds,utf8lib,1,u8_COM_StringLengthNoColors
+sv_ccmds,zone,2,_Mem_Alloc _Mem_Free
+sv_demo,com_msg,5,BuffLittleFloat BuffLittleLong MSG_WriteByte MSG_WriteString MSG_WriteUnterminatedString
+sv_demo,common,2,SZ_Clear dp__strlcpy
+sv_demo,console,2,Con_Print Con_Printf
+sv_demo,fs,6,FS_Close FS_DefaultExtension FS_OpenRealFile FS_Printf FS_RemoveOnClose FS_Write
+sv_demo,prvm_edict,2,prvm_badvalue prvm_prog_list
+sv_demo,sv_main,1,sv_autodemo_perclient_discardable
+sv_ents,cl_parse,1,developer_networkentities
+sv_ents,com_ents,2,EntityFrame_ClearDatabase EntityFrame_FetchFrame
+sv_ents,com_msg,8,MSG_WriteAngle16i MSG_WriteAngle8i MSG_WriteByte MSG_WriteCoord16i MSG_WriteCoord32f MSG_WriteFloat MSG_WriteLong MSG_WriteShort
+sv_ents,console,2,Con_Print Con_Printf
+sv_ents,protocol,2,Protocol_WriteStatsReliable defaultstate
+sv_ents,prvm_edict,4,PRVM_EDICT_NUM_ERROR PRVM_GetString prvm_badvalue prvm_prog_list
+sv_ents,sv_ents4,1,EntityFrame4_WriteFrame
+sv_ents,sv_ents5,1,EntityFrame5_WriteFrame
+sv_ents,sv_ents_csqc,1,EntityFrameCSQC_WriteFrame
+sv_ents,sv_ents_nq,1,EntityFrameQuake_WriteFrame
+sv_ents,sv_main,7,host_client sv sv_cullentities_stats sv_cullentities_trace_prediction sv_cullentities_trace_prediction_time sv_mempool svs
+sv_ents,sv_send,3,SV_AddCameraEyes SV_CanSeeBox SV_MarkWriteEntityStateToClient
+sv_ents4,cl_parse,1,developer_networkentities
+sv_ents4,com_ents4,2,EntityFrame4_AddCommitEntity EntityFrame4_GetReferenceEntity
+sv_ents4,com_msg,3,MSG_WriteByte MSG_WriteLong MSG_WriteShort
+sv_ents4,common,2,SZ_Clear SZ_Write
+sv_ents4,console,2,Con_Print Con_Printf
+sv_ents4,protocol,1,defaultstate
+sv_ents4,prvm_edict,2,prvm_badvalue prvm_prog_list
+sv_ents4,sv_ents,1,EntityState_WriteUpdate
+sv_ents5,cl_parse,1,developer_networkentities
+sv_ents5,com_msg,7,MSG_WriteAngle16i MSG_WriteAngle8i MSG_WriteByte MSG_WriteCoord13i MSG_WriteCoord32f MSG_WriteLong MSG_WriteShort
+sv_ents5,common,1,SZ_Write
+sv_ents5,console,2,Con_DPrintf Con_Printf
+sv_ents5,matrixlib,1,Matrix4x4_ToBonePose7s
+sv_ents5,protocol,1,defaultstate
+sv_ents5,prvm_edict,3,PRVM_GetString prvm_badvalue prvm_prog_list
+sv_ents5,sv_main,5,SV_GetModelByIndex host_client sv sv_mempool svs
+sv_ents5,zone,2,_Mem_Alloc _Mem_Free
+sv_ents_csqc,cl_parse,1,developer_networkentities
+sv_ents_csqc,com_msg,2,MSG_WriteByte MSG_WriteShort
+sv_ents_csqc,console,2,Con_DPrintf Con_Printf
+sv_ents_csqc,prvm_edict,3,PRVM_GetString prvm_badvalue prvm_prog_list
+sv_ents_csqc,sv_main,3,sv sv_sendentities_csqc_randomize_order svs
+sv_ents_nq,cl_parse,1,developer_networkentities
+sv_ents_nq,com_msg,5,MSG_WriteAngle MSG_WriteByte MSG_WriteCoord MSG_WriteFloat MSG_WriteShort
+sv_ents_nq,common,2,SZ_Clear SZ_Write
+sv_ents_nq,console,1,Con_Printf
+sv_ents_nq,prvm_edict,3,PRVM_GetString prvm_badvalue prvm_prog_list
+sv_ents_nq,sv_main,1,sv
+sv_main,cl_main,5,cls csqc_progcrc csqc_progname csqc_progsize csqc_usedemoprogs
+sv_main,cl_screen,2,SCR_BeginLoadingPlaque scr_centertime_off
+sv_main,cmd,2,Cmd_AddCommand cmd_local
+sv_main,collision,1,Collision_Cache_Reset
+sv_main,com_crc16,1,CRC_Block
+sv_main,com_ents,2,EntityFrame_AllocDatabase EntityFrame_FreeDatabase
+sv_main,com_ents4,2,EntityFrame4_AllocDatabase EntityFrame4_FreeDatabase
+sv_main,com_game,1,gamemode
+sv_main,com_msg,6,MSG_WriteAngle MSG_WriteByte MSG_WriteCoord MSG_WriteLong MSG_WriteShort MSG_WriteString
+sv_main,common,8,COM_ParseToken_Simple SZ_Clear com_token dp__strlcat dp__strlcpy dpsnprintf dpvsnprintf va
+sv_main,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+sv_main,crypto,1,crypto_keyfp_recommended_length
+sv_main,csprogs,1,MakeDownloadPacket
+sv_main,cvar,6,Cvar_Callback Cvar_RegisterCallback Cvar_RegisterVariable Cvar_RegisterVirtual Cvar_SetQuick Cvar_SetValueQuick
+sv_main,fs,13,FS_CheckNastyPath FS_Close FS_Deflate FS_FileExists FS_FileExtension FS_FileFromData FS_FileSize FS_IsRegisteredQuakePack FS_LoadFile FS_OpenVirtualFile FS_StripExtension FS_WhichPack FS_WriteFile
+sv_main,host,7,Host_Error developer developer_extra engineversion host host_framerate host_isclient
+sv_main,lhnet,1,LHNETADDRESS_ToString
+sv_main,libcurl,3,Curl_ClearRequirements Curl_RequireFile Curl_SendRequirements
+sv_main,model_shared,5,Mod_ClearUsed Mod_FindName Mod_ForName Mod_FreeQ3Shaders Mod_PurgeUnused
+sv_main,netconn,10,NetConn_Close NetConn_CloseServerPorts NetConn_Heartbeat NetConn_OpenServerPorts NetConn_SendUnreliableMessage NetConn_ServerFrame hostname net_connecttimeout sv_netport sv_public
+sv_main,protocol,4,Protocol_EnumForName Protocol_Names Protocol_NumberForEnum defaultstate
+sv_main,prvm_cmds,1,VM_RemoveEdictSkeleton
+sv_main,prvm_edict,10,PRVM_EDICT_NUM_ERROR PRVM_ED_ClearEdict PRVM_ED_LoadFromFile PRVM_GetString PRVM_Prog_Init PRVM_Prog_Load PRVM_Prog_Reset PRVM_SetEngineString prvm_badvalue prvm_prog_list
+sv_main,prvm_exec,1,SVVM_ExecuteProgram
+sv_main,r_stats,1,R_TimeReport
+sv_main,snd_main,1,S_StopAllSounds
+sv_main,sv_ccmds,2,SV_InitOperatorCommands current_skill
+sv_main,sv_demo,3,SV_StartDemoRecording SV_StopDemoRecording SV_WriteDemoMessage
+sv_main,sv_ents5,2,EntityFrame5_AllocDatabase EntityFrame5_FreeDatabase
+sv_main,sv_phys,2,SV_LinkEdict SV_Physics
+sv_main,sv_send,4,SV_BroadcastPrintf SV_ClientCommands SV_ClientPrintf SV_SendClientMessages
+sv_main,svvm_cmds,6,SVVM_init_cmd SVVM_reset_cmd VM_CustomStats_Clear vm_sv_builtins vm_sv_extensions vm_sv_numbuiltins
+sv_main,sys_shared,7,Sys_CheckParm Sys_DirtyTime Sys_MakeProcessMean Sys_MakeProcessNice Sys_Sleep Sys_TimeString sys
+sv_main,thread_sdl,7,Thread_HasThreads _Thread_CreateMutex _Thread_CreateThread _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex _Thread_WaitThread
+sv_main,vid_sdl,1,cl_available
+sv_main,world,5,World_PrintAreaStats World_SetSize World_Start World_UnlinkAll World_UnlinkEdict
+sv_main,zone,4,_Mem_Alloc _Mem_AllocPool _Mem_Free tempmempool
+sv_move,collision,1,collision_extendmovelength
+sv_move,console,1,Con_Printf
+sv_move,prvm_cmds,1,VM_changeyaw
+sv_move,prvm_edict,3,PRVM_EDICT_NUM_ERROR prvm_badvalue prvm_prog_list
+sv_move,sv_main,2,sv_gameplayfix_nostepmoveonsteepslopes sv_stepheight
+sv_move,sv_phys,6,SV_GenericHitSuperContentsMask SV_LinkEdict SV_LinkEdict_TouchAreaGrid SV_PointSuperContents SV_TraceBox SV_TraceLine
+sv_phys,collision,8,Collision_ClipLineToGenericEntity Collision_ClipLineToWorld Collision_ClipPointToGenericEntity Collision_ClipPointToWorld Collision_ClipToGenericEntity Collision_ClipToWorld Collision_CombineTraces collision_extendmovelength
+sv_phys,com_game,1,gamemode
+sv_phys,console,2,Con_DPrintf Con_Printf
+sv_phys,mathlib,2,AngleVectors AngleVectorsFLU
+sv_phys,matrixlib,4,Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateTranslate Matrix4x4_Invert_Simple Matrix4x4_Transform
+sv_phys,model_brush,1,Mod_Q1BSP_NativeContentsFromSuperContents
+sv_phys,phys,3,PHYS_NudgeOutOfSolid PHYS_TestEntityPosition PHYS_UnstickEntityReturnOffset
+sv_phys,prvm_cmds,4,VM_FrameBlendFromFrameGroupBlend VM_GenerateFrameGroupBlend VM_SetTraceGlobals VM_UpdateEdictSkeleton
+sv_phys,prvm_edict,6,PRVM_EDICT_NUM_ERROR PRVM_ED_CanAlloc PRVM_GarbageCollection PRVM_GetString prvm_badvalue prvm_prog_list
+sv_phys,sv_main,40,SV_GetModelByIndex SV_GetModelFromEdict host_client sv sv_areadebug sv_areagrid_link_SOLID_NOT sv_debugmove sv_freezenonclients sv_gameplayfix_consistentplayerprethink sv_gameplayfix_delayprojectiles sv_gameplayfix_downtracesupportsongroundflag sv_gameplayfix_easierwaterjump sv_gameplayfix_fixedcheckwatertransition sv_gameplayfix_gravityunaffectedbyticrate sv_gameplayfix_grenadebouncedownslopes sv_gameplayfix_impactbeforeonground sv_gameplayfix_multiplethinksperframe sv_gameplayfix_noairborncorpse sv_gameplayfix_noairborncorpse_allowsuspendeditems sv_gameplayfix_nogravityonground sv_gameplayfix_nosquashentities sv_gameplayfix_nudgeoutofsolid sv_gameplayfix_nudgeoutofsolid_separation sv_gameplayfix_slidemoveprojectiles sv_gameplayfix_stepdown sv_gameplayfix_stepmultipletimes sv_gameplayfix_swiminbmodels sv_gameplayfix_unstickentities sv_gameplayfix_unstickplayers sv_gameplayfix_upwardvelocityclearsongroundflag sv_gravity sv_jumpstep sv_legacy_bbox_expand sv_maxvelocity sv_nostep sv_sound_land sv_sound_watersplash sv_stepheight sv_wallfriction svs
+sv_phys,sv_send,1,SV_StartSound
+sv_phys,sv_user,1,SV_PlayerPhysics
+sv_phys,world,2,World_EntitiesInBox World_LinkEdict
+sv_save,cl_main,1,cls
+sv_save,common,4,COM_ParseToken_Simple com_token dp__strlcpy dpsnprintf
+sv_save,console,2,Con_Print Con_Printf
+sv_save,cvar,2,Cvar_SetValueQuick Cvar_UpdateAllAutoCvars
+sv_save,fs,6,FS_Close FS_DefaultExtension FS_LoadFile FS_OpenRealFile FS_Print FS_Printf
+sv_save,host,3,Host_Error developer_entityparsing host
+sv_save,model_shared,1,Mod_ForName
+sv_save,prvm_cmds,4,BufStr_Del BufStr_FindCreateReplace BufStr_Flush BufStr_Set
+sv_save,prvm_edict,9,PRVM_EDICT_NUM_ERROR PRVM_ED_ParseEdict PRVM_ED_ParseGlobals PRVM_ED_Write PRVM_ED_WriteGlobals PRVM_GetString PRVM_MEM_IncreaseEdicts prvm_badvalue prvm_prog_list
+sv_save,sv_ccmds,1,current_skill
+sv_save,sv_main,5,SV_IsLocalServer SV_SpawnServer skill sv svs
+sv_save,sv_phys,1,SV_LinkEdict
+sv_save,world,1,World_UnlinkAll
+sv_save,zone,4,Mem_ExpandableArray_IndexRange Mem_ExpandableArray_RecordAtIndex _Mem_Free tempmempool
+sv_send,com_game,1,gamemode
+sv_send,com_msg,11,MSG_WriteAngle MSG_WriteAngle16i MSG_WriteByte MSG_WriteChar MSG_WriteCoord MSG_WriteCoord16i MSG_WriteCoord32f MSG_WriteFloat MSG_WriteLong MSG_WriteShort MSG_WriteString
+sv_send,common,4,SZ_Clear SZ_Write dp__strlcpy dpvsnprintf
+sv_send,console,2,Con_Print Con_Printf
+sv_send,cvar,1,Cvar_SetValueQuick
+sv_send,fs,2,FS_Read FS_Tell
+sv_send,host,2,host host_isclient
+sv_send,matrixlib,3,Matrix4x4_CreateFromQuakeEntity Matrix4x4_Invert_Simple Matrix4x4_Transform
+sv_send,model_brush,2,r_novis r_trippy
+sv_send,netconn,4,NetConn_CanSend NetConn_SendUnreliableMessage net_burstreserve net_usesizelimit
+sv_send,protocol,2,Protocol_UpdateClientStats defaultstate
+sv_send,prvm_edict,5,PRVM_EDICT_NUM_ERROR PRVM_GetString PRVM_SetEngineString prvm_badvalue prvm_prog_list
+sv_send,sv_ccmds,1,SV_Name
+sv_send,sv_demo,1,SV_WriteDemoMessage
+sv_send,sv_ents,1,SV_WriteEntitiesToClient
+sv_send,sv_main,61,SV_DropClient SV_GetModelByIndex SV_GetModelFromEdict SV_ModelIndex SV_SoundIndex fraglimit host_client host_limitlocal host_timescale sv sv_accelerate sv_airaccel_qw sv_airaccel_qw_stretchfactor sv_airaccel_sideways_friction sv_airaccelerate sv_aircontrol sv_aircontrol_penalty sv_aircontrol_power sv_airspeedlimit_nonqw sv_airstopaccelerate sv_airstrafeaccel_qw sv_airstrafeaccelerate sv_cullentities_nevercullbmodels sv_cullentities_pvs sv_cullentities_trace sv_cullentities_trace_delay sv_cullentities_trace_delay_players sv_cullentities_trace_enlarge sv_cullentities_trace_entityocclusion sv_cullentities_trace_expand sv_cullentities_trace_eyejitter sv_cullentities_trace_samples sv_cullentities_trace_samples_extra sv_cullentities_trace_samples_players sv_cullentities_trace_spectators sv_echobprint sv_edgefriction sv_friction sv_gameplayfix_gravityunaffectedbyticrate sv_gameplayfix_nogravityonground sv_gameplayfix_q2airaccelerate sv_gravity sv_jumpvelocity sv_maxairspeed sv_maxairstrafespeed sv_maxrate sv_maxspeed sv_onlycsqcnetworking sv_qcstats sv_stepheight sv_stopspeed sv_warsowbunny_accel sv_warsowbunny_airforwardaccel sv_warsowbunny_backtosideratio sv_warsowbunny_topspeed sv_warsowbunny_turnaccel sv_wateraccelerate sv_waterfriction svs sys_ticrate timelimit
+sv_send,sv_phys,2,SV_EntitiesInBox SV_GetPitchSign
+sv_send,sv_user,1,SV_SetIdealPitch
+sv_send,svvm_cmds,1,VM_SV_UpdateCustomStats
+sv_send,sys_shared,1,Sys_Error
+sv_user,cl_parse,1,developer_networkentities
+sv_user,cmd,2,Cmd_ExecuteString cmd_serverfromclient
+sv_user,collision,1,collision_extendmovelength
+sv_user,com_crc16,1,CRC_Block
+sv_user,com_ents,1,EntityFrame_AckFrame
+sv_user,com_ents4,1,EntityFrame4_AckFrame
+sv_user,com_msg,15,MSG_ReadAngle16i MSG_ReadAngle32f MSG_ReadAngle8i MSG_ReadCoord16i MSG_ReadLittleFloat MSG_ReadLittleLong MSG_ReadLittleShort MSG_ReadString MSG_ReadString_len MSG_WriteAngle MSG_WriteByte MSG_WriteFloat MSG_WriteLong MSG_WriteShort MSG_WriteString
+sv_user,common,3,Com_CalcRoll Com_HexDumpToConsole SZ_Write
+sv_user,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+sv_user,fs,4,FS_Close FS_FileSize FS_Read FS_Seek
+sv_user,host,2,developer host
+sv_user,mathlib,2,AngleVectors VectorNormalizeLength
+sv_user,netconn,3,developer_networking sv_message sv_readstring
+sv_user,prvm_edict,4,PRVM_EDICT_NUM_ERROR PRVM_SetTempString prvm_badvalue prvm_prog_list
+sv_user,sv_demo,1,SV_WriteDemoMessage
+sv_user,sv_ents5,2,EntityFrame5_AckFrame EntityFrame5_LostFrame
+sv_user,sv_ents_csqc,1,EntityFrameCSQC_LostFrame
+sv_user,sv_main,24,SV_DropClient host_client sv sv_accelerate sv_airaccelerate sv_autodemo_perclient sv_clmovement_enable sv_clmovement_inputtimeout sv_clmovement_minping sv_clmovement_minping_disabletime sv_edgefriction sv_friction sv_gameplayfix_q2airaccelerate sv_idealpitchscale sv_maxairspeed sv_maxspeed sv_playerphysicsqc sv_rollangle sv_rollspeed sv_stopspeed sv_wateraccelerate sv_waterfriction svs sys_ticrate
+sv_user,sv_phys,4,SV_CheckVelocity SV_GenericHitSuperContentsMask SV_Physics_ClientMove SV_TraceLine
+sv_user,sv_send,2,SV_ClientCommands SV_WriteClientdataToMessage
+sv_user,zone,3,_Mem_Alloc _Mem_Free tempmempool
+svvm_cmds,cmd,3,Cmd_AddCommand Cmd_ExecuteString cmd_serverfromclient
+svvm_cmds,collision,3,collision_extendmovelength collision_extendtraceboxlength collision_extendtracelinelength
+svvm_cmds,com_infostring,1,InfoString_GetValue
+svvm_cmds,com_msg,9,MSG_WriteAngle MSG_WriteByte MSG_WriteChar MSG_WriteCoord MSG_WriteLong MSG_WriteShort MSG_WriteString MSG_WriteUnterminatedString MSG_WriteVector
+svvm_cmds,common,2,SZ_Write dp__strlcpy
+svvm_cmds,console,3,Con_DPrintf Con_Print Con_Printf
+svvm_cmds,host,2,developer_extra host
+svvm_cmds,jpeg,1,Image_Compress
+svvm_cmds,mathlib,1,vec3_origin
+svvm_cmds,matrixlib,11,Matrix4x4_Accumulate Matrix4x4_Concat Matrix4x4_Copy Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateIdentity Matrix4x4_FromBonePose7s Matrix4x4_FromVectors Matrix4x4_Interpolate Matrix4x4_Normalize3 Matrix4x4_ToVectors identitymatrix
+svvm_cmds,model_alias,3,Mod_Alias_GetExtendedTagInfoForIndex Mod_Alias_GetTagIndexForName Mod_Alias_GetTagMatrix
+svvm_cmds,model_brush,1,Mod_Q1BSP_NativeContentsFromSuperContents
+svvm_cmds,phys,1,PHYS_NudgeOutOfSolid
+svvm_cmds,prvm_cmds,163,PRVM_ConsoleCommand VM_Cmd_Init VM_Cmd_Reset VM_FrameBlendFromFrameGroupBlend VM_GenerateFrameGroupBlend VM_SV_getextresponse VM_SetTraceGlobals VM_UpdateEdictSkeleton VM_VarString VM_Warning VM_acos VM_argv VM_argv_end_index VM_argv_start_index VM_asin VM_atan VM_atan2 VM_bitshift VM_bound VM_bprint VM_break VM_buf_copy VM_buf_create VM_buf_cvarlist VM_buf_del VM_buf_getsize VM_buf_implode VM_buf_loadfile VM_buf_sort VM_buf_writefile VM_bufstr_add VM_bufstr_find VM_bufstr_free VM_bufstr_get VM_bufstr_set VM_callfunction VM_ceil VM_changelevel VM_changepitch VM_changeyaw VM_checkextension VM_chr2str VM_coredump VM_cos VM_coverage VM_crc16 VM_cvar VM_cvar_defstring VM_cvar_description VM_cvar_set VM_cvar_string VM_cvar_type VM_digest_hex VM_dprint VM_entityfieldname VM_entityfieldtype VM_eprint VM_error VM_etof VM_etos VM_fabs VM_fclose VM_fgets VM_find VM_findchain VM_findchainflags VM_findchainfloat VM_findflags VM_findfloat VM_floor VM_fopen VM_fputs VM_ftoe VM_ftos VM_getentityfieldstring VM_getsoundtime VM_getsurfaceclippedpoint VM_getsurfacenearpoint VM_getsurfacenormal VM_getsurfacenumpoints VM_getsurfacenumtriangles VM_getsurfacepoint VM_getsurfacepointattribute VM_getsurfacetexture VM_getsurfacetriangle VM_gettime VM_infoadd VM_infoget VM_isfunction VM_isserver VM_loadfromdata VM_loadfromfile VM_localcmd VM_log VM_makevectors VM_matchpattern VM_max VM_min VM_modulo VM_nextent VM_normalize VM_nudgeoutofsolid VM_numentityfields VM_objerror VM_parseentitydata VM_physics_addforce VM_physics_addtorque VM_physics_enable VM_pow VM_precache_file VM_print VM_putentityfieldstring VM_random VM_randomvec VM_registercvar VM_remove VM_rint VM_search_begin VM_search_end VM_search_getfilename VM_search_getsize VM_sin VM_soundlength VM_spawn VM_sprintf VM_sqrt VM_stof VM_stov VM_str2chr VM_strcat VM_strconv VM_strdecolorize VM_strftime VM_strireplace VM_strlen VM_strlennocol VM_strncasecmp VM_strncmp VM_strpad VM_strreplace VM_strstrofs VM_strtolower VM_strtoupper VM_strunzone VM_strzone VM_substring VM_tan VM_tokenize VM_tokenize_console VM_tokenizebyseparator VM_traceoff VM_traceon VM_uri_escape VM_uri_get VM_uri_unescape VM_vectoangles VM_vectorvectors VM_vectoyaw VM_vlen VM_vtos VM_wasfreed VM_whichpack VM_writetofile
+svvm_cmds,prvm_edict,7,PRVM_EDICT_NUM_ERROR PRVM_ED_Free PRVM_GetString PRVM_SetEngineString PRVM_SetTempString prvm_badvalue prvm_prog_list
+svvm_cmds,sv_main,20,SV_ConnectClient SV_DropClient SV_GetModelByIndex SV_GetModelFromEdict SV_ModelIndex SV_ParticleEffectIndex SV_SoundIndex host_client sv sv_aim sv_gameplayfix_blowupfallenzombies sv_gameplayfix_droptofloorstartsolid sv_gameplayfix_droptofloorstartsolid_nudgetocorrect sv_gameplayfix_findradiusdistancetobox sv_gameplayfix_setmodelrealbox sv_gravity sv_mempool sv_qcstats svs teamplay
+svvm_cmds,sv_move,3,SV_CheckBottom SV_movestep VM_SV_MoveToGoal
+svvm_cmds,sv_phys,8,SV_CheckVelocity SV_EntitiesInBox SV_GenericHitSuperContentsMask SV_GetPitchSign SV_LinkEdict SV_PointSuperContents SV_TraceBox SV_TraceLine
+svvm_cmds,sv_send,6,SV_ClientCommands SV_FlushBroadcastMessages SV_StartEffect SV_StartParticle SV_StartPointSound SV_StartSound
+svvm_cmds,view,1,cl_viewmodel_scale
+svvm_cmds,world,1,World_End
+svvm_cmds,zone,2,_Mem_Alloc _Mem_Free
+sys_sdl,common,1,dp__strlcpy
+sys_sdl,sys_shared,3,Sys_CheckParm Sys_Error Sys_Main
+sys_sdl,zone,2,_Mem_Alloc zonemempool
+sys_shared,cl_demo,1,CL_Stop_f
+sys_shared,cl_main,1,cls
+sys_shared,cmd,1,cmd_local
+sys_shared,common,4,dp__strlcat dp__strlcpy dpsnprintf dpvsnprintf
+sys_shared,console,2,Con_DPrintf Con_Printf
+sys_shared,cvar,2,Cvar_RegisterCallback Cvar_RegisterVariable
+sys_shared,fs,2,FS_SysFileExists FS_SysOpenFD
+sys_shared,host,5,Host_Frame Host_Init Host_Shutdown engineversion host
+sys_shared,lhnet,1,lhnet_socketlist
+sys_shared,libcurl,1,Curl_Select
+sys_shared,snd_main,1,S_StopAllSounds
+sys_shared,sv_main,5,SV_DropClient host_client sv sv_checkforpacketsduringsleep svs
+sys_shared,sys_sdl,4,Sys_SDL_Delay Sys_SDL_Dialog Sys_SDL_GetTicks sys_supportsdlgetticks
+sys_shared,vid_sdl,1,VID_Shutdown
+taskqueue,cvar,1,Cvar_RegisterVariable
+taskqueue,thread_sdl,4,_Thread_AtomicLock _Thread_AtomicUnlock _Thread_CreateThread _Thread_WaitThread
+taskqueue,zone,2,_Mem_Alloc zonemempool
+thread_sdl,zone,2,_Mem_Alloc zonemempool
+utf8lib,common,2,COM_StringLengthNoColors dpsnprintf
+utf8lib,cvar,1,Cvar_RegisterVariable
+vid_sdl,cl_input,5,cl_forwardspeed cl_ignoremousemoves cl_pitchspeed cl_sidespeed cl_yawspeed
+vid_sdl,cl_main,3,cl cl_prydoncursor cls
+vid_sdl,cl_screen,6,cl_demo_mousegrab scr_loading scr_numtouchscreenareas scr_touchscreenareas vid_conheight vid_conwidth
+vid_sdl,cmd,1,cmd_local
+vid_sdl,com_game,2,gamemode gamename
+vid_sdl,console,5,Con_DPrint Con_DPrintf Con_Print Con_Printf Con_ToggleConsole_f
+vid_sdl,cvar,7,Cvar_Callback Cvar_FindVar Cvar_RegisterCallback Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick cvars_all
+vid_sdl,gl_backend,3,GL_Clear GL_Finish gl_debug
+vid_sdl,gl_rmain,1,r_speeds
+vid_sdl,host,2,developer host
+vid_sdl,keys,3,Key_Event key_consoleactive key_dest
+vid_sdl,sys_shared,3,Sys_CheckParm Sys_Error sys
+vid_sdl,utf8lib,2,u8_bytelen u8_getchar_utf8_enabled
+vid_sdl,vid_shared,49,GL_InitFunctions GL_Setup VID_ApplyJoyState VID_JoyBlockEmulatedKeys VID_JoyState_GetAxis VID_Shared_BuildJoyState_Begin VID_Shared_BuildJoyState_Finish VID_Shared_SetJoystick VID_UpdateGamma gl_finish gl_info_driver gl_info_renderer gl_info_vendor gl_info_version gl_renderer gl_vendor gl_version in_client_mouse in_mouse_x in_mouse_y in_windowmouse_x in_windowmouse_y joy_active joy_detected joy_enable joy_index qglGetString vid vid_activewindow vid_bitsperpixel vid_borderless vid_desktopfullscreen vid_display vid_fullscreen vid_height vid_hidden vid_info_displaycount vid_minimize_on_focus_loss vid_mouse vid_mouse_clickthrough vid_refreshrate vid_resizable vid_stick_mouse vid_touchscreen vid_touchscreen_density vid_touchscreen_showkeyboard vid_touchscreen_supportshowkeyboard vid_vsync vid_width
+vid_shared,cl_input,6,cl_forwardspeed cl_ignoremousemoves cl_pitchspeed cl_sidespeed cl_upspeed cl_yawspeed
+vid_shared,cl_main,1,cl
+vid_shared,cl_screen,1,SCR_DeferLoadingPlaque
+vid_shared,cmd,1,Cmd_AddCommand
+vid_shared,common,3,dp__strlcat dpsnprintf va
+vid_shared,console,4,Con_DPrint Con_DPrintf Con_Print Con_Printf
+vid_shared,cvar,3,Cvar_RegisterVariable Cvar_SetQuick Cvar_SetValueQuick
+vid_shared,gl_rmain,1,r_viewfbo
+vid_shared,host,1,host
+vid_shared,keys,2,Key_Event Key_ReleaseAll
+vid_shared,palette,1,BuildGammaTable16
+vid_shared,r_modules,2,R_Modules_Shutdown R_Modules_Start
+vid_shared,sys_shared,3,Sys_CheckParm Sys_Error sys
+vid_shared,vid_sdl,5,GL_ExtensionSupported GL_GetProcAddress VID_BuildJoyState VID_InitMode VID_Shutdown
+view,cl_collision,2,CL_TraceLine CL_TracePoint
+view,cl_input,1,cl_forwardspeed
+view,cl_main,5,cl cl_deathfade cls viewmodelmatrix_nobob viewmodelmatrix_withbob
+view,cl_screen,2,scr_viewsize vid_pixelheight
+view,cmd,1,Cmd_AddCommand
+view,collision,1,collision_extendmovelength
+view,com_game,1,gamemode
+view,com_msg,1,MSG_ReadVector
+view,common,1,Com_CalcRoll
+view,console,1,Con_Printf
+view,csprogs,1,CL_VM_UpdateDmgGlobals
+view,cvar,1,Cvar_RegisterVariable
+view,gl_backend,2,gl_polyblend r_waterwarp
+view,gl_rmain,1,r_refdef
+view,mathlib,1,AngleVectors
+view,matrixlib,15,Matrix4x4_AdjustOrigin Matrix4x4_Concat Matrix4x4_ConcatScale Matrix4x4_Copy Matrix4x4_CreateFromQuakeEntity Matrix4x4_CreateScale Matrix4x4_CreateTranslate Matrix4x4_FromArrayFloatGL Matrix4x4_FromVectors Matrix4x4_Invert_Simple Matrix4x4_OriginFromMatrix Matrix4x4_QuakeToDuke3D Matrix4x4_ToVectors Matrix4x4_Transform identitymatrix
+view,model_brush,1,r_trippy
+view,netconn,1,cl_message
+view,sv_ccmds,1,noclip_anglehack
+view,sv_main,1,sv_gameplayfix_swiminbmodels
+view,vid_shared,1,vid
+wad,cl_main,1,cls
+wad,com_msg,5,BuffLittleLong MSG_BeginReading MSG_InitReadBuffer MSG_ReadBytes MSG_ReadLittleLong
+wad,console,2,Con_Print Con_Printf
+wad,fs,5,FS_Close FS_LoadFile FS_OpenVirtualFile FS_Read FS_Seek
+wad,image,2,image_height image_width
+wad,zone,8,Mem_ExpandableArray_AllocRecord Mem_ExpandableArray_FreeArray Mem_ExpandableArray_IndexRange Mem_ExpandableArray_NewArray Mem_ExpandableArray_RecordAtIndex _Mem_Alloc _Mem_Free tempmempool
+world,collision,1,Collision_Init
+world,common,1,dp__strlcpy
+world,console,2,Con_DPrintf Con_Printf
+world,host,1,developer_extra
+world,prvm_edict,2,PRVM_EDICT_NUM_ERROR prvm_badvalue
+world,sv_main,1,sv_areagrid_mingridsize
+zone,cmd,1,Cmd_AddCommand
+zone,common,3,COM_ParseToken_Console com_token dp__strlcpy
+zone,console,3,Con_DPrintf Con_Print Con_Printf
+zone,cvar,2,Cvar_RegisterVariable Cvar_SetValueQuick
+zone,sys_shared,1,Sys_Error
+zone,thread_sdl,5,Thread_HasThreads _Thread_CreateMutex _Thread_DestroyMutex _Thread_LockMutex _Thread_UnlockMutex

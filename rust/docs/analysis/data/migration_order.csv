@@ -1,0 +1,119 @@
+file,subsystem,code_lines,engine_symbols,engine_files,service_symbols,used_by_files,needs
+vid_null.c,platform,38,0,0,0,7,
+thread_null.c,platform,99,0,0,0,10,
+snd_null.c,audio,100,0,0,0,12,
+com_crc16.c,base,102,0,0,0,15,
+mdfour.c,base,130,0,0,0,4,
+bih.c,math,186,0,0,0,2,
+curves.c,math,277,0,0,0,1,
+polygon.c,math,288,0,0,0,4,
+svbsp.c,render,348,0,0,0,2,
+mathlib.c,math,905,0,0,1,30,
+com_ents.c,network,53,0,0,2,4,
+hmac.c,base,50,0,0,3,3,
+com_infostring.c,base,135,0,0,3,9,
+fractalnoise.c,math,179,0,0,4,3,
+sys_null.c,platform,28,1,1,1,3,sys_shared
+thread_sdl.c,platform,205,1,1,1,10,zone
+utf8lib.c,base,2860,1,1,2,8,common
+filematch.c,base,211,1,1,3,11,zone
+com_ents4.c,network,124,1,1,5,4,protocol
+mod_skeletal_animatevertices_generic.c,model,114,2,1,0,1,model_alias
+com_msg.c,base,317,2,1,0,43,common
+portals.c,model,413,2,2,2,1,mathlib polygon
+snd_wav.c,audio,226,2,2,8,2,fs snd_main
+matrixlib.c,math,1696,3,1,0,29,mathlib
+sys_sdl.c,platform,52,3,2,3,3,sys_shared zone
+lhnet.c,network,1245,3,3,6,9,host netconn zone
+protocol.c,network,162,4,2,1,15,com_msg sv_main
+world.c,collision-physics,2048,4,3,4,10,collision prvm_edict sv_main
+r_modules.c,render,122,4,3,5,16,cl_main cl_screen gl_rmain
+palette.c,image,311,5,4,4,13,fs image r_modules sys_shared
+meshqueue.c,render,133,6,2,3,6,cl_main gl_rmain
+mod_skeletal_animatevertices_sse.c,model,412,7,1,0,1,model_alias
+snd_mem.c,audio,103,7,5,4,3,cl_screen snd_main snd_ogg snd_wav snd_xmp
+image_png.c,image,382,7,3,5,5,fs image sys_shared
+sv_ents_csqc.c,server,336,8,3,3,2,com_msg prvm_edict sv_main
+snd_xmp.c,audio,365,8,3,4,2,fs snd_main sys_shared
+snd_ogg.c,audio,511,8,4,5,2,fs snd_main snd_wav sys_shared
+common.c,base,961,8,3,6,70,mathlib sys_shared utf8lib
+cap_ogg.c,video-capture,808,8,5,8,1,cl_main cl_screen common fs sys_shared
+taskqueue.c,platform,254,9,3,2,2,thread_null thread_sdl zone
+com_game.c,base,178,9,4,3,25,common fs host sys_shared
+collision.c,collision-physics,1536,9,5,9,21,gl_rmain mathlib matrixlib model_brush polygon
+cl_ents_nq.c,client,125,10,5,1,1,cl_main cl_parse com_msg netconn protocol
+snd_sdl.c,audio,128,10,5,8,1,mathlib snd_main snd_mem snd_mix vid_shared
+sv_ents_nq.c,server,149,11,4,2,1,com_msg common prvm_edict sv_main
+sv_ents4.c,server,78,11,6,3,1,com_ents4 com_msg common protocol prvm_edict sv_ents
+model_sprite.c,model,373,11,7,8,3,cl_main gl_rmain gl_textures image model_shared palette r_sprites
+snd_mix.c,audio,519,12,4,0,2,cl_main cl_screen snd_main snd_mem
+dpvsimpledecode.c,video-capture,584,12,5,3,1,fs mathlib snd_main snd_null zone
+r_lightning.c,render,142,12,4,5,3,cl_main gl_rmain model_shared r_modules
+zone.c,base,802,12,3,8,69,common thread_null thread_sdl
+wad.c,filesystem,241,12,4,11,3,cl_main com_msg fs image
+cvar.c,base,812,12,9,12,56,cl_main cmd com_crc16 filematch fs prvm_edict sv_main sv_send zone
+sv_move.c,collision-physics,286,13,5,1,1,collision prvm_cmds prvm_edict sv_main sv_phys
+phys.c,collision-physics,159,13,8,2,3,cl_collision cl_main collision mathlib model_brush prvm_edict sv_main sv_phys
+sv_demo.c,server,78,13,5,5,4,com_msg common fs prvm_edict sv_main
+jpeg.c,image,793,13,7,7,7,cl_screen com_crc16 fs image image_png sv_main zone
+ft2.c,render,1602,13,6,12,2,cl_screen fs gl_draw mathlib sys_shared vid_shared
+cl_ents_qw.c,client,332,14,7,7,1,cl_main cl_parse com_msg common netconn protocol view
+cap_avi.c,video-capture,626,14,7,7,1,cl_main cl_screen com_msg common fs host vid_shared
+r_stats.c,render,463,15,7,6,8,cl_main cl_screen gl_backend gl_draw gl_rmain host sbar
+cl_ents4.c,client,111,16,8,3,1,cl_ents cl_input cl_main cl_parse com_ents4 com_msg netconn protocol
+cl_ents5.c,client,326,16,8,5,1,cl_collision cl_input cl_main cl_parse com_msg matrixlib netconn protocol
+cl_video_libavw.c,video-capture,286,17,6,6,1,fs mathlib snd_main snd_null sys_shared zone
+sv_ents5.c,server,603,18,6,5,3,com_msg common matrixlib protocol prvm_edict sv_main
+cl_ents.c,client,316,19,7,4,2,cl_input cl_main cl_parse com_ents com_msg netconn protocol
+r_sky.c,render,384,20,7,11,4,gl_backend gl_rmain gl_textures image matrixlib r_modules vid_shared
+cd_shared.c,platform,485,21,7,8,5,cl_main common fs mathlib snd_main snd_null sys_shared
+image.c,image,1839,22,10,13,17,cl_cmd cl_parse com_game console fs gl_textures image_png jpeg palette wad
+prvm_exec.c,script-vm,964,24,5,8,6,common prvm_cmds prvm_edict sv_save sv_send
+cl_collision.c,collision-physics,734,27,10,2,16,cl_main collision com_game mathlib matrixlib model_brush prvm_edict sv_main view world
+vid_shared.c,platform,1472,27,11,12,26,cl_input cl_main cl_screen gl_rmain host keys palette r_modules sys_shared vid_null vid_sdl
+r_explosion.c,render,224,28,10,1,3,cl_collision cl_main collision fractalnoise gl_backend gl_rmain gl_textures matrixlib meshqueue r_modules
+sys_shared.c,platform,960,28,13,9,47,cl_demo cl_main fs host lhnet libcurl snd_main snd_null sv_main sys_null sys_sdl vid_null vid_sdl
+r_sprites.c,render,291,29,6,1,1,cl_screen gl_backend gl_rmain matrixlib meshqueue model_sprite
+cl_cmd.c,client,582,29,12,14,10,cl_main com_infostring com_msg common console cvar hmac host image lhnet mdfour netconn
+sv_ents.c,server,400,30,10,3,2,com_ents com_msg protocol prvm_edict sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_main sv_send
+sv_save.c,server,426,33,12,11,3,cl_main common cvar fs host model_shared prvm_cmds prvm_edict sv_ccmds sv_main sv_phys world
+prvm_edict.c,script-vm,3069,33,16,23,34,cl_main com_crc16 common crypto cvar filematch fs host mvm_cmds prvm_cmds prvm_exec sv_main sv_phys sv_save svvm_cmds sys_shared
+cl_video.c,video-capture,567,34,14,11,7,cl_main cl_screen cl_video_libavw com_game common cvar dpvsimpledecode fs gl_draw gl_textures host r_modules sys_shared vid_shared
+crypto.c,network,2252,38,15,17,6,cl_main com_crc16 com_infostring common fs hmac host lhnet libcurl netconn sv_main sys_shared thread_null thread_sdl zone
+view.c,client,944,39,18,3,11,cl_collision cl_input cl_main cl_screen collision com_game com_msg common csprogs gl_backend gl_rmain mathlib matrixlib model_brush netconn sv_ccmds sv_main vid_shared
+gl_textures.c,render,2060,39,12,21,15,cl_main cl_parse cl_screen console fs gl_backend gl_rmain image image_png jpeg r_modules vid_shared
+libcurl.c,network,1359,40,17,16,8,cl_main cmd com_infostring common filematch fs gl_draw gl_rmain host image image_png jpeg sv_send sys_shared thread_null thread_sdl zone
+snd_main.c,audio,1672,40,20,16,20,cd_shared cl_collision cl_main cl_parse cmd csprogs cvar gl_backend host mathlib matrixlib prvm_edict r_stats snd_mem snd_mix snd_ogg snd_sdl snd_xmp sys_shared vid_shared
+sbar.c,client,1765,41,18,7,6,cl_collision cl_main cl_screen collision com_game com_msg csprogs gl_draw gl_rmain host matrixlib palette prvm_edict r_modules sv_main sv_phys sys_shared view
+keys.c,client,1676,41,17,14,14,cl_cmd cl_main cl_screen cl_video cmd com_game console csprogs cvar filematch fs menu sys_null sys_sdl sys_shared utf8lib zone
+fs.c,filesystem,2943,43,16,26,46,cl_main cmd com_crc16 com_game common console filematch host snd_main snd_null sv_main sys_shared thread_null thread_sdl wad zone
+cmd.c,base,1513,44,18,16,43,cl_cmd cl_main com_game common csprogs cvar filematch fs host prvm_edict sv_ccmds sv_main sv_send svvm_cmds sys_shared thread_null thread_sdl zone
+cl_demo.c,client,482,46,17,16,4,cl_main cl_parse cl_screen cmd com_msg common console cvar fs host keys menu netconn sv_main sys_shared vid_shared zone
+gl_draw.c,render,1203,51,16,12,11,cl_main cl_screen com_crc16 common console fs ft2 gl_backend gl_rmain gl_textures host image model_shared r_modules utf8lib vid_shared
+model_alias.c,model,3477,54,13,16,8,collision fs gl_rmain gl_rsurf image mathlib matrixlib mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_brush model_shared sys_shared zone
+cl_particles.c,client,2692,57,23,11,5,cl_collision cl_main collision com_game com_msg common fractalnoise fs gl_backend gl_rmain gl_rsurf gl_textures image mathlib matrixlib meshqueue netconn palette r_explosion r_modules r_shadow sv_main vid_shared
+sv_ccmds.c,server,1249,59,21,14,8,cl_cmd cl_main collision com_game com_msg common cvar host matrixlib model_shared netconn protocol prvm_edict sv_demo sv_main sv_phys sv_save sv_send sv_user svvm_cmds utf8lib
+cl_input.c,client,1760,60,23,6,10,cl_cmd cl_collision cl_main cl_screen collision com_crc16 com_game com_msg csprogs gl_backend gl_rmain host keys mathlib matrixlib netconn prvm_edict sv_ccmds sv_main vid_null vid_sdl vid_shared view
+sv_user.c,server,811,71,18,10,4,cmd collision com_crc16 com_ents com_ents4 com_msg common fs host mathlib netconn prvm_edict sv_demo sv_ents5 sv_ents_csqc sv_main sv_phys sv_send
+sv_phys.c,collision-physics,2150,73,12,2,11,collision com_game mathlib matrixlib model_brush phys prvm_cmds prvm_edict sv_main sv_send sv_user world
+vid_sdl.c,platform,1508,80,13,12,9,cl_input cl_main cl_screen com_game console cvar gl_backend gl_rmain host keys sys_shared utf8lib vid_shared
+csprogs.c,script-vm,1015,82,25,11,12,cl_collision cl_demo cl_main cl_screen clvm_cmds cmd com_crc16 com_game com_msg common fs gl_rmain host keys mathlib matrixlib netconn prvm_cmds prvm_edict prvm_exec r_stats sbar svvm_cmds vid_shared world
+gl_rsurf.c,render,1565,86,17,8,7,cl_collision cl_main filematch gl_backend gl_rmain gl_textures host image mathlib matrixlib meshqueue model_brush model_shared portals r_shadow svbsp vid_shared
+gl_backend.c,render,1972,86,6,16,19,cl_main gl_rmain gl_textures matrixlib r_modules vid_shared
+model_shared.c,model,4077,87,21,25,15,cl_main cl_parse cl_screen com_crc16 common cvar fs gl_backend gl_rmain gl_rsurf gl_textures mathlib matrixlib model_alias model_brush model_sprite r_modules r_shadow svbsp vid_shared zone
+host.c,base,391,93,35,19,60,cl_main cl_parse cl_screen cmd com_game common console crypto cvar fs gl_backend jpeg keys libcurl mathlib menu model_shared netconn prvm_edict prvm_exec r_stats snd_main snd_null sv_main sys_null sys_sdl sys_shared taskqueue thread_null thread_sdl utf8lib vid_null vid_sdl world zone
+netconn.c,network,3446,98,27,26,26,cl_cmd cl_main cl_parse cl_screen cmd com_game com_infostring com_msg common console crypto cvar filematch hmac host keys lhnet mdfour menu protocol prvm_edict sv_ccmds sv_main sv_user sys_shared thread_null thread_sdl
+model_brush.c,model,7481,101,25,24,14,bih cl_main cl_parse collision com_crc16 com_game com_msg common curves cvar fs gl_rmain gl_rsurf gl_textures image mathlib matrixlib mdfour model_alias model_shared palette polygon sv_main vid_shared wad
+sv_send.c,server,1235,102,17,6,11,com_game com_msg common fs host matrixlib model_brush netconn protocol prvm_edict sv_ccmds sv_demo sv_ents sv_main sv_phys sv_user svvm_cmds
+console.c,base,2405,103,20,17,87,cl_main cl_screen cmd com_game common cvar filematch fs gl_draw host keys lhnet netconn snd_main snd_null sys_shared thread_null thread_sdl utf8lib zone
+sv_main.c,server,2148,127,37,24,39,cl_main cl_screen collision com_crc16 com_ents com_ents4 com_game com_msg common crypto csprogs cvar fs host lhnet libcurl model_shared netconn protocol prvm_cmds prvm_edict prvm_exec r_stats snd_main snd_null sv_ccmds sv_demo sv_ents5 sv_phys sv_send svvm_cmds sys_shared thread_null thread_sdl vid_null vid_sdl world
+prvm_cmds.c,script-vm,4462,133,36,22,11,cd_shared cl_collision cl_main cl_screen cl_video clvm_cmds cmd com_crc16 com_infostring com_msg common crypto cvar filematch fs gl_rmain host keys lhnet libcurl mathlib matrixlib mdfour netconn phys prvm_edict prvm_exec snd_main snd_null sv_main sv_phys sv_send svvm_cmds sys_shared utf8lib zone
+r_shadow.c,render,5320,143,22,20,8,cl_collision cl_main cl_screen collision common fs gl_backend gl_draw gl_rmain gl_rsurf gl_textures host mathlib matrixlib meshqueue model_brush model_shared palette r_modules r_stats taskqueue vid_shared
+cl_screen.c,client,1829,144,37,17,33,cap_avi cap_ogg cl_cmd cl_main cl_video com_game com_msg console csprogs fs gl_backend gl_draw gl_rmain gl_rsurf gl_textures host image image_png jpeg keys libcurl matrixlib menu netconn palette prvm_edict r_shadow r_stats sbar snd_main sv_main sys_shared vid_null vid_sdl vid_shared view zone
+cl_main.c,client,2430,165,49,21,56,cd_shared cl_cmd cl_collision cl_demo cl_input cl_parse cl_particles cl_screen cl_video collision com_game com_infostring com_msg console csprogs cvar fs gl_rmain host keys lhnet libcurl mathlib matrixlib menu model_alias model_brush model_shared model_sprite netconn palette protocol prvm_cmds prvm_edict r_lightning r_modules r_shadow r_sky r_stats snd_main snd_null sv_ccmds sv_main sys_shared vid_null vid_sdl vid_shared view world
+cl_parse.c,client,3433,172,44,21,24,cd_shared cl_cmd cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw cl_input cl_main cl_particles cl_screen cl_video cmd collision com_crc16 com_game com_infostring com_msg common console csprogs fs gl_rmain host libcurl mathlib matrixlib menu model_shared netconn palette protocol prvm_edict r_modules r_sky snd_main snd_null sv_main sys_shared vid_shared view world
+menu.c,client,4641,192,34,18,8,cd_shared cl_cmd cl_input cl_main cl_particles cl_screen cmd com_game common console filematch fs gl_backend gl_draw gl_rmain gl_textures host keys mvm_cmds netconn palette prvm_edict prvm_exec r_explosion r_lightning r_shadow r_sky sbar snd_main sv_main sys_shared vid_sdl vid_shared view
+svvm_cmds.c,script-vm,3114,244,20,8,7,cmd collision com_infostring com_msg common host jpeg mathlib matrixlib model_alias model_brush phys prvm_cmds prvm_edict sv_main sv_move sv_phys sv_send view world
+mvm_cmds.c,script-vm,1435,245,16,4,2,cl_screen cl_video clvm_cmds com_msg crypto fs gl_rmain keys lhnet menu netconn prvm_cmds prvm_edict sv_main vid_sdl vid_shared
+gl_rmain.c,render,8680,287,39,26,33,bih cl_collision cl_main cl_parse cl_particles cl_screen cl_video collision com_crc16 com_game csprogs fractalnoise fs ft2 gl_backend gl_draw gl_rsurf gl_textures host image mathlib matrixlib meshqueue model_alias model_brush model_shared palette polygon prvm_edict r_explosion r_lightning r_modules r_shadow r_sky r_stats sbar sv_main vid_shared view
+clvm_cmds.c,script-vm,4542,336,35,12,3,cl_collision cl_input cl_main cl_parse cl_particles cl_screen collision com_infostring com_msg common csprogs gl_backend gl_draw gl_rmain host image jpeg keys mathlib matrixlib model_alias model_brush model_shared netconn palette prvm_cmds prvm_edict r_shadow sbar snd_main snd_null sv_main vid_shared view world

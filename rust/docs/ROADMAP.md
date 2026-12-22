@@ -1,0 +1,38 @@
+# Roadmap
+
+DarkPlaces is moving from C to Rust inside the existing engine, one file at a time, on the `rust-migration` branch. The engine builds and runs after every commit. Current state is in [PROGRESS.md](PROGRESS.md).
+
+This replaces the earlier plan for a separate engine written from scratch.
+
+## Rules
+
+- Each migration is one commit: Rust code, comparison tests, benchmarks and the build switch.
+- Results must equal the C file's, bit for bit for floating point. Any intended difference is written down.
+- `unsafe` stays in `dp-ffi`. The logic goes in crates that forbid it.
+- The interface is redesigned for Rust. Only the outer layer keeps the C signatures.
+- The C file stays, and stays the default, until its replacement is validated.
+
+## A replacement is validated when
+
+1. Its comparison tests and the engine smoke test pass.
+2. Benchmarks show no slowdown that matters, or the slowdown is recorded and accepted.
+3. It has run in real games, client included. This needs a machine with a GPU and game data.
+
+Then Rust becomes the default for that file, and the C file is removed one release later.
+
+## Stages
+
+The order comes from [migration_order.csv](analysis/data/migration_order.csv), explained in the [analysis](analysis/codebase-analysis.md#migration-order).
+
+| Stage | Files | What it takes |
+|---|---|---|
+| 1. Self-contained code | `com_crc16`, `mdfour`, `polygon`, then `curves`, `svbsp`, `bih`, `mathlib`, `fractalnoise`, `hmac`, `com_infostring` | Nothing from the engine beyond logging and temporary memory |
+| 2. Engine services | `com_msg`, `matrixlib`, `filematch`, `utf8lib`, `portals`, `com_ents`, `com_ents4`, `protocol`, skeletal animation | One small Rust interface to the console, memory pools and cvars |
+| 3. Collision and world | `collision`, the trace code in `model_brush`, `world` | Recorded traces and movement as the reference; the QuakeC entity layout defined once and shared |
+| 4. Files and formats | `fs`, `wad`, `image*`, `snd_wav`, `snd_ogg`, then the model and BSP loaders | Fuzzing, since these read untrusted downloads |
+| 5. Network | `lhnet`, `netconn`, the entity encoders, `crypto` | Byte-level packet tests; a Rust server with a C client and the reverse |
+| 6. QuakeC | `prvm_edict`, `prvm_exec`, then the builtins | Tests for all 155 opcodes; decide what to do about the 12 with wrong dispatch slots |
+| 7. Server, client, sound | `sv_*`, `cl_*`, `snd_*`, `host` | `sv`, `svs`, `cl` and `cls` owned by Rust |
+| 8. Renderer | `gl_*`, `r_*`, `vid_*` | Reference images from a machine with a GPU |
+
+Stages overlap where the dependencies allow it. Stage 1 is 2% of the code and stages 7 and 8 are over 40%, so early speed says little about the total.
