@@ -403,7 +403,7 @@ CFLAGS_NET=
 
 ##### GNU Make specific definitions #####
 
-DO_LD=$(CC) -o ../../../$@ $(filter-out %.stamp,$^) $(LDFLAGS)
+DO_LD=$(CC) -o ../../../$@ $(filter-out %.stamp,$^) $(LDFLAGS) $(LIBS_RUST)
 
 
 ##### Definitions shared by all makefiles #####
@@ -416,14 +416,23 @@ EXES=$(EXE_SV) $(EXE_SDL) $(EXE_WASM) $(EXE_WASMJS) $(EXE_SVNEXUIZ) $(EXE_SDLNEX
 
 ifneq ($(strip $(RUST_MODULES)),)
 CARGO?=cargo
-LIB_RUST=rust-target/release/libdp_ffi.a
+
+# RUST_TARGET is the Rust name of the platform to build for. Empty means the
+# machine that is building. Set it when cross-compiling for anything but Windows.
+ifeq ($(DP_MAKE_TARGET), mingw)
+	RUST_TARGET?=$(patsubst %-w64-mingw32,%-pc-windows-gnu,$(shell $(CC) -dumpmachine))
+	# What the Rust standard library needs, from rustc --print native-static-libs
+	LIBS_RUST=-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp
+endif
+RUST_TARGET?=
+LIB_RUST=rust-target/$(if $(RUST_TARGET),$(RUST_TARGET)/)release/libdp_ffi.a
 
 # cargo decides what is out of date, and leaves the library alone if nothing is
 .PHONY: cargo-build
 $(LIB_RUST): cargo-build ;
 cargo-build:
 	+cd ../../../rust && $(CARGO) build --release --locked --package dp-ffi \
-		--target-dir '$(CURDIR)/rust-target' \
+		--target-dir '$(CURDIR)/rust-target' $(if $(RUST_TARGET),--target $(RUST_TARGET)) \
 		--no-default-features --features '$(RUST_MODULES)'
 
 $(EXES): $(LIB_RUST)
@@ -434,6 +443,14 @@ ifneq ($(file <rust-modules.stamp),$(RUST_MODULES))
 $(file >rust-modules.stamp,$(RUST_MODULES))
 endif
 $(EXES): $(wildcard rust-modules.stamp)
+
+# Recompile when the compiler or its flags change, because make only compares
+# file times and would link objects built with different flags
+OBJ_FLAGS=$(strip $(CC) $(WINDRES) $(CFLAGS) $(CFLAGS_ODE) $(CFLAGS_CRYPTO) $(CFLAGS_CRYPTO_RIJNDAEL) $(CFLAGS_SSE))
+ifneq ($(strip $(file <flags.stamp)),$(OBJ_FLAGS))
+$(file >flags.stamp,$(OBJ_FLAGS))
+endif
+$(sort $(filter %.o,$(OBJ_SV) $(OBJ_SDL) $(OBJ_WASM) $(OBJ_ICON) $(OBJ_ICON_NEXUIZ))): $(wildcard flags.stamp)
 endif
 
 
