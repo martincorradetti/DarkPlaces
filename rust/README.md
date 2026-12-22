@@ -10,6 +10,9 @@ build is the default and needs no Rust toolchain.
 `DP_RUST` works with every target of the GNU makefile. Switching it relinks the
 engine and needs no `make clean`. It has only been tested on x86-64 Linux.
 
+The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
+[docs/PROGRESS.md](docs/PROGRESS.md).
+
 ## Layout
 
 | Path | Contents |
@@ -19,6 +22,7 @@ engine and needs no `make clean`. It has only been tested on x86-64 Linux.
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map in the dedicated server. |
+| `docs`, `tools` | Roadmap, progress, the analysis of the C code, and the scripts that generate its tables. |
 
 ## Checks
 

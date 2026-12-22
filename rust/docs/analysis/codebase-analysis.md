@@ -61,7 +61,7 @@ The complete symbol lists behind each link are in `data/subsystem_deps.csv` and 
 | At most 20 | 67 | 29,321 | 21% |
 | Any number | 118 | 138,471 | 100% |
 
-So the self-contained start is real but small. Most of the code is in files that need more than 20 engine symbols, chiefly the shared `cl`, `cls`, `sv`, `svs`, `r_refdef` and `vid` structures. Those files can only move after the structures they share have a defined owner.
+So the self-contained start is real but small. Most of the code is in files that need more than 20 engine symbols, and the most widely needed ones include the shared `cls`, `cl`, `host`, `sv` and `r_refdef` structures. Those files can only move after the structures they share have a defined owner.
 
 What the first candidates own and touch:
 
