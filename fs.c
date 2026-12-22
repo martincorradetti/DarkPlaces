@@ -2200,7 +2200,8 @@ static void FS_Init_Dir (void)
 		GetCurrentDirectoryW(sizeof(fs_basedirw) / sizeof(*fs_basedirw), fs_basedirw);
 		NARROW(fs_basedirw, fs_basedir);
 	#else
-		getcwd(fs_basedir, sizeof(fs_basedir));
+		if (!getcwd(fs_basedir, sizeof(fs_basedir)))
+			fs_basedir[0] = 0;
 	#endif
 #endif
 	}

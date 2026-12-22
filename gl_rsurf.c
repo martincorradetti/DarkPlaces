@@ -486,7 +486,7 @@ void R_BounceVis(unsigned int newrays, unsigned int bounces, vec3_t actualorigin
 	if (current.maxrays < current.numrays + totalrays)
 	{
 		current.maxrays = current.numrays + totalrays + 256;
-		current.rays = Mem_Realloc(r_main_mempool, current.rays, current.maxrays * sizeof(current.rays[0]));
+		current.rays = (bouncevis_ray_t *)Mem_Realloc(r_main_mempool, current.rays, current.maxrays * sizeof(current.rays[0]));
 	}
 	cells = 0;
 	// We start with the view origin, this is always in slot 0
@@ -658,6 +658,8 @@ void R_BounceVis(unsigned int newrays, unsigned int bounces, vec3_t actualorigin
 		AABBInsertAndSetKeep(vismins[bestc], vismaxs[bestc], vispoint, vispoint, keep);
 		for (bounce = 0; bounce <= bounces; bounce++)
 		{
+			vec3_t remaining;
+			vec_t reflect;
 			trace_t trace = CL_Cache_TraceLineSurfaces(startpos, endpos, MOVE_NORMAL, SUPERCONTENTS_SOLID, 0, skipmaterialflagsmask);
 //			CL_ParticleTrail(EFFECT_TR_NEXUIZPLASMA, 0.1f, startpos, endpos, vec3_origin, vec3_origin, NULL, 239, false, true, NULL, NULL, 1);
 
@@ -688,8 +690,6 @@ void R_BounceVis(unsigned int newrays, unsigned int bounces, vec3_t actualorigin
 				break;
 
 			// reflect off the surface
-			vec3_t remaining;
-			vec_t reflect;
 			ForVec(q) remaining[q] = (endpos[q] - startpos[q]) * (1.0f - trace.fraction);
 			reflect = -2.0f * DotProduct(remaining, trace.plane.normal);
 			ForVec(q) { startpos[q] = trace.endpos[q]; endpos[q] = trace.endpos[q] + reflect * trace.plane.normal[q]; }
@@ -1541,6 +1541,7 @@ extern cvar_t r_shadow_sortsurfaces;
 void R_Mod_GetLightInfo(entity_render_t *ent, vec3_t relativelightorigin, float lightradius, vec3_t clipmins, vec3_t clipmaxs, vec3_t outmins, vec3_t outmaxs, int *outleaflist, unsigned char *outleafpvs, int *outnumleafspointer, int *outsurfacelist, unsigned char *outsurfacepvs, int *outnumsurfacespointer, unsigned char *outshadowtrispvs, unsigned char *outlighttrispvs, unsigned char *visitingleafpvs, int numfrustumplanes, const mplane_t *frustumplanes, qbool noocclusion)
 {
 	r_q1bsp_getlightinfo_t info;
+	float r;
 	info.frontsidecasting = r_shadow_frontsidecasting.integer != 0;
 	info.noocclusion = noocclusion || !info.frontsidecasting;
 	VectorCopy(relativelightorigin, info.relativelightorigin);
@@ -1572,7 +1573,7 @@ void R_Mod_GetLightInfo(entity_render_t *ent, vec3_t relativelightorigin, float 
 	info.numfrustumplanes = numfrustumplanes;
 	info.frustumplanes = frustumplanes;
 	// Don't simply initialize the bounds to the light origin because the only things in radius might be very far away
-	float r = 1024.0f * 1024.0f * 1024.0f * 1024.0f;
+	r = 1024.0f * 1024.0f * 1024.0f * 1024.0f;
 	VectorSet(info.outmins, r, r, r);
 	VectorSet(info.outmaxs, -r, -r, -r);
 	memset(visitingleafpvs, 0, (info.model->brush.num_leafs + 7) >> 3);
