@@ -16,6 +16,8 @@ pub mod curves;
 pub mod fractalnoise;
 #[cfg(feature = "hmac")]
 pub mod hmac;
+#[cfg(feature = "mathlib")]
+pub mod mathlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
 #[cfg(feature = "polygon")]
@@ -31,6 +33,9 @@ mod engine {
     unsafe extern "C" {
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
+        /// Reads the number at the start of a string, in the C library's way, or
+        /// gives 0.
+        pub fn atof(text: *const c_char) -> f64;
         /// The next number of the C library's random sequence, from 0 to
         /// [`RAND_MAX`].
         pub fn rand() -> c_int;

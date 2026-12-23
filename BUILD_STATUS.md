@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_infostring.c`, `curves.c`, `fractalnoise.c`, `hmac.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_infostring.c`, `curves.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 9 migrated files |
-| rust | passed | no warnings, 26 unit tests |
+| lists | passed | 10 migrated files |
+| rust | passed | no warnings, 32 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 30 differential tests |
-| runtime | passed | server identical: 457 lines; client identical: 415 lines and the screenshot |
+| equivalence | passed | 40 differential tests |
+| runtime | passed | server identical: 477 lines; client identical: 435 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 31 benchmarks, over 10% slower: InfoString_GetValue last key +27.5%, Q3PatchTesselationOnX 9x9 +13.1%, SVBSP 200 queries +24.2% |
+| bench | passed | 41 benchmarks, over 10% slower: InfoString_GetValue last key +47.7%, Q3PatchTesselationOnX 9x9 +11.5%, SVBSP 200 queries +41.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -61,6 +61,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
 | `fractalnoise.c` | 3 | 3 | The texture and shape of an explosion, and a surface with wavy reflections, client only: seen in the screenshot |
 | `hmac.c` | 2 | 2 | Signed rcon commands, checked against a separate implementation. Encrypted connections aren't reached |
+| `mathlib.c` | 10 | 10 | Angles, directions and text to vectors, from QuakeC. Errors in the other functions go unnoticed, so only the differential tests cover plane sides, boxes, normalizing, transforms, random numbers and the tables |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |

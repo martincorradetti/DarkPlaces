@@ -146,6 +146,55 @@ pub mod hmac {
     }
 }
 
+/// `mathlib.c`
+pub mod mathlib {
+    use super::*;
+    use dp_ffi::mathlib::RandomSeed;
+    use dp_math::plane::Plane;
+    use dp_math::vector::{Transform, Vec3};
+    use std::ffi::c_char;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static c_vec3_origin: Vec3;
+        pub static c_ixtable: [f32; 4096];
+        pub static c_m_bytenormals: [Vec3; 162];
+        pub fn c_Mathlib_Init();
+        pub fn c_AngleVectors(a: *const Vec3, f: *mut Vec3, r: *mut Vec3, u: *mut Vec3);
+        pub fn c_AngleVectorsFLU(a: *const Vec3, f: *mut Vec3, l: *mut Vec3, u: *mut Vec3);
+        pub fn c_AngleVectorsDuke3DFLU(
+            a: *const Vec3,
+            f: *mut Vec3,
+            l: *mut Vec3,
+            u: *mut Vec3,
+            max: f64,
+        );
+        pub fn c_AnglesFromVectors(a: *mut Vec3, f: *const Vec3, u: *const Vec3, flip: bool);
+        pub fn c_VectorVectors(f: *const Vec3, r: *mut Vec3, u: *mut Vec3);
+        pub fn c_VectorNormalizeLength(v: *mut Vec3) -> f32;
+        pub fn c_CeilPowerOf2(value: c_uint) -> c_uint;
+        pub fn c_PlaneClassify(p: *mut Plane);
+        pub fn c_BoxOnPlaneSide(mins: *const Vec3, maxs: *const Vec3, p: *const Plane) -> c_int;
+        pub fn c_BoxFromPoints(mins: *mut Vec3, maxs: *mut Vec3, n: c_int, points: *const Vec3);
+        pub fn c_R_ConcatTransforms(
+            in1: *const Transform,
+            in2: *const Transform,
+            out: *mut Transform,
+        );
+        pub fn c_Matrix4x4_Print(matrix: *const [[f32; 4]; 4]);
+        pub fn c_Math_atov(s: *const c_char, out: *mut Vec3) -> c_int;
+        pub fn c_LoopingFrameNumberFromDouble(t: f64, frames: c_int) -> c_int;
+        pub fn c_Math_RandomSeed_FromInts(
+            r: *mut RandomSeed,
+            s0: c_uint,
+            s1: c_uint,
+            s2: c_uint,
+            s3: c_uint,
+        );
+        pub fn c_Math_randomf(r: *mut RandomSeed) -> f32;
+        pub fn c_Math_crandomf(r: *mut RandomSeed) -> f32;
+    }
+}
+
 /// `mdfour.c`
 pub mod mdfour {
     use super::*;

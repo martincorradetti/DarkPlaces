@@ -13,6 +13,7 @@ mod com_infostring;
 mod curves;
 mod fractalnoise;
 mod hmac;
+mod mathlib;
 mod mdfour;
 mod polygon;
 mod svbsp;
@@ -63,6 +64,7 @@ fn main() {
     curves::run(&bench);
     fractalnoise::run(&bench);
     hmac::run(&bench);
+    mathlib::run(&bench);
     mdfour::run(&bench);
     polygon::run(&bench);
     svbsp::run(&bench);

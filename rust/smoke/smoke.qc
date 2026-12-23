@@ -10,6 +10,7 @@ vector trace_endpos, trace_plane_normal;
 float trace_plane_dist;
 string trace_dphittexturename;
 entity trace_ent;
+vector v_forward, v_up, v_right;
 void end_sys_globals;
 
 .float modelindex;
@@ -26,6 +27,7 @@ void end_sys_globals;
 .float fixangle, health;
 void end_sys_fields;
 
+void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
 void(entity e, vector lo, vector hi) setsize = #4;
 entity() spawn = #14;
@@ -34,6 +36,9 @@ string(float f) ftos = #26;
 float(float f) floor = #37;
 string(vector v) vtos = #27;
 void(string command) localcmd = #46;
+vector(vector direction) vectoangles = #51;
+vector(string s) stov = #117;
+void(vector direction) vectorvectors = #432;
 void(vector a, vector lo, vector hi, vector b, float nomonsters, entity ignore) tracebox = #90;
 void(string s, ...) print = #339;
 string(string info, string key, string value, ...) infoadd = #226;
@@ -83,6 +88,21 @@ void() infostrings =
 	print("SMOKE info ", infoadd(info, "team", ""), " ", infoget(info, "missing"), "\n");
 };
 
+void() vectors =
+{
+	float i;
+	vector v;
+	for (i = 0; i < 20; i = i + 1)
+	{
+		v = rndpoint();
+		makevectors(v);
+		print("SMOKE vectors ", sprintf("%.9v %.9v %.9v ", v_forward, v_right, v_up));
+		print(sprintf("%.9v ", vectoangles(v)));
+		vectorvectors(v);
+		print(sprintf("%.9v %.9v ", v_right, v_up), sprintf("%.9v\n", stov(vtos(v))));
+	}
+};
+
 void() traces =
 {
 	float i;
@@ -120,6 +140,7 @@ void() worldspawn =
 	print("SMOKE map ", mapname, "\n");
 	hashes();
 	infostrings();
+	vectors();
 	traces();
 	ball = spawn();
 	ball.classname = "ball";

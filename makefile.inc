@@ -64,7 +64,6 @@ OBJ_COMMON= \
 	keys.o \
 	lhnet.o \
 	libcurl.o \
-	mathlib.o \
 	matrixlib.o \
 	meshqueue.o \
 	mod_skeletal_animatevertices_sse.o \

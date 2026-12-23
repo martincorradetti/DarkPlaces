@@ -5,4 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod angles;
 pub mod noise;
+pub mod normals;
+pub mod plane;
+pub mod random;
+pub mod vector;

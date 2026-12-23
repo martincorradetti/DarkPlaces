@@ -41,7 +41,13 @@ CONFIGS = ("disabled", "enabled")
 SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
 TARGETS = ("sv-release", "sdl-release")
 # Exported by the C file, deliberately absent from Rust, and used by nothing.
-NOT_REPLACED = {"mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"}}
+NOT_REPLACED = {
+    "mathlib": {"BoxPlaneCorners", "BoxPlaneCorners_Separate", "BoxPlaneCornerDistances",
+                "BoxPlaneCornerDistances_Separate", "Math_RandomSeed_Reset", "Math_rand64", "Math_randomrangef",
+                "Math_randomrangei", "R_ConcatRotations", "RadiusFromBounds", "RadiusFromBoundsAndOrigin",
+                "RotatePointAroundVector", "VectorVectorsDouble"},
+    "mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"},
+}
 SLOWER = 10  # percent
 
 
