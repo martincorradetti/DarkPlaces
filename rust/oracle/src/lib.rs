@@ -112,6 +112,21 @@ pub mod curves {
     }
 }
 
+/// `fractalnoise.c`
+pub mod fractalnoise {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_fractalnoise(noise: *mut u8, size: c_int, startgrid: c_int);
+        pub fn c_fractalnoisequick(noise: *mut u8, size: c_int, startgrid: c_int);
+        pub fn c_noise4f(x: f32, y: f32, z: f32, w: f32) -> f32;
+        /// Restarts the random sequence that both versions draw from.
+        pub fn srand(seed: c_uint);
+        /// The next number of that sequence.
+        pub fn rand() -> c_int;
+    }
+}
+
 /// `hmac.c`
 pub mod hmac {
     use super::*;

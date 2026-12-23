@@ -89,7 +89,7 @@ endif
 #   DP_RUST=enabled           use every Rust replacement
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
-MIGRATED=bih com_crc16 com_infostring curves hmac mdfour polygon svbsp
+MIGRATED=bih com_crc16 com_infostring curves fractalnoise hmac mdfour polygon svbsp
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
 else ifeq ($(DP_RUST), enabled)

@@ -12,6 +12,8 @@ pub mod com_crc16;
 pub mod com_infostring;
 #[cfg(feature = "curves")]
 pub mod curves;
+#[cfg(feature = "fractalnoise")]
+pub mod fractalnoise;
 #[cfg(feature = "hmac")]
 pub mod hmac;
 #[cfg(feature = "mdfour")]
@@ -29,7 +31,13 @@ mod engine {
     unsafe extern "C" {
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
+        /// The next number of the C library's random sequence, from 0 to
+        /// [`RAND_MAX`].
+        pub fn rand() -> c_int;
     }
+
+    /// The largest number that [`rand`] returns.
+    pub const RAND_MAX: u32 = if cfg!(windows) { 0x7fff } else { 0x7fff_ffff };
 
     /// The most text that is handled in one piece, including a terminator.
     pub const MAX_INPUTLINE: c_int = 16384;

@@ -5,7 +5,8 @@
 
 The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
-Two lights with shadows exercise the shadow volume tree in the client.
+Two lights with shadows exercise the shadow volume tree in the client, an
+explosion and a reflecting surface the noise functions.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
@@ -224,11 +225,21 @@ def run(binary, gamedir, client):
         # Nothing on screen but the world, at a size that renders quickly in software.
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
+                    # Random textures and shapes have to come out the same each time.
+                    "+sv_random_seed", "1",
+                    "+r_cullentities_trace", "0", "+sv_cullentities_trace_prediction", "0",
+                    "+r_shadow_culllights_trace", "0",
+                    # An explosion whose shell stays as it is, and nothing else of it.
+                    "+cl_particles_explosions_shell", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_shadow_realtime_dlight", "0", "+r_explosionclip", "0",
+                    "+cl_explosions_lifetime", "1000", "+cl_explosions_alpha_start", "1", "+cl_explosions_alpha_end", "1",
+                    "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
                     # Light the world with shadows, and report how they were found.
                     "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1"]
     else:
         command += ["+host_maxwait", "0"]
     command += ["+map", "smoke"]
+    if client:
+        command += ["+r_restart"]  # makes the textures again, now that the random sequence is known
     with log.open("wb") as out:
         engine = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir)
 
@@ -308,6 +319,12 @@ def write_data(root):
     # tries again without any occluders, because of a bug in gl_rsurf.c.
     # x y z radius red green blue style
     (game / "maps" / "smoke.rtlights").write_text("-420 -300 200 170 2 2 2 0\n300 100 0 130 2 1 0.4 0\n")
+    # Bends the normals of the curved surface by noise that doesn't change over time,
+    # and draws a reflection to show them.
+    (game / "scripts").mkdir()
+    (game / "scripts" / "smoke.shader").write_text(
+        "textures/smoke/curve\n{\n\tdeformVertexes normal 0.8 0\n"
+        "\t{\n\t\tmap textures/smoke/curve\n\t\ttcGen environment\n\t}\n}\n")
     (game / "quake.rc").write_text("stuffcmds\n")
     shutil.copy(HERE / "smoke.qc", root / "smoke.qc")
     (root / "progs.src").write_text("id1/progs.dat\nsmoke.qc\n")

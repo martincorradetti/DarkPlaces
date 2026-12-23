@@ -4,10 +4,10 @@ Last updated: 2026-12-23
 
 | Stage | State |
 |---|---|
-| 1. Self-contained code | 8 of 10 files migrated |
+| 1. Self-contained code | 9 of 10 files migrated |
 | 2 to 8 | Not started |
 
-8 of 118 C files have a Rust replacement: 1,516 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+9 of 118 C files have a Rust replacement: 1,695 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -15,6 +15,7 @@ Last updated: 2026-12-23
 |---|---|---|---|
 | `bih.c` | Bit-identical trees for 5,000 random sets of up to 2,000 leafs, and the same results in the same order for 175,000 searches | Building 2% faster, searches 2 to 9% slower | C |
 | `com_crc16.c` | Equal for all two-byte inputs, lengths to 1 MiB, 170,000 packet sequence numbers | 22% faster from 1 KiB; 3% slower for case-insensitive 16-byte names | C |
+| `fractalnoise.c` | Same images and random numbers for 10 sizes and 11 grids with up to 50 seeds each; bit-identical smooth noise at 2,000,000 points | Images equal; smooth noise 29% faster | C |
 | `hmac.c` | Same signatures for keys of 0 to 149 bytes and messages to 1,400 bytes, with MD4 and three other digest and block sizes | 3% faster at 1,400 bytes, about 15% faster at 40 bytes | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
@@ -37,6 +38,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - Curved surfaces with an even number of columns or rows are ignored. The map loader rejects them first; in C the functions would read past the end of the grid.
 - `BIH_GetTriangleListForBox` stops at a child that doesn't come after its parent. That only happens in a tree that ran out of nodes, where C never returns.
 - `BIH_Build` without leafs makes an empty root node. In C it reads out of bounds. The engine never does this.
+- `noise4f` with coordinates beyond 2^31 gives some value. C leaves this undefined.
 - Info strings with an empty last key or value: the C functions can step past the end of the string and go on in whatever follows it. The Rust ones stop.
 - `InfoString_SetValue` no longer cuts off text after the changed key beyond 16 KiB. No caller has a buffer that large.
 - `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
@@ -50,7 +52,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `fractalnoise.c` and `mathlib.c`.
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `mathlib.c` is the last one of stage 1.
 
 ## Reproducing the analysis
 

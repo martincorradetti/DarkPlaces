@@ -49,7 +49,6 @@ OBJ_COMMON= \
 	cvar.o \
 	dpvsimpledecode.o \
 	filematch.o \
-	fractalnoise.o \
 	fs.o \
 	ft2.o \
 	utf8lib.o \

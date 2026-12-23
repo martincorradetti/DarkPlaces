@@ -73,6 +73,7 @@ What the first candidates own and touch:
 | `svbsp` | Caller allocates the node array | Migrated. Has its own polygon splitter, which rounds differently from the one in `polygon` |
 | `mathlib` | Constant tables, the random seed | Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
 | `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
+| `fractalnoise` | A table of random values, made on first use | Migrated. Draws from the C library's `rand`, whose sequence the whole engine shares |
 | `com_infostring` | Edits caller buffers in place | Migrated |
 
 ## How a frame runs
@@ -141,7 +142,7 @@ These are leads, not proven gains. Each needs a benchmark before and after.
 
 ## Defects found upstream
 
-These matter because "compatible" has to be decided case by case. All four were checked against the built binary or the build itself.
+These matter because "compatible" has to be decided case by case. The first five were checked against the built binary or the build itself; the sixth was found by reading the code.
 
 1. **HEAD does not link with current GCC.** `render.h:526` defines `r_vis_bouncevis` instead of declaring it `extern`, giving 92 duplicate-symbol errors. One added word fixes it. Your fork is at the same commit and has the same problem. The analysis builds used that one-word fix in a scratch copy.
 2. **Twelve QuakeC opcodes use the wrong dispatch slot** in GCC and Clang builds. The jump table in `prvm_execprogram.h` lost the empty slot for opcode 204, so every later entry is one place early.
@@ -154,6 +155,7 @@ These matter because "compatible" has to be decided case by case. All four were 
 3. **The dedicated server crashes when started without its start map.** `SV_Frame` reads a QuakeC global before checking that a program is loaded (`sv_main.c:2549`). The same happens when a running server is told to change to a map that doesn't exist.
 4. **`-sessionid` is cut to 7 characters including the dot.** `host.c:325` uses the size of a pointer as the buffer size. `-sessionid abcdefghijkl` produces `.abcdef`.
 5. **Large lights lose shadow culling.** When the shadow tree runs out of nodes, `R_Q1BSP_CallRecursiveGetLightInfo` in `gl_rsurf.c` starts again with twice as many. It doesn't clear the list of surfaces already handled, so the second tree has no occluders. The light then looks right but processes surfaces that it can't reach.
+6. **Explosion shells aren't clipped where they start.** `R_NewExplosion` in `r_explosion.c` traces from the centre to each corner of the shell, but stores the result under the number of the explosion instead of the corner. Shells are off by default (`cl_particles_explosions_shell`).
 
 The first is fixed on this branch. The others are still there: they are C bugs independent of the migration.
 

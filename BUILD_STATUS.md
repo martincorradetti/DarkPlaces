@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_infostring.c`, `curves.c`, `hmac.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_infostring.c`, `curves.c`, `fractalnoise.c`, `hmac.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 8 migrated files |
-| rust | passed | no warnings, 23 unit tests |
+| lists | passed | 9 migrated files |
+| rust | passed | no warnings, 26 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 27 differential tests |
+| equivalence | passed | 30 differential tests |
 | runtime | passed | server identical: 457 lines; client identical: 415 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 28 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +19.0%, PolygonF brush faces +12.2%, SVBSP 200 queries +26.4% |
+| bench | passed | 31 benchmarks, over 10% slower: InfoString_GetValue last key +27.5%, Q3PatchTesselationOnX 9x9 +13.1%, SVBSP 200 queries +24.2% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -59,12 +59,13 @@ Written by `rust/tools/verify.py --write-status`.
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
 | `com_infostring.c` | 3 | 2 | Used by QuakeC, for the server's settings, and when the client connects |
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
+| `fractalnoise.c` | 3 | 3 | The texture and shape of an explosion, and a surface with wavy reflections, client only: seen in the screenshot |
 | `hmac.c` | 2 | 2 | Signed rcon commands, checked against a separate implementation. Encrypted connections aren't reached |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
 
-The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
+The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
 
 It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 

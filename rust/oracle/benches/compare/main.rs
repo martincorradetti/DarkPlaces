@@ -11,6 +11,7 @@ mod bih;
 mod com_crc16;
 mod com_infostring;
 mod curves;
+mod fractalnoise;
 mod hmac;
 mod mdfour;
 mod polygon;
@@ -60,6 +61,7 @@ fn main() {
     com_crc16::run(&bench);
     com_infostring::run(&bench);
     curves::run(&bench);
+    fractalnoise::run(&bench);
     hmac::run(&bench);
     mdfour::run(&bench);
     polygon::run(&bench);

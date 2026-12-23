@@ -41,6 +41,8 @@ string(string info, string key) infoget = #227;
 float(float ignorecase, string s, ...) crc16 = #494;
 string(string digest, string s, ...) digest_hex = #639;
 string(string format, ...) sprintf = #627;
+void(float to, float value) WriteByte = #52;
+void(float to, float value) WriteCoord = #56;
 
 float seed;
 float frames;
@@ -136,7 +138,7 @@ void() StartFrame = {};
 // Everything below only runs when a client joins: it looks across the map from
 // a corner, takes a screenshot once the ball is done, and quits.
 
-float shot;
+float shot, exploded;
 
 void() SetNewParms = {};
 void() SetChangeParms = {};
@@ -159,6 +161,15 @@ void() PutClientInServer =
 
 void() PlayerPostThink =
 {
+	if (frames >= 10 && !exploded)
+	{
+		exploded = 1;
+		WriteByte(0, 23); // MSG_BROADCAST, svc_temp_entity
+		WriteByte(0, 3); // TE_EXPLOSION
+		WriteCoord(0, -250);
+		WriteCoord(0, -250);
+		WriteCoord(0, 120);
+	}
 	if (frames < 40)
 		return;
 	shot = shot + 1;

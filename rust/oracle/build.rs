@@ -33,6 +33,10 @@ const FILES: &[(&str, &[&str])] = &[
             "Q3PatchAdjustTesselation",
         ],
     ),
+    (
+        "fractalnoise.c",
+        &["fractalnoise", "fractalnoisequick", "noise4f"],
+    ),
     ("hmac.c", &["hmac"]),
     (
         "mdfour.c",
