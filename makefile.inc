@@ -45,7 +45,6 @@ OBJ_COMMON= \
 	csprogs.o \
 	cvar.o \
 	dpvsimpledecode.o \
-	filematch.o \
 	fs.o \
 	ft2.o \
 	utf8lib.o \

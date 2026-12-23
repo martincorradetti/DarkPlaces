@@ -4,6 +4,7 @@
 #include "quakedef.h"
 #include "protocol.h"
 #include <setjmp.h>
+#include "utf8lib.h"
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
@@ -47,6 +48,13 @@ size_t dp__strlcpy(char *dst, const char *src, size_t dsize, const char *func, u
 	return length;
 }
 
+size_t dp__strlcat(char *dst, const char *src, size_t dsize, const char *func, unsigned line)
+{
+	size_t length = strlen(dst);
+
+	return length + dp__strlcpy(dst + length, src, dsize - length, func, line);
+}
+
 int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 {
 	va_list args;
@@ -63,13 +71,13 @@ int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 // The engine clears all memory. Fill what comes from the temporary pool, because
 // nothing should depend on that by accident.
 mempool_t *tempmempool;
+static char pools[2];
+mempool_t *zonemempool = (mempool_t *)&pools[0];
 static _Thread_local int allocations;
 
 void *oracle_pool(void)
 {
-	static char pool;
-
-	return &pool;
+	return &pools[1];
 }
 
 int oracle_allocations(void)
@@ -169,4 +177,14 @@ void oracle_message_state(const sizebuf_t *sb, int *out)
 	out[2] = sb->cursize;
 	out[3] = sb->readcount;
 	out[4] = sb->badread;
+}
+
+int oracle_list_length(const stringlist_t *list)
+{
+	return list->numstrings;
+}
+
+const char *oracle_list_string(const stringlist_t *list, int index)
+{
+	return list->strings[index];
 }

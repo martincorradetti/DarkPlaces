@@ -14,6 +14,7 @@ mod com_ents4;
 mod com_infostring;
 mod com_msg;
 mod curves;
+mod filematch;
 mod fractalnoise;
 mod hmac;
 mod mathlib;
@@ -69,6 +70,7 @@ fn main() {
     com_infostring::run(&bench);
     com_msg::run(&bench);
     curves::run(&bench);
+    filematch::run(&bench);
     fractalnoise::run(&bench);
     hmac::run(&bench);
     mathlib::run(&bench);

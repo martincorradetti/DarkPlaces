@@ -45,6 +45,11 @@ string(string info, string key, string value, ...) infoadd = #226;
 string(string info, string key) infoget = #227;
 float(float ignorecase, string s, ...) crc16 = #494;
 string(string digest, string s, ...) digest_hex = #639;
+float(string pattern, float ignorecase, float quiet) search_begin = #444;
+void(float search) search_end = #445;
+float(float search) search_getsize = #446;
+string(float search, float index) search_getfilename = #447;
+float(string s, string pattern, float rule) matchpattern = #538;
 string(string format, ...) sprintf = #627;
 void(float to, float value) WriteByte = #52;
 void(float to, float value) WriteCoord = #56;
@@ -86,6 +91,21 @@ void() infostrings =
 	info = infoadd(info, "name", "tester");
 	print("SMOKE info ", info, " ", infoget(info, "name"), " ", infoget(info, "team"), "\n");
 	print("SMOKE info ", infoadd(info, "team", ""), " ", infoget(info, "missing"), "\n");
+};
+
+// Looks for files. The pattern has to match directories and names, in any case.
+void() files =
+{
+	local float search, i;
+	search = search_begin("M?ps/*.*", 1, 1);
+	i = 0;
+	while (i < search_getsize(search))
+	{
+		print("SMOKE file ", search_getfilename(search, i), "\n");
+		i = i + 1;
+	}
+	search_end(search);
+	print("SMOKE match ", ftos(matchpattern("a/smoke.bsp", "?/*KE.b*", 5)), " ", ftos(matchpattern("a/smoke.bsp", "*.bsp", 5)), "\n");
 };
 
 void() vectors =
@@ -140,6 +160,7 @@ void() worldspawn =
 	print("SMOKE map ", mapname, "\n");
 	hashes();
 	infostrings();
+	files();
 	vectors();
 	traces();
 	ball = spawn();

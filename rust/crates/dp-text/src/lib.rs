@@ -5,3 +5,5 @@
 #![forbid(unsafe_code)]
 
 pub mod infostring;
+pub mod pattern;
+pub mod wide;

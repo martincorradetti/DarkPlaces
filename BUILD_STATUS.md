@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 14 migrated files |
-| rust | passed | no warnings, 38 unit tests |
+| lists | passed | 15 migrated files |
+| rust | passed | no warnings, 42 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 53 differential tests |
-| runtime | passed | server identical: 477 lines; client identical: 435 lines and the screenshot |
+| equivalence | passed | 57 differential tests |
+| runtime | passed | server identical: 480 lines; client identical: 438 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 57 benchmarks, over 10% slower: InfoString_GetValue last key +13.9%, Q3PatchTesselationOnX 9x9 +19.1%, BoxOnPlaneSide, 256 +21.7%, Matrix4x4_ToBonePose7s, 64 +50.0%, SVBSP 200 queries +34.9% |
+| bench | passed | 59 benchmarks, over 10% slower: MSG_Write, 32 entities, Quake +32.1%, Q3PatchTesselationOnX 9x9 +20.1%, BoxOnPlaneSide, 256 +13.4%, Matrix4x4_ToBonePose7s, 64 +49.6%, SVBSP 200 queries +25.6% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -62,6 +62,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `com_infostring.c` | 3 | 2 | Used by QuakeC, for the server's settings, and when the client connects |
 | `com_msg.c` | 4 | 5 | Everything that server and client send each other, with protocol DP7. Wrong strings, positions or 16 bit angles make the client's run fail; wrong 8 bit angles don't, since DP7 hardly uses them. Leaving a function with `Host_Error` was tried once by hand on Linux: the client disconnects, goes on and exits normally. The differential tests do it on both platforms |
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
+| `filematch.c` | 4 | 2 | A search for files from QuakeC, and the engine's own search for its data. Wrong patterns, order or paths change the output. On Windows, file names beyond ASCII are only covered by the differential tests |
 | `fractalnoise.c` | 3 | 3 | The texture and shape of an explosion, and a surface with wavy reflections, client only: seen in the screenshot |
 | `hmac.c` | 2 | 2 | Signed rcon commands, checked against a separate implementation. Encrypted connections aren't reached |
 | `mathlib.c` | 10 | 10 | Angles, directions and text to vectors, from QuakeC. Errors in the other functions go unnoticed, so only the differential tests cover plane sides, boxes, normalizing, transforms, random numbers and the tables |

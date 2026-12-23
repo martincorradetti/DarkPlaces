@@ -107,6 +107,18 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "filematch.c",
+        &[
+            "matchpattern",
+            "matchpattern_with_separator",
+            "stringlistinit",
+            "stringlistfreecontents",
+            "stringlistappend",
+            "stringlistsort",
+            "listdirectory",
+        ],
+    ),
+    (
         "fractalnoise.c",
         &["fractalnoise", "fractalnoisequick", "noise4f"],
     ),
@@ -226,6 +238,12 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "void SZ_Write (", "\n}\n"),
 ];
 
+/// The same for Windows.
+const WINDOWS_PARTS: &[(&str, &str, &str)] = &[
+    ("utf8lib.c", "int towtf8(", "\n}\n"),
+    ("utf8lib.c", "int fromwtf8(", "\n}\n"),
+];
+
 fn main() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut build = cc::Build::new();
@@ -255,7 +273,9 @@ fn main() {
     // `engine.c` includes these. In a file of their own, the linker wouldn't find
     // them either.
     let mut parts = String::new();
-    for (file, start, end) in PARTS {
+    let windows = std::env::var("CARGO_CFG_WINDOWS").is_ok();
+    let windows_parts = if windows { WINDOWS_PARTS } else { &[] };
+    for (file, start, end) in PARTS.iter().chain(windows_parts) {
         let path = engine.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
         let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");

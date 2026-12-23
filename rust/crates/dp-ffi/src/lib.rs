@@ -18,6 +18,8 @@ pub mod com_infostring;
 pub mod com_msg;
 #[cfg(feature = "curves")]
 pub mod curves;
+#[cfg(feature = "filematch")]
+pub mod filematch;
 #[cfg(feature = "fractalnoise")]
 pub mod fractalnoise;
 #[cfg(feature = "hmac")]
@@ -61,6 +63,8 @@ mod engine {
         ) -> *mut c_void;
         /// Frees memory from [`_Mem_Alloc`].
         fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
+        /// The memory pool for everything without one of its own.
+        pub static zonemempool: *mut c_void;
         /// Makes room at the end of a message (`sizebuf_t`) and returns where it is.
         /// If there is none, either starts the message again, or abandons the
         /// frame with `longjmp` and doesn't return.

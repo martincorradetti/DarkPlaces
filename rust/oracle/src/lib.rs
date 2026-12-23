@@ -237,6 +237,35 @@ pub mod curves {
     }
 }
 
+/// `filematch.c`
+pub mod filematch {
+    use super::*;
+    use dp_ffi::filematch::List;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_matchpattern(
+            input: *const c_char,
+            pattern: *const c_char,
+            caseinsensitive: c_int,
+        ) -> c_int;
+        pub fn c_matchpattern_with_separator(
+            input: *const c_char,
+            pattern: *const c_char,
+            caseinsensitive: c_int,
+            separators: *const c_char,
+            wildcard_least_one: bool,
+        ) -> c_int;
+        pub fn c_stringlistinit(list: *mut List);
+        pub fn c_stringlistfreecontents(list: *mut List);
+        pub fn c_stringlistappend(list: *mut List, string: *const c_char);
+        pub fn c_stringlistsort(list: *mut List, uniq: bool);
+        pub fn c_listdirectory(list: *mut List, basepath: *const c_char, path: *const c_char);
+        /// How many strings a list has, and one of them.
+        pub fn oracle_list_length(list: *const List) -> c_int;
+        pub fn oracle_list_string(list: *const List, index: c_int) -> *const c_char;
+    }
+}
+
 /// `fractalnoise.c`
 pub mod fractalnoise {
     use super::*;
