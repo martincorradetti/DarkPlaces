@@ -17,6 +17,7 @@ mod curves;
 mod fractalnoise;
 mod hmac;
 mod mathlib;
+mod matrixlib;
 mod mdfour;
 mod polygon;
 mod svbsp;
@@ -71,6 +72,7 @@ fn main() {
     fractalnoise::run(&bench);
     hmac::run(&bench);
     mathlib::run(&bench);
+    matrixlib::run(&bench);
     mdfour::run(&bench);
     polygon::run(&bench);
     svbsp::run(&bench);

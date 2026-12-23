@@ -320,6 +320,139 @@ pub mod mathlib {
     }
 }
 
+/// `matrixlib.c`
+pub mod matrixlib {
+    use super::*;
+    use dp_math::matrix::{BonePose, Matrix, Vec4};
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static c_identitymatrix: Matrix;
+        pub fn c_Matrix4x4_Copy(out: *mut Matrix, input: *const Matrix);
+        pub fn c_Matrix4x4_Concat(out: *mut Matrix, in1: *const Matrix, in2: *const Matrix);
+        pub fn c_Matrix4x4_Invert_Full(out: *mut Matrix, in1: *const Matrix) -> c_int;
+        pub fn c_Matrix4x4_Invert_Simple(out: *mut Matrix, in1: *const Matrix);
+        pub fn c_Matrix4x4_Interpolate(
+            out: *mut Matrix,
+            in1: *const Matrix,
+            in2: *const Matrix,
+            frac: f64,
+        );
+        pub fn c_Matrix4x4_Clear(out: *mut Matrix);
+        pub fn c_Matrix4x4_Accumulate(out: *mut Matrix, input: *const Matrix, weight: f64);
+        pub fn c_Matrix4x4_Normalize(out: *mut Matrix, in1: *const Matrix);
+        pub fn c_Matrix4x4_Normalize3(out: *mut Matrix, in1: *const Matrix);
+        pub fn c_Matrix4x4_Reflect(
+            out: *mut Matrix,
+            normalx: f64,
+            normaly: f64,
+            normalz: f64,
+            dist: f64,
+            axisscale: f64,
+        );
+        pub fn c_Matrix4x4_CreateIdentity(out: *mut Matrix);
+        pub fn c_Matrix4x4_CreateTranslate(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_CreateRotate(out: *mut Matrix, angle: f64, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_CreateScale(out: *mut Matrix, x: f64);
+        pub fn c_Matrix4x4_CreateScale3(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_CreateFromQuakeEntity(
+            out: *mut Matrix,
+            x: f64,
+            y: f64,
+            z: f64,
+            pitch: f64,
+            yaw: f64,
+            roll: f64,
+            scale: f64,
+        );
+        pub fn c_Matrix4x4_QuakeToDuke3D(
+            input: *const Matrix,
+            out: *mut Matrix,
+            max_shear_angle: f64,
+        );
+        pub fn c_Matrix4x4_ToVectors(
+            input: *const Matrix,
+            vx: *mut Vec3,
+            vy: *mut Vec3,
+            vz: *mut Vec3,
+            t: *mut Vec3,
+        );
+        pub fn c_Matrix4x4_FromVectors(
+            out: *mut Matrix,
+            vx: *const Vec3,
+            vy: *const Vec3,
+            vz: *const Vec3,
+            t: *const Vec3,
+        );
+        pub fn c_Matrix4x4_FromArrayDoubleD3D(out: *mut Matrix, input: *const [[f64; 4]; 4]);
+        pub fn c_Matrix4x4_ToArrayFloatGL(input: *const Matrix, out: *mut Matrix);
+        pub fn c_Matrix4x4_FromArrayFloatGL(out: *mut Matrix, input: *const Matrix);
+        pub fn c_Matrix4x4_FromArrayFloatD3D(out: *mut Matrix, input: *const Matrix);
+        pub fn c_Matrix4x4_ToArray12FloatGL(input: *const Matrix, out: *mut [Vec3; 4]);
+        pub fn c_Matrix4x4_FromArray12FloatGL(out: *mut Matrix, input: *const [Vec3; 4]);
+        pub fn c_Matrix4x4_ToArray12FloatD3D(input: *const Matrix, out: *mut [Vec4; 3]);
+        pub fn c_Matrix4x4_FromArray12FloatD3D(out: *mut Matrix, input: *const [Vec4; 3]);
+        pub fn c_Matrix4x4_FromOriginQuat(
+            out: *mut Matrix,
+            ox: f64,
+            oy: f64,
+            oz: f64,
+            x: f64,
+            y: f64,
+            z: f64,
+            w: f64,
+        );
+        pub fn c_Matrix4x4_FromDoom3Joint(
+            out: *mut Matrix,
+            ox: f64,
+            oy: f64,
+            oz: f64,
+            x: f64,
+            y: f64,
+            z: f64,
+        );
+        pub fn c_Matrix4x4_FromBonePose7s(
+            out: *mut Matrix,
+            originscale: f32,
+            pose7s: *const BonePose,
+        );
+        pub fn c_Matrix4x4_ToBonePose7s(
+            m: *const Matrix,
+            origininvscale: f32,
+            pose7s: *mut BonePose,
+        );
+        pub fn c_Matrix4x4_Transform(input: *const Matrix, v: *const Vec3, out: *mut Vec3);
+        pub fn c_Matrix4x4_Transform4(input: *const Matrix, v: *const Vec4, out: *mut Vec4);
+        pub fn c_Matrix4x4_Transform3x3(input: *const Matrix, v: *const Vec3, out: *mut Vec3);
+        pub fn c_Matrix4x4_TransformPositivePlane(
+            input: *const Matrix,
+            x: f32,
+            y: f32,
+            z: f32,
+            d: f32,
+            o: *mut Vec4,
+        );
+        pub fn c_Matrix4x4_TransformStandardPlane(
+            input: *const Matrix,
+            x: f32,
+            y: f32,
+            z: f32,
+            d: f32,
+            o: *mut Vec4,
+        );
+        pub fn c_Matrix4x4_ConcatTranslate(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_ConcatRotate(out: *mut Matrix, angle: f64, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_ConcatScale(out: *mut Matrix, x: f64);
+        pub fn c_Matrix4x4_ConcatScale3(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_OriginFromMatrix(input: *const Matrix, out: *mut Vec3);
+        pub fn c_Matrix4x4_ScaleFromMatrix(input: *const Matrix) -> f64;
+        pub fn c_Matrix4x4_SetOrigin(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_AdjustOrigin(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_Scale(out: *mut Matrix, rotatescale: f64, originscale: f64);
+        pub fn c_Matrix4x4_Abs(out: *mut Matrix);
+    }
+}
+
 /// `mdfour.c`
 pub mod mdfour {
     use super::*;

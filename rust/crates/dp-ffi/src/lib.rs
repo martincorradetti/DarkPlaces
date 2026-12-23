@@ -24,6 +24,8 @@ pub mod fractalnoise;
 pub mod hmac;
 #[cfg(feature = "mathlib")]
 pub mod mathlib;
+#[cfg(feature = "matrixlib")]
+pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
 #[cfg(feature = "polygon")]

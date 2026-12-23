@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "fractalnoise", "hmac", "mathlib", "mdfour", "polygon", "svbsp"]
+default = ["bih", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "polygon", "svbsp"]
 bih = ["dep:dp-geometry"]
 com_crc16 = ["dep:dp-hash"]
 com_ents = ["dep:dp-net"]
@@ -29,6 +29,7 @@ curves = ["dep:dp-geometry"]
 fractalnoise = ["dep:dp-math"]
 hmac = ["dep:dp-hash"]
 mathlib = ["dep:dp-math"]
+matrixlib = ["dep:dp-math"]
 mdfour = ["dep:dp-hash"]
 polygon = ["dep:dp-geometry"]
 svbsp = ["dep:dp-geometry"]

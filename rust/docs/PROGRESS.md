@@ -5,10 +5,10 @@ Last updated: 2026-12-23
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2. Engine services | `com_ents.c`, `com_ents4.c` and `com_msg.c` migrated |
+| 2. Engine services | `com_ents.c`, `com_ents4.c`, `com_msg.c` and `matrixlib.c` migrated |
 | 3 to 8 | Not started |
 
-13 of 118 C files have a Rust replacement: 3,094 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+14 of 118 C files have a Rust replacement: 4,790 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-23
 | `fractalnoise.c` | Same images and random numbers for 10 sizes and 11 grids with up to 50 seeds each; bit-identical smooth noise at 2,000,000 points | Images equal; smooth noise 29% faster | C |
 | `hmac.c` | Same signatures for keys of 0 to 149 bytes and messages to 1,400 bytes, with MD4 and three other digest and block sizes | 3% faster at 1,400 bytes, about 15% faster at 40 bytes | C |
 | `mathlib.c` | Bit-identical for 300,000 random inputs per function, 1,000,000 random numbers and all tables | Random numbers 67%, boxes around points 42% and directions 51% faster; angles equal; `BoxOnPlaneSide` about 12% slower | C |
+| `matrixlib.c` | Bit-identical for 200,000 random inputs per function, including matrices without an inverse and the uses where input and output are the same | Combining matrices and transforming points over 60% faster, inverses 16 to 20%; packing bone poses 49% slower | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
 | `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 45% slower; changes 53% faster | C |
@@ -46,7 +47,9 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - `BIH_GetTriangleListForBox` stops at a child that doesn't come after its parent. That only happens in a tree that ran out of nodes, where C never returns.
 - `BIH_Build` without leafs makes an empty root node. In C it reads out of bounds. The engine never does this.
 - 13 functions of `mathlib.c` don't exist in the Rust build: the four `BoxPlaneCorner` ones, `Math_RandomSeed_Reset`, `Math_rand64`, both `Math_randomrange` ones, `R_ConcatRotations`, both `RadiusFromBounds` ones, `RotatePointAroundVector` and `VectorVectorsDouble`. Nothing calls them.
-- `vec3_origin`, `ixtable` and `m_bytenormals` are read-only, so writing to them crashes. No C code does. `ixtable` is filled at build time, not by `Mathlib_Init`.
+- 10 functions of `matrixlib.c` don't exist in the Rust build: `Matrix4x4_Blend`, `Matrix4x4_CopyRotateOnly`, `Matrix4x4_CopyTranslateOnly`, `Matrix4x4_FromArrayDoubleGL`, `Matrix4x4_SimpleUntransform`, three of the `Matrix4x4_ToArray` ones, `Matrix4x4_ToOrigin3Quat4Float` and `Matrix4x4_Transpose`. Nothing else calls them.
+- The setting `MATRIX4x4_OPENGLORIENTATION` in `matrixlib.h`, which no build uses, isn't supported.
+- `identitymatrix`, `vec3_origin`, `ixtable` and `m_bytenormals` are read-only, so writing to them crashes. No C code does. `ixtable` is filled at build time, not by `Mathlib_Init`.
 - `Mathlib_Init` no longer tests the random number generator at each start. The differential tests cover it.
 - `LoopingFrameNumberFromDouble` with a result that doesn't fit in an `int` gives the nearest one that does. C leaves this undefined.
 - `noise4f` with coordinates beyond 2^31 gives some value. C leaves this undefined.
@@ -61,12 +64,13 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 - `InfoString_GetValue`: about 0.05 microseconds more for the last key of a player's string. It runs when a player joins or changes a setting, and for each server in the server list.
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
+- `Matrix4x4_ToBonePose7s`: about 6 nanoseconds more per bone, partly to check for numbers that don't fit, which C leaves undefined. It runs when a model is loaded, and when a server sends a skeleton that QuakeC controls.
 - `BoxOnPlaneSide`: about 0.3 nanoseconds more per call. It runs many times per frame, for what is in view, so 100,000 calls cost 0.03 milliseconds more. An earlier version of this page said 3 to 8% slower; repeated runs of the same code show 10 to 14% on a quiet machine.
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `matrixlib.c`, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `filematch.c`, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 

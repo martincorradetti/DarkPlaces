@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod angles;
+pub mod matrix;
 pub mod noise;
 pub mod normals;
 pub mod plane;

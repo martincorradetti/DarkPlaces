@@ -72,6 +72,7 @@ What the first candidates own and touch:
 | `bih` | Caller allocates; nodes and leafs are shared with C code that walks them | Migrated |
 | `svbsp` | Caller allocates the node array | Migrated. Has its own polygon splitter, which rounds differently from the one in `polygon` |
 | `mathlib` | Constant tables; callers own the random seed | Migrated. Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
+| `matrixlib` | None; callers own the matrices, and sometimes pass the same one as input and output | Migrated. Used by 29 files. More than half of the C file is a variant for another memory layout that no build uses |
 | `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
 | `fractalnoise` | A table of random values, made on first use | Migrated. Draws from the C library's `rand`, whose sequence the whole engine shares |
 | `com_infostring` | Edits caller buffers in place | Migrated |
