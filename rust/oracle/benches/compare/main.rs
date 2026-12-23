@@ -12,6 +12,7 @@ mod com_crc16;
 mod com_ents;
 mod com_ents4;
 mod com_infostring;
+mod com_msg;
 mod curves;
 mod fractalnoise;
 mod hmac;
@@ -65,6 +66,7 @@ fn main() {
     com_ents::run(&bench);
     com_ents4::run(&bench);
     com_infostring::run(&bench);
+    com_msg::run(&bench);
     curves::run(&bench);
     fractalnoise::run(&bench);
     hmac::run(&bench);

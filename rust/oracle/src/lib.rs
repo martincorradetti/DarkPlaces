@@ -3,7 +3,7 @@
 
 #![allow(non_snake_case)]
 
-use core::ffi::{c_int, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uint, c_void};
 
 /// `bih.c`
 pub mod bih {
@@ -110,6 +110,82 @@ pub mod com_infostring {
             value: *const c_char,
         );
         pub fn c_InfoString_Print(buffer: *mut c_char);
+    }
+}
+
+/// `com_msg.c`
+pub mod com_msg {
+    use super::*;
+    use dp_ffi::com_msg::Message;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_BuffBigFloat(buffer: *const [u8; 4]) -> f32;
+        pub fn c_BuffBigLong(buffer: *const [u8; 4]) -> c_int;
+        pub fn c_BuffBigShort(buffer: *const [u8; 2]) -> i16;
+        pub fn c_StoreBigLong(buffer: *mut [u8; 4], i: u32);
+        pub fn c_StoreBigShort(buffer: *mut [u8; 2], i: u16);
+        pub fn c_BuffLittleFloat(buffer: *const [u8; 4]) -> f32;
+        pub fn c_BuffLittleLong(buffer: *const [u8; 4]) -> c_int;
+        pub fn c_BuffLittleShort(buffer: *const [u8; 2]) -> i16;
+        pub fn c_StoreLittleLong(buffer: *mut [u8; 4], i: u32);
+        pub fn c_StoreLittleShort(buffer: *mut [u8; 2], i: u16);
+        pub fn c_MSG_WriteChar(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteByte(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteShort(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteLong(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteFloat(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteString(sb: *mut Message, s: *const c_char);
+        pub fn c_MSG_WriteUnterminatedString(sb: *mut Message, s: *const c_char);
+        pub fn c_MSG_WriteCoord13i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteCoord16i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteCoord32f(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteCoord(sb: *mut Message, f: f32, protocol: c_int);
+        pub fn c_MSG_WriteVector(sb: *mut Message, v: *const [f32; 3], protocol: c_int);
+        pub fn c_MSG_WriteAngle8i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteAngle16i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteAngle32f(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteAngle(sb: *mut Message, f: f32, protocol: c_int);
+        pub fn c_MSG_InitReadBuffer(buf: *mut Message, data: *mut u8, size: c_int);
+        pub fn c_MSG_BeginReading(sb: *mut Message);
+        pub fn c_MSG_ReadLittleShort(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadLittleLong(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadLittleFloat(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadBigShort(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadBigLong(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadBigFloat(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadString(
+            sb: *mut Message,
+            string: *mut c_char,
+            maxstring: usize,
+        ) -> *mut c_char;
+        pub fn c_MSG_ReadString_len(
+            sb: *mut Message,
+            string: *mut c_char,
+            maxstring: usize,
+        ) -> usize;
+        pub fn c_MSG_ReadBytes(sb: *mut Message, numbytes: usize, out: *mut u8) -> usize;
+        pub fn c_MSG_ReadCoord13i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadCoord16i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadCoord32f(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadCoord(sb: *mut Message, protocol: c_int) -> f32;
+        pub fn c_MSG_ReadVector(sb: *mut Message, v: *mut [f32; 3], protocol: c_int);
+        pub fn c_MSG_ReadAngle8i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadAngle16i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadAngle32f(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadAngle(sb: *mut Message, protocol: c_int) -> f32;
+        /// An empty message for up to `size` bytes at `data`.
+        pub fn oracle_message(sb: *mut Message, data: *mut u8, size: c_int, overflow: bool);
+        /// Whether the message overflowed, its capacity, size and position, and
+        /// whether something was read behind its end.
+        pub fn oracle_message_state(sb: *const Message, out: *mut [c_int; 5]);
+        /// Calls a function. Returns whether it raised `Host_Error`, which abandons
+        /// it with `longjmp`, as in the engine.
+        pub fn oracle_catch(
+            call: extern "C" fn(*mut Message, u32, u64),
+            sb: *mut Message,
+            operation: u32,
+            value: u64,
+        ) -> bool;
     }
 }
 

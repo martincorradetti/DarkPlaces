@@ -4,3 +4,4 @@
 
 pub mod entity;
 pub mod history;
+pub mod message;

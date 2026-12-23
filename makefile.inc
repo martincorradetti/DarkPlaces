@@ -40,7 +40,6 @@ OBJ_COMMON= \
 	cmd.o \
 	collision.o \
 	com_game.o \
-	com_msg.o \
 	common.o \
 	console.o \
 	csprogs.o \

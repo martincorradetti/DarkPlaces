@@ -5,10 +5,10 @@ Last updated: 2026-12-23
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2. Engine services | `com_ents.c` and `com_ents4.c` migrated |
+| 2. Engine services | `com_ents.c`, `com_ents4.c` and `com_msg.c` migrated |
 | 3 to 8 | Not started |
 
-12 of 118 C files have a Rust replacement: 2,777 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+13 of 118 C files have a Rust replacement: 3,094 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -24,6 +24,7 @@ Last updated: 2026-12-23
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
 | `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 45% slower; changes 53% faster | C |
+| `com_msg.c` | Same bytes, results and errors for 1,200,000 random writes and as many reads, over all protocols, with full and damaged messages | Writing 50% faster with DP7, equal with Quake's protocol; reading about 45%, strings 75% faster | C |
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 
@@ -51,6 +52,8 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - `noise4f` with coordinates beyond 2^31 gives some value. C leaves this undefined.
 - Info strings with an empty last key or value: the C functions can step past the end of the string and go on in whatever follows it. The Rust ones stop.
 - `InfoString_SetValue` no longer cuts off text after the changed key beyond 16 KiB. No caller has a buffer that large.
+- `MSG_ReadString` and `MSG_ReadString_len` keep to the size of the buffer. In C a string that is too long puts a zero behind it, and is stored with one character more.
+- Positions and angles that are too large for an `int` are sent as 0 in 8 or 16 bits, as C does on x86. C leaves this undefined.
 - `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
 - `SVBSP_Init` with space for fewer than three nodes reports that it ran out, and polygons are ignored. In C it writes out of bounds.
 
@@ -63,7 +66,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `com_msg.c`, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `matrixlib.c`, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 

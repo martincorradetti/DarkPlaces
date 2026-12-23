@@ -45,6 +45,57 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "com_msg.c",
+        &[
+            "BuffBigFloat",
+            "BuffBigLong",
+            "BuffBigShort",
+            "StoreBigLong",
+            "StoreBigShort",
+            "BuffLittleFloat",
+            "BuffLittleLong",
+            "BuffLittleShort",
+            "StoreLittleLong",
+            "StoreLittleShort",
+            "MSG_WriteChar",
+            "MSG_WriteByte",
+            "MSG_WriteShort",
+            "MSG_WriteLong",
+            "MSG_WriteFloat",
+            "MSG_WriteString",
+            "MSG_WriteUnterminatedString",
+            "MSG_WriteCoord13i",
+            "MSG_WriteCoord16i",
+            "MSG_WriteCoord32f",
+            "MSG_WriteCoord",
+            "MSG_WriteVector",
+            "MSG_WriteAngle8i",
+            "MSG_WriteAngle16i",
+            "MSG_WriteAngle32f",
+            "MSG_WriteAngle",
+            "MSG_InitReadBuffer",
+            "MSG_BeginReading",
+            "MSG_ReadLittleShort",
+            "MSG_ReadLittleLong",
+            "MSG_ReadLittleFloat",
+            "MSG_ReadBigShort",
+            "MSG_ReadBigLong",
+            "MSG_ReadBigFloat",
+            "MSG_ReadString",
+            "MSG_ReadString_len",
+            "MSG_ReadBytes",
+            "MSG_ReadCoord13i",
+            "MSG_ReadCoord16i",
+            "MSG_ReadCoord32f",
+            "MSG_ReadCoord",
+            "MSG_ReadVector",
+            "MSG_ReadAngle8i",
+            "MSG_ReadAngle16i",
+            "MSG_ReadAngle32f",
+            "MSG_ReadAngle",
+        ],
+    ),
+    (
         "curves.c",
         &[
             "Q3PatchDimForTess",
@@ -104,6 +155,15 @@ const FILES: &[(&str, &[&str])] = &[
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
 ];
 
+/// Parts of files that the C code needs, when the rest of the file would need half
+/// of the engine: from the first text up to the next occurrence of the second.
+const PARTS: &[(&str, &str, &str)] = &[
+    ("protocol.c", "entity_state_t defaultstate", "\n};\n"),
+    ("common.c", "void SZ_Clear (sizebuf_t *buf)\n", "\n}\n"),
+    ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
+    ("common.c", "void SZ_Write (", "\n}\n"),
+];
+
 fn main() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut build = cc::Build::new();
@@ -130,15 +190,20 @@ fn main() {
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
 
-    // The files need this table, but not the rest of `protocol.c`, which would
-    // need half of the engine.
-    let protocol = engine.join("protocol.c");
-    println!("cargo::rerun-if-changed={}", protocol.display());
-    let text = std::fs::read_to_string(protocol).unwrap();
-    let (table, _) = text.split_once("\n};\n").expect("the end of defaultstate");
-    let copy = Path::new(&std::env::var("OUT_DIR").unwrap()).join("defaultstate.c");
-    std::fs::write(&copy, format!("{table}\n}};\n")).unwrap();
-    build.file(copy);
+    // `engine.c` includes these. In a file of their own, the linker wouldn't find
+    // them either.
+    let mut parts = String::new();
+    for (file, start, end) in PARTS {
+        let path = engine.join(file);
+        println!("cargo::rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let (_, rest) = text.split_once(start).expect("the start of a part");
+        let (part, _) = rest.split_once(end).expect("the end of a part");
+        parts += &[start, part, end].concat();
+    }
+    let out = std::env::var("OUT_DIR").unwrap();
+    std::fs::write(Path::new(&out).join("parts.h"), parts).unwrap();
+    build.include(out);
 
     for (file, symbols) in FILES {
         let path = engine.join(file);

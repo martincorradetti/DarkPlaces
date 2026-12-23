@@ -3,6 +3,8 @@
 
 #include "quakedef.h"
 #include "protocol.h"
+#include <setjmp.h>
+#include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
 // Tests run in parallel threads.
@@ -135,4 +137,36 @@ unsigned long long oracle_commits(const entityframe4_database_t *d)
 size_t oracle_database4_size(void)
 {
 	return sizeof(entityframe4_database_t);
+}
+
+static _Thread_local jmp_buf abortframe;
+
+void Host_Error(const char *error, ...)
+{
+	longjmp(abortframe, 1);
+}
+
+qbool oracle_catch(void (*call)(sizebuf_t *, unsigned int, unsigned long long), sizebuf_t *sb, unsigned int operation, unsigned long long value)
+{
+	if (setjmp(abortframe))
+		return true;
+	call(sb, operation, value);
+	return false;
+}
+
+void oracle_message(sizebuf_t *sb, unsigned char *data, int size, qbool overflow)
+{
+	memset(sb, 0, sizeof(*sb));
+	sb->data = data;
+	sb->maxsize = size;
+	sb->allowoverflow = overflow;
+}
+
+void oracle_message_state(const sizebuf_t *sb, int *out)
+{
+	out[0] = sb->overflowed;
+	out[1] = sb->maxsize;
+	out[2] = sb->cursize;
+	out[3] = sb->readcount;
+	out[4] = sb->badread;
 }

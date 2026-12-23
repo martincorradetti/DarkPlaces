@@ -77,6 +77,7 @@ What the first candidates own and touch:
 | `com_infostring` | Edits caller buffers in place | Migrated |
 | `com_ents` | One block of 36 MB per client, from a memory pool. Callers reach into it and fetch frames into the same block | Migrated. Only for protocols DP1 to DP3 |
 | `com_ents4` | Growing arrays in the memory pool of the caller, who may free the whole pool instead of calling it | Migrated. Only for protocol DP4 |
+| `com_msg` | Callers own the messages. Making room can leave the frame with `longjmp` | Migrated. Used by 43 files; reading single bytes is a macro in `common.h`, which stays in C |
 
 ## How a frame runs
 
@@ -144,7 +145,7 @@ These are leads, not proven gains. Each needs a benchmark before and after.
 
 ## Defects found upstream
 
-These matter because "compatible" has to be decided case by case. All but the sixth were checked against the built binary or the build itself; the sixth was found by reading the code.
+These matter because "compatible" has to be decided case by case. All but the sixth and the ninth were checked against the built binary or the build itself; those two were found by reading the code.
 
 1. **HEAD does not link with current GCC.** `render.h:526` defines `r_vis_bouncevis` instead of declaring it `extern`, giving 92 duplicate-symbol errors. One added word fixes it. Your fork is at the same commit and has the same problem. The analysis builds used that one-word fix in a scratch copy.
 2. **Twelve QuakeC opcodes use the wrong dispatch slot** in GCC and Clang builds. The jump table in `prvm_execprogram.h` lost the empty slot for opcode 204, so every later entry is one place early.
@@ -162,6 +163,7 @@ These matter because "compatible" has to be decided case by case. All but the si
    - `EntityState_WriteFields` in `sv_ents.c` writes angles with 16 bits unless the entity is marked as low precision. The client reads 8 bits. By reading, DP1, DP2 and DP4 are affected too.
    - `EntityFrame_AddFrame_Server` in `sv_ents.c` gets a list of pointers to entities, but copies the pointers themselves into the history, and then whatever is behind them. With only the first cause corrected, the client joins but is told to remove entities that don't exist.
 8. **A server with protocol DP4 crashes when a client joins.** `EntityFrame4_WriteFrame` in `sv_ents4.c` reads the entry after the last one in the list of entities. With that corrected as well as the angles, the server doesn't crash, but it drops the client with "Unknown message sent to the server". That cause wasn't looked for.
+9. **Long strings from the network write one byte too far.** `MSG_ReadString` and `MSG_ReadString_len` in `com_msg.c` store the terminator behind the buffer if a string has at least as many characters as the buffer has bytes. Most callers use buffers of 16 KiB, but messages can have 64 KiB, so a server or client could do this to the other side. The byte is always 0 in the end. The Rust version doesn't do it.
 
 The first is fixed on this branch. The others are still there: they are C bugs independent of the migration.
 

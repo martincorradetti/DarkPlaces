@@ -22,7 +22,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree. No `unsafe`, no dependencies. |
 | `crates/dp-text` | Info strings of players and servers. No `unsafe`, no dependencies. |
-| `crates/dp-net` | Entity states, and the history of frames for old protocols. No `unsafe`, no dependencies. |
+| `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers. No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
@@ -49,6 +49,11 @@ fix that first.
 
 1. Write the logic in a safe crate, with an interface that suits Rust callers.
    `dp-ffi` adapts it to the C signatures.
+   The engine reports serious errors with `Host_Error`, which leaves the current
+   frame with `longjmp`, over all functions in between. Rust only allows that for
+   functions with nothing left to drop. So a function that calls C code which may
+   do this must not hold a `Vec`, a guard or anything else with a destructor at
+   that point.
 2. Add a feature named after the C file to `dp-ffi`, also to its default
    features, and the file to `MIGRATED` in `makefile`, to `OBJ_MIGRATED` in
    `BSDmakefile`, and out of `OBJ_COMMON` in `makefile.inc`.
