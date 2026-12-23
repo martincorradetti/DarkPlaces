@@ -157,12 +157,13 @@ fn compare(c: &Side, rust: &Side) {
     }
 }
 
-/// A coordinate: mostly in the map, sometimes far away or not a number.
+/// A coordinate: mostly in the map, sometimes far away. Further away than this, or for
+/// something that isn't a number, C is undefined, and the results on Linux and Windows
+/// weren't the same.
 fn coordinate(rng: &mut Rng, size: f64) -> f32 {
     match rng.below(60) {
-        0 => (rng.signed() * 1e13) as f32,
-        1 => [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX][rng.below(4)],
-        2..8 => (rng.signed() * size * 1.5) as f32,
+        0 => (rng.signed() * 1e5) as f32,
+        1..8 => (rng.signed() * size * 1.5) as f32,
         // On the lines between cells.
         8..16 => (rng.signed() * size / 128.0).round() as f32 * 128.0,
         _ => (rng.signed() * size) as f32,
@@ -281,11 +282,6 @@ fn worlds_match() {
                     }
                     2..12 => {
                         let link = rng.below(4) != 0;
-                        // Objects that reach further overflow an integer in C, and what
-                        // happens to them depends on the compiler.
-                        let near = |i: usize| mins[i].abs() < 1e5 && maxs[i].abs() < 1e5;
-                        let maxs =
-                            &[0, 1, 2].map(|i| if near(i) { maxs[i] } else { mins[i] + 1.0 });
                         c_World_LinkEdict(c.world, c.entity(number), mins, maxs, link);
                         World_LinkEdict(rust.world, rust.entity(number), mins, maxs, link);
                         let places = (*rust.private(number)).links.iter();

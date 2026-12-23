@@ -63,6 +63,10 @@ fix that first.
    identical results, bit for bit for floating point, and benchmarks.
    Random input can miss the interesting code and still match, so break that
    code on purpose and see the comparison fail.
+   Then run the new tests once with undefined behaviour as an error, because
+   GitHub's compiler for Windows may do something else there. Test input that
+   stops the program has to go:
+   `CFLAGS="-fsanitize=signed-integer-overflow,float-cast-overflow -fsanitize-trap=all" CARGO_TARGET_DIR=/tmp/ub cargo test --release --test X`
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice.
 5. `git add` new files, then run `rust/tools/verify.py --write-status`. Every

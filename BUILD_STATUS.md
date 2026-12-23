@@ -46,7 +46,7 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 | equivalence | passed | 81 differential tests |
 | runtime | passed | server identical: 1484 lines; client identical: 1469 lines and 2 screenshots |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 88 benchmarks, over 10% slower: AnglesFromVectors, 256 +12.9%, Matrix4x4_ToBonePose7s, 64 +47.7%, AnimateVertices_SSE, positions +24.8%, AnimateVertices_SSE, with normals +10.2%, SVBSP 200 queries +27.0%, u8_tolower, 31 characters +157.2%, World_EntitiesInBox, small, 64 +13.4%, World_EntitiesInBox, large, 64 +16.2% |
+| bench | passed | 88 benchmarks, over 10% slower: TraceLineBrush +12.4%, InfoString_GetValue last key +11.5%, MSG_Write, 32 entities, Quake +31.2%, Q3PatchTriangleElements 41x41 +11.3%, AnglesFromVectors, 256 +12.9%, AnimateVertices_SSE, positions +27.9%, SVBSP 200 queries +24.0%, u8_tolower, 31 characters +58.5%, World_EntitiesInBox, small, 64 +23.5% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
