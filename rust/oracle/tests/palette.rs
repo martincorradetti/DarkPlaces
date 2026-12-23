@@ -5,8 +5,9 @@ use std::ptr::{null, null_mut};
 use std::sync::{Mutex, PoisonError};
 
 use dp_ffi::palette::*;
+use dp_ffi::r_modules::{MODULES, R_Modules_NewMap, R_Modules_Shutdown, R_Modules_Start};
 use dp_oracle::utf8lib::{oracle_same_setting, oracle_setting_size};
-use dp_oracle::{Rng, com_ents4::oracle_allocations, console, files::*, palette::*};
+use dp_oracle::{Rng, com_ents4::oracle_allocations, console, files::*, palette::*, r_modules::*};
 
 /// The tables are the same for all threads.
 static TABLES: Mutex<()> = Mutex::new(());
@@ -70,19 +71,35 @@ fn load(first: bool) -> Vec<u8> {
     let before = allocations();
     // SAFETY: the caller has the lock.
     unsafe {
+        clear_modules();
         c_Palette_Init();
+        // It has nothing to do when the graphics device is lost or restored.
+        let [_, _, _, _, _, lost, restored] = c_rendermodule[0];
+        assert_eq!([lost, restored], [0, 0]);
         if !first {
             console();
-            oracle_start_module();
+            c_R_Modules_Start();
+            c_R_Modules_NewMap();
+            c_R_Modules_Shutdown();
         }
     }
     let printed = console();
     let left = allocations() - before;
     Palette_Init();
+    // SAFETY: as above.
+    let modules = unsafe { MODULES.with(|modules| format!("{modules:?}")) };
+    assert!(
+        modules.contains("device_lost: None, device_restored: None"),
+        "{modules}"
+    );
     if !first {
         console();
         // SAFETY: as above.
-        unsafe { oracle_start_module() };
+        unsafe {
+            R_Modules_Start();
+            R_Modules_NewMap();
+            R_Modules_Shutdown();
+        }
     }
     assert_eq!(console(), printed);
     assert_eq!(allocations() - before, 2 * left);
@@ -159,7 +176,7 @@ fn palettes_match() {
         with_files(&list, || {
             with_arguments(&arguments, || {
                 let printed = load(case % 2 == 0);
-                fallbacks += usize::from(printed.windows(5).any(|text| text == b"debug"));
+                fallbacks += usize::from(printed.windows(12).any(|text| text == b"falling back"));
             });
         });
         assert_eq!(difference(), None, "case {case}, {arguments:?}");

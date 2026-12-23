@@ -58,6 +58,7 @@ NOT_REPLACED = {
     "palette": {"host_quakepal"},
     "portals": {"Portal_CheckBox", "Portal_CheckPolygon"},
     "protocol": {"protocolversioninfo"},
+    "r_modules": {"rendermodule"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
     "world": {"World_ClearLink", "World_InsertLinkBefore", "World_RemoveLink"},
     "sv_ents5": {"EntityState5_WriteUpdate"},

@@ -725,22 +725,6 @@ void oracle_change_text(cvar_t *variable, const char *text)
 	variable->string = text;
 }
 
-static _Thread_local void (*start_module)(void);
-
-void R_RegisterModule(const char *name, void(*start)(void), void(*shutdown)(void), void(*newmap)(void), void(*devicelost)(void), void(*devicerestored)(void))
-{
-	Con_Printf("module %s%s%s\n", name, devicelost ? " lost" : "", devicerestored ? " restored" : "");
-	shutdown();
-	newmap();
-	start_module = start;
-}
-
-// Starts the module that was registered last.
-void oracle_start_module(void)
-{
-	start_module();
-}
-
 // For meshqueue.c.
 
 cvar_t r_transparent_useplanardistance;
@@ -1666,4 +1650,40 @@ size_t oracle_game_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For r_modules.c.
+
+static xcommand_t added_command;
+
+void Cmd_AddCommand(unsigned flags, const char *cmd_name, xcommand_t function, const char *description)
+{
+	Con_Printf("command %s for %u: %s\n", cmd_name, flags, description);
+	added_command = function;
+}
+
+// Runs the command that was added last.
+void oracle_run_command(void)
+{
+	added_command(NULL);
+}
+
+void CL_StartVideo(void)
+{
+	Con_Printf("start video\n");
+}
+
+void SCR_BeginLoadingPlaque(qbool startup)
+{
+	Con_Printf("loading, startup %i\n", startup);
+}
+
+void R_SkinFrame_PrepareForPurge(void)
+{
+	Con_Printf("prepare to purge\n");
+}
+
+void R_SkinFrame_Purge(void)
+{
+	Con_Printf("purge\n");
 }

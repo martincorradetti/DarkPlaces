@@ -1331,8 +1331,49 @@ pub mod palette {
             rampsize: c_int,
         );
         pub fn c_Palette_Init();
-        /// Calls what the last one of the two versions registered.
-        pub fn oracle_start_module();
+    }
+}
+
+/// `r_modules.c`
+pub mod r_modules {
+    use super::*;
+    use dp_ffi::r_modules::{Callback, MAX_MODULES, MODULES};
+    use dp_render::modules::Modules;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// The list of modules: a number and six pointers for each. Empty if all are zero.
+        pub static mut c_rendermodule: [[usize; 7]; MAX_MODULES];
+        pub fn c_R_Modules_Init();
+        pub fn c_R_RegisterModule(
+            name: *const c_char,
+            start: Callback,
+            shutdown: Callback,
+            newmap: Callback,
+            devicelost: Option<Callback>,
+            devicerestored: Option<Callback>,
+        );
+        pub fn c_R_Modules_Start();
+        pub fn c_R_Modules_Shutdown();
+        pub fn c_R_Modules_NewMap();
+        pub fn c_R_Modules_DeviceLost();
+        pub fn c_R_Modules_DeviceRestored();
+        /// Runs the command that was added last.
+        pub fn oracle_run_command();
+        /// Prints to the console of this thread.
+        pub fn Con_Print(text: *const c_char);
+    }
+
+    /// Makes the lists of both versions empty.
+    ///
+    /// # Safety
+    ///
+    /// No other thread may use them.
+    pub unsafe fn clear_modules() {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            c_rendermodule = [[0; 7]; MAX_MODULES];
+            MODULES.with(|modules| *modules = Modules::new());
+        }
     }
 }
 

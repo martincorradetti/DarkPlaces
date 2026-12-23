@@ -102,6 +102,7 @@ What the first candidates own and touch:
 | `cl_ents4` | One block with the history, in the memory pool of the level; `cl` has the pointer. Changes the entities in `cl` | Migrated. Shares `Database` with `com_ents4`. |
 | `cl_ents5` | Skeletons for the level, in its memory pool; `cl` has the pointer. Changes the entities in `cl` | Migrated. `rust/bridge_common.c` tells it where everything is |
 | `com_game` | A table and ten variables, which other files read directly. `fs.c` writes to `com_modname` | Migrated. `rust/bridge_common.c` tells it if the engine was built for one game |
+| `r_modules` | A list of the parts of the renderer, now in Rust's memory | Migrated. Calls functions of these parts, which may use the list or leave with `longjmp` |
 
 ## How a frame runs
 

@@ -112,6 +112,8 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
+#[cfg(feature = "r_modules")]
+pub mod r_modules;
 #[cfg(any(
     feature = "protocol",
     feature = "sv_ents5",

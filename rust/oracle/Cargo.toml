@@ -17,6 +17,7 @@ dp-image = { path = "../crates/dp-image" }
 dp-math = { path = "../crates/dp-math" }
 dp-model = { path = "../crates/dp-model" }
 dp-net = { path = "../crates/dp-net" }
+dp-render = { path = "../crates/dp-render" }
 
 [build-dependencies]
 cc = "1"
