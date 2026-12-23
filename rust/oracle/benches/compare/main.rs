@@ -8,6 +8,7 @@
 use std::time::{Duration, Instant};
 
 mod bih;
+mod collision;
 mod com_crc16;
 mod com_ents;
 mod com_ents4;
@@ -67,6 +68,7 @@ fn main() {
     let filter = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
     let bench = Bench { filter };
     bih::run(&bench);
+    collision::run(&bench);
     com_crc16::run(&bench);
     com_ents::run(&bench);
     com_ents4::run(&bench);

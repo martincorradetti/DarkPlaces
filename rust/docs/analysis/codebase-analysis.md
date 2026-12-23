@@ -79,6 +79,7 @@ What the first candidates own and touch:
 | `utf8lib` | None; callers own the text. The setting `utf8_enable` belongs to this file, and C code reads and changes it | Migrated. Reading characters without UTF-8 is a macro in `utf8lib.h`, which stays in C |
 | `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
 | `fractalnoise` | A table of random values, made on first use | Migrated. Draws from the C library's `rand`, whose sequence the whole engine shares |
+| `collision` | Brushes from the zone memory, which C code reads directly; a cache of traces; nine settings | Migrated. Calls the trace functions of `model_t`. Some callers pass brushes that are only partly filled in |
 | `com_infostring` | Edits caller buffers in place | Migrated |
 | `com_ents` | One block of 36 MB per client, from a memory pool. Callers reach into it and fetch frames into the same block | Migrated. Only for protocols DP1 to DP3 |
 | `com_ents4` | Growing arrays in the memory pool of the caller, who may free the whole pool instead of calling it | Migrated. Only for protocol DP4 |

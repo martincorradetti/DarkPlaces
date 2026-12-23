@@ -13,9 +13,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dp-collision"
+version = "0.1.0"
+dependencies = [
+ "dp-geometry",
+ "dp-math",
+]
+
+[[package]]
 name = "dp-ffi"
 version = "0.1.0"
 dependencies = [
+ "dp-collision",
  "dp-geometry",
  "dp-hash",
  "dp-math",
@@ -52,6 +61,7 @@ name = "dp-oracle"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "dp-collision",
  "dp-ffi",
  "dp-geometry",
  "dp-math",

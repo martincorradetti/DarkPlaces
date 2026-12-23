@@ -1,0 +1,15 @@
+[package]
+name = "dp-collision"
+description = "Collision detection of the DarkPlaces engine: convex brushes and traces against them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dp-geometry = { path = "../dp-geometry" }
+dp-math = { path = "../dp-math" }
+
+[lints]
+workspace = true

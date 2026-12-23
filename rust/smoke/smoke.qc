@@ -34,6 +34,7 @@ void(entity e, string m) setmodel = #3;
 string(string s) precache_model = #20;
 void(entity e, vector lo, vector hi) setsize = #4;
 entity() spawn = #14;
+void(entity e) remove = #15;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
@@ -175,6 +176,26 @@ void() traces =
 	}
 };
 
+// A second hall: the map itself, turned, as a door would be.
+void() turned =
+{
+	local entity hall;
+	hall = spawn();
+	hall.classname = "hall";
+	hall.movetype = 7; // MOVETYPE_PUSH
+	hall.solid = 4; // SOLID_BSP
+	setmodel(hall, "maps/smoke.bsp");
+	setorigin(hall, '40 -30 25');
+	hall.angles = '10 35 5';
+	setorigin(hall, hall.origin);
+	print("SMOKE turned\n");
+	traces();
+	hall.angles = '0 90 0';
+	setorigin(hall, hall.origin);
+	traces();
+	remove(hall);
+};
+
 entity worm;
 
 // Shoots at a model with bones that is between two of its poses.
@@ -258,6 +279,7 @@ void() worldspawn =
 	cvar_set("utf8_enable", "0");
 	vectors();
 	traces();
+	turned();
 	worms();
 	ball = spawn();
 	ball.classname = "ball";

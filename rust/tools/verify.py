@@ -42,6 +42,9 @@ SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
 TARGETS = ("sv-release", "sdl-release")
 # Exported by the C file, deliberately absent from Rust, and used by nothing.
 NOT_REPLACED = {
+    "collision": {"Collision_BoundingBoxOfBrushTraceSegment", "Collision_CalcPlanesForTriangleBrushFloat",
+                  "Collision_Cache_Init", "Collision_ClipTrace_Line_Sphere", "Collision_PointInsideBrushFloat",
+                  "collision_mempool"},
     "mathlib": {"BoxPlaneCorners", "BoxPlaneCorners_Separate", "BoxPlaneCornerDistances",
                 "BoxPlaneCornerDistances_Separate", "Math_RandomSeed_Reset", "Math_rand64", "Math_randomrangef",
                 "Math_randomrangei", "R_ConcatRotations", "RadiusFromBounds", "RadiusFromBoundsAndOrigin",

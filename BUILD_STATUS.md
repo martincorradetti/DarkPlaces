@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 19 migrated files |
-| rust | passed | no warnings, 51 unit tests |
+| lists | passed | 20 migrated files |
+| rust | passed | no warnings, 65 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 69 differential tests |
-| runtime | passed | server identical: 560 lines; client identical: 546 lines and 2 screenshots |
+| equivalence | passed | 78 differential tests |
+| runtime | passed | server identical: 1362 lines; client identical: 1339 lines and 2 screenshots |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 76 benchmarks, over 10% slower: InfoString_GetValue last key +39.9%, AnglesFromVectors, 256 +21.4%, Matrix4x4_ToBonePose7s, 64 +47.6%, AnimateVertices_SSE, positions +22.8%, AnimateVertices_SSE, with normals +10.9%, SVBSP 200 queries +29.3%, u8_tolower, 31 characters +81.8% |
+| bench | passed | 85 benchmarks, over 10% slower: InfoString_GetValue last key +22.9%, AnglesFromVectors, 256 +20.0%, Matrix4x4_ToBonePose7s, 64 +22.3%, AnimateVertices_SSE, positions +23.6%, SVBSP 200 queries +25.4%, u8_strlen, ASCII +21.7%, u8_tolower, 31 characters +97.6% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -56,6 +56,7 @@ Written by `rust/tools/verify.py --write-status`.
 | C file | Differential tests | Benchmarks | Reached by the runtime test |
 |---|---|---|---|
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
+| `collision.c` | 9 | 9 | Everything that moves or is traced, against brushes, curves, a box, a model and a turned copy of the map; the cache for traces through light that bounces, client only. Wrong distances, a box that isn't turned with the model, or wrong results from the cache change the output |
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
 | `com_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it, and a client can't join such a server in the C build either ([bug 7](KNOWN_BUGS.md#7)). Checked once by hand with DP3 in a copy where that defect is fixed: same output and screenshot. That shows little, because a wrong copy on purpose gave the same picture too: server and client then make the same mistake. The differential tests notice it |
 | `com_ents4.c` | 2 | 1 | Not reached: only protocol DP4 uses it, and there the server crashes in the C build too when a client joins ([bug 8](KNOWN_BUGS.md#8)) |
@@ -74,7 +75,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
 | `utf8lib.c` | 6, and 1 more on Windows | 9 | Measuring, padding, cutting and changing the case of text from QuakeC, with UTF-8 on and off, and text on the screen with UTF-8 off. Wrong lengths, color codes, letters or characters on the screen change the output. Typing and drawing with UTF-8 on aren't reached |
 
-The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view twice. It compares two builds with each other, so it can't notice what is wrong in both.
+The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view twice. It compares two builds with each other, so it can't notice what is wrong in both.
 
 It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 

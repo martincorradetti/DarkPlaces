@@ -362,7 +362,9 @@ def run(binary, gamedir, client):
                     # Light the world with shadows, and report how they were found.
                     # smoke.qc switches from the shadow volume tree to portals for the second screenshot.
                     "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1",
-                    "+mod_bsp_portalize", "1", "+r_shadow_realtime_world_compileportalculling", "0"]
+                    "+mod_bsp_portalize", "1", "+r_shadow_realtime_world_compileportalculling", "0",
+                    # Light that bounces off walls, traced again in each frame.
+                    "+r_shadow_bouncegrid", "1", "+r_shadow_bouncegrid_static", "0", "+r_shadow_bouncegrid_threaded", "0", "+r_shadow_bouncegrid_dynamic_maxphotons", "2000"]
     else:
         command += ["+host_maxwait", "0"]
     command += ["+map", "smoke"]

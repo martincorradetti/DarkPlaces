@@ -36,6 +36,22 @@ void Con_Printf(const char *format, ...)
 	console_length += length;
 }
 
+void Con_DPrintf(const char *format, ...)
+{
+	va_list args;
+	char text[1024];
+
+	va_start(args, format);
+	vsnprintf(text, sizeof(text), format, args);
+	va_end(args);
+	Con_Printf("debug: %s", text);
+}
+
+void Con_DPrint(const char *text)
+{
+	Con_DPrintf("%s", text);
+}
+
 void Con_Print(const char *text)
 {
 	Con_Printf("%s", text);
@@ -84,6 +100,11 @@ void *oracle_pool(void)
 int oracle_allocations(void)
 {
 	return allocations;
+}
+
+mempool_t *_Mem_AllocPool(const char *name, unsigned flags, mempool_t *parent, const char *filename, int fileline)
+{
+	return (mempool_t *)&pools[1];
 }
 
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
@@ -193,12 +214,14 @@ const char *oracle_list_string(const stringlist_t *list, int index)
 void Cvar_RegisterVariable(cvar_t *variable)
 {
 	variable->integer = atoi(variable->string);
+	variable->value = atof(variable->string);
 	variable->defstring = variable->string;
 }
 
 void oracle_change_setting(cvar_t *variable, int value)
 {
 	variable->integer = value;
+	variable->value = value;
 }
 
 // Whether two settings are the same in each field that is set before the engine
@@ -276,6 +299,48 @@ size_t oracle_skeletal_layout(size_t *out)
 		MAX_FRAMEBLENDS, sizeof(frameblend_t), offsetof(frameblend_t, subframe), offsetof(frameblend_t, lerp),
 		sizeof(skeleton_t), offsetof(skeleton_t, relativetransforms),
 		sizeof(blendweights_t), offsetof(blendweights_t, index), offsetof(blendweights_t, influence),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+cvar_t developer_extra;
+r_refdef_t r_refdef;
+
+void oracle_set_checks(int value)
+{
+	developer_extra.integer = value;
+}
+
+// How many traces were found in the cache, and how many weren't, since the last call.
+void oracle_cache_counts(int *out)
+{
+	out[0] = r_refdef.stats[r_stat_photoncache_cached];
+	out[1] = r_refdef.stats[r_stat_photoncache_traced];
+	r_refdef.stats[r_stat_photoncache_cached] = r_refdef.stats[r_stat_photoncache_traced] = 0;
+}
+
+size_t oracle_collision_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(trace_t), offsetof(trace_t, allsolid), offsetof(trace_t, startsolid), offsetof(trace_t, worldstartsolid),
+		offsetof(trace_t, bmodelstartsolid), offsetof(trace_t, inopen), offsetof(trace_t, inwater), offsetof(trace_t, fraction),
+		offsetof(trace_t, endpos), offsetof(trace_t, plane), offsetof(trace_t, ent), offsetof(trace_t, hitsupercontentsmask),
+		offsetof(trace_t, skipsupercontentsmask), offsetof(trace_t, skipmaterialflagsmask), offsetof(trace_t, startsupercontents),
+		offsetof(trace_t, hitsupercontents), offsetof(trace_t, hitq3surfaceflags), offsetof(trace_t, hittexture),
+		offsetof(trace_t, startfound), offsetof(trace_t, startdepth), offsetof(trace_t, startdepthnormal), offsetof(trace_t, starttexture),
+		sizeof(colplanef_t), offsetof(colplanef_t, texture), offsetof(colplanef_t, q3surfaceflags), offsetof(colplanef_t, normal),
+		sizeof(colbrushf_t), offsetof(colbrushf_t, mins), offsetof(colbrushf_t, maxs), offsetof(colbrushf_t, markframe),
+		offsetof(colbrushf_t, supercontents), offsetof(colbrushf_t, numplanes), offsetof(colbrushf_t, planes),
+		offsetof(colbrushf_t, numedgedirs), offsetof(colbrushf_t, edgedirs), offsetof(colbrushf_t, numpoints),
+		offsetof(colbrushf_t, points), offsetof(colbrushf_t, numtriangles), offsetof(colbrushf_t, elements),
+		offsetof(colbrushf_t, texture), offsetof(colbrushf_t, q3surfaceflags), offsetof(colbrushf_t, isaabb), offsetof(colbrushf_t, hasaabbplanes),
+		sizeof(colboxbrushf_t), offsetof(colboxbrushf_t, points), offsetof(colboxbrushf_t, edgedirs), offsetof(colboxbrushf_t, planes),
+		offsetof(colboxbrushf_t, brush), offsetof(texture_t, currentmaterialflags),
+		offsetof(model_t, TraceBox), offsetof(model_t, TraceBrush), offsetof(model_t, TraceLine), offsetof(model_t, TracePoint),
+		offsetof(model_t, TraceLineAgainstSurfaces),
 	};
 
 	memcpy(out, layout, sizeof(layout));

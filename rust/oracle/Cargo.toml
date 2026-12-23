@@ -9,6 +9,7 @@ publish = false
 build = "build.rs"
 
 [dependencies]
+dp-collision = { path = "../crates/dp-collision" }
 dp-ffi = { path = "../crates/dp-ffi" }
 dp-geometry = { path = "../crates/dp-geometry" }
 dp-math = { path = "../crates/dp-math" }

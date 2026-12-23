@@ -6,15 +6,17 @@ Last updated: 2026-12-23
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
 | 2. Engine services | All 9 files migrated, C is still the default |
-| 3 to 8 | Not started |
+| 3. Collision and world | 1 of 3 parts migrated: `collision.c`. Missing are `world.c` and the traces in `model_brush.c` |
+| 4 to 8 | Not started |
 
-19 of 118 C files have a Rust replacement: 8,800 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+20 of 118 C files have a Rust replacement: 10,336 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
 ## Migrated files
 
 | File | Comparison with the C file | Speed against C | Default |
 |---|---|---|---|
 | `bih.c` | Bit-identical trees for 5,000 random sets of up to 2,000 leafs, and the same results in the same order for 175,000 searches | Building 2% faster, searches 2 to 9% slower | C |
+| `collision.c` | Bit-identical brushes for 20,000 random sets of planes and bit-identical results for over 1,000,000 random traces against brushes, triangles and models, with different settings; the same traces found in the cache over 3,000 frames | Boxes against brushes 12 to 16% faster, points 35 to 43%, lines equal, meshes about 20% faster, what a trace costs besides that about 40% faster; boxes against triangles about 7% slower | C |
 | `com_crc16.c` | Equal for all two-byte inputs, lengths to 1 MiB, 170,000 packet sequence numbers | 22% faster from 1 KiB; 3% slower for case-insensitive 16-byte names | C |
 | `com_ents.c` | Same bytes in the whole history and in every fetched frame for 12,000 lookups in 3,000 random histories, including full ones and ones that wrap around | Fetching a frame equal | C |
 | `com_ents4.c` | Same states, results, messages and number of memory blocks over 2,000 random sequences of 60 commits, acknowledgements, lookups and resets | Committing and acknowledging 200 entities 4% faster | C |
@@ -44,6 +46,9 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are kept wherever that is safe.
 
+- 5 functions of `collision.c` don't exist in the Rust build: `Collision_BoundingBoxOfBrushTraceSegment`, `Collision_Cache_Init`, `Collision_CalcPlanesForTriangleBrushFloat`, `Collision_ClipTrace_Line_Sphere` and `Collision_PointInsideBrushFloat`. Nothing else calls them. Neither does the memory pool `collision_mempool`: the cache for traces uses Rust's memory, so `memlist` doesn't show it.
+- `Collision_NewBrushFromPlanes` without corners gives a box around the origin. In C it can read whatever is behind the brush.
+- The number of traces that `r_speeds 1` shows is only counted on 64-bit machines.
 - `mdfour_begin`, `mdfour_update` and `mdfour_result` don't exist in the Rust build. Nothing calls them.
 - Negative lengths count as zero. In C they read or write out of bounds.
 - `CRC_Block_CaseInsensitive` only lowers ASCII letters. The C file follows the process locale, which the engine never sets.
@@ -88,10 +93,11 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `BoxOnPlaneSide`: about 0.3 nanoseconds more per call. It runs many times per frame, for what is in view, so 100,000 calls cost 0.03 milliseconds more. An earlier version of this page said 3 to 8% slower; repeated runs of the same code show 10 to 14% on a quiet machine.
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 - `u8_tolower` and `u8_toupper`: about 2 nanoseconds more per letter beyond ASCII. The C version is a list of all 2,084 letters, the Rust one looks for the range that a letter is in. Only QuakeC uses them, to convert text.
+- `u8_strlen`: single runs are up to 22% slower, but repeated ones give between 1% faster and 18% slower for the same code. The machine is shared, so this counts as equal.
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 and 2 are complete. Next is stage 3, collision and world, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 and 2 are complete. In stage 3, `world.c` is next, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 
