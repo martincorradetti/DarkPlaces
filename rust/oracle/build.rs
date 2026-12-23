@@ -256,6 +256,14 @@ const FILES: &[(&str, &[&str])] = &[
         &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],
     ),
     (
+        "meshqueue.c",
+        &[
+            "R_MeshQueue_BeginScene",
+            "R_MeshQueue_AddTransparent",
+            "R_MeshQueue_RenderTransparent",
+        ],
+    ),
+    (
         "mod_skeletal_animatevertices_generic.c",
         &["Mod_Skeletal_AnimateVertices_Generic"],
     ),

@@ -41,6 +41,8 @@ pub mod mathlib;
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
+#[cfg(feature = "meshqueue")]
+pub mod meshqueue;
 #[cfg(any(
     feature = "com_msg",
     feature = "protocol",

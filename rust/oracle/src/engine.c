@@ -7,6 +7,7 @@
 #include "utf8lib.h"
 #include "model_shared.h"
 #include "image.h"
+#include "meshqueue.h"
 #include <ctype.h>
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
@@ -672,4 +673,52 @@ void R_RegisterModule(const char *name, void(*start)(void), void(*shutdown)(void
 void oracle_start_module(void)
 {
 	start_module();
+}
+
+// For meshqueue.c.
+
+cvar_t r_transparent_useplanardistance;
+cvar_t r_transparent_sortarraysize;
+cvar_t r_transparent_sortmindist;
+cvar_t r_transparent_sortmaxdist;
+
+void Cvar_SetValueQuick(cvar_t *variable, float value)
+{
+	Con_Printf("%s to %f\n", variable == &r_transparent_sortarraysize ? "size" : variable == &r_transparent_sortmindist ? "nearest" : "farthest", value);
+	oracle_change_setting(variable, value);
+}
+
+void oracle_set_sorting(int planar, int size, int nearest, int farthest)
+{
+	oracle_change_setting(&r_transparent_useplanardistance, planar);
+	oracle_change_setting(&r_transparent_sortarraysize, size);
+	oracle_change_setting(&r_transparent_sortmindist, nearest);
+	oracle_change_setting(&r_transparent_sortmaxdist, farthest);
+}
+
+void oracle_set_view(const float *origin, const float *forward)
+{
+	VectorCopy(origin, r_refdef.view.origin);
+	VectorCopy(forward, r_refdef.view.forward);
+}
+
+// Calls a function that may leave with Host_Error. Returns whether it did.
+qbool oracle_catch_call(void (*call)(void))
+{
+	if (setjmp(abortframe))
+		return true;
+	call();
+	return false;
+}
+
+size_t oracle_queue_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(r_refdef_t, view.origin), offsetof(r_refdef_t, view.forward), MESHQUEUE_TRANSPARENT_BATCHSIZE,
+		TRANSPARENTSORT_SKY, TRANSPARENTSORT_DISTANCE, TRANSPARENTSORT_HUD, sizeof(dptransparentsortcategory_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

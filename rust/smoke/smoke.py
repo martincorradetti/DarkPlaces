@@ -9,10 +9,11 @@ Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
 some in the colours of a player. Archives in two formats have more pictures, for a
-sprite, for text, and for a map of Half-Life that is drawn as an object. Then the
-client finds what the lights reach a second time, through the portals between the
-rooms. At last it joins the map again with each of the old protocols, and sees
-worms that differ from what it was told when it joined.
+sprite, for text, and for a map of Half-Life that is drawn as an object. Boards that
+one can see through have to be drawn in the right order. Then the client finds what
+the lights reach a second time, through the portals between the rooms. At last it
+joins the map again with each of the old protocols, and sees worms that differ from
+what it was told when it joined.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in

@@ -59,7 +59,6 @@ OBJ_COMMON= \
 	keys.o \
 	lhnet.o \
 	libcurl.o \
-	meshqueue.o \
 	model_alias.o \
 	model_brush.o \
 	model_shared.o \

@@ -21,6 +21,7 @@ mod hmac;
 mod mathlib;
 mod matrixlib;
 mod mdfour;
+mod meshqueue;
 mod mod_skeletal;
 mod palette;
 mod polygon;
@@ -87,6 +88,7 @@ fn main() {
     mathlib::run(&bench);
     matrixlib::run(&bench);
     mdfour::run(&bench);
+    meshqueue::run(&bench);
     mod_skeletal::run(&bench);
     palette::run(&bench);
     polygon::run(&bench);

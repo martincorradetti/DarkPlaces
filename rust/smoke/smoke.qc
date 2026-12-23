@@ -32,7 +32,7 @@ void end_sys_globals;
 void end_sys_fields;
 .entity chain;
 .float number;
-.float colormap;
+.float colormap, alpha;
 
 void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
@@ -328,7 +328,7 @@ void() worms =
 };
 
 // Shows a picture close to where the client is.
-void(string file, float right, float up, float colors) show =
+entity(string file, float right, float up, float colors) show =
 {
 	local entity thing;
 	thing = spawn();
@@ -339,16 +339,32 @@ void(string file, float right, float up, float colors) show =
 	if (file == "maps/squares.bsp")
 		thing.angles = '0 45 0'; // across the view of the client
 	setorigin(thing, '-520 -520 235' + '0.7 -0.7 0' * right + '0 0 1' * up);
+	return thing;
 };
 
 void() pictures =
 {
+	local entity thing;
+	local float i;
+	// See-through ones that partly cover each other, so that their order matters. The
+	// nearest isn't the first or last.
+	for (i = 0; i < 4; i = i + 1)
+	{
+		thing = show("progs/board.mdl", 60 + 8 * i, 12 - 6 * i, 0);
+		thing.alpha = 0.5;
+		if (i == 1)
+			setorigin(thing, thing.origin - '10 10 0');
+		else
+			setorigin(thing, thing.origin + '5 5 0' * i);
+	}
 	show("progs/board.mdl", 0, -55, 0);
 	show("progs/board.mdl", 32, -55, 1024 + 5 * 16 + 11); // shirt and pants
 	show("progs/sprite.spr", 60, -55, 0);
 	show("textures/smoke/sprite.spr", 80, -55, 0);
 	show("gfx/picture.spr", 100, -55, 0);
 	show("maps/squares.bsp", -55, -55, 0);
+	thing = show("maps/squares.bsp", -45, -75, 0); // several surfaces to see through
+	thing.alpha = 0.5;
 };
 
 void() ball_touch =

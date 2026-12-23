@@ -1185,6 +1185,36 @@ pub mod world {
     }
 }
 
+/// `meshqueue.c`
+pub mod meshqueue {
+    use super::*;
+    use dp_ffi::meshqueue::Draw;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_MeshQueue_BeginScene();
+        pub fn c_R_MeshQueue_AddTransparent(
+            category: c_int,
+            center: *const Vec3,
+            callback: Draw,
+            ent: *const c_void,
+            surfacenumber: c_int,
+            rtlight: *const c_void,
+        );
+        pub fn c_R_MeshQueue_RenderTransparent();
+        /// Changes the settings `r_transparent_*`, for both versions.
+        pub fn oracle_set_sorting(planar: c_int, size: c_int, nearest: c_int, farthest: c_int);
+        /// Changes the place and direction of the viewer, for both versions.
+        pub fn oracle_set_view(origin: *const Vec3, forward: *const Vec3);
+        /// Calls a function. Returns whether it raised `Host_Error`.
+        pub fn oracle_catch_call(call: unsafe extern "C" fn()) -> bool;
+        /// Leaves the function that [`oracle_catch_call`] called.
+        pub fn Host_Error(error: *const c_char, ...) -> !;
+        /// Offsets and constants from the C headers. Returns how many.
+        pub fn oracle_queue_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// Files, the program's arguments and settings, made up by a test.
 pub mod files {
     use super::*;
