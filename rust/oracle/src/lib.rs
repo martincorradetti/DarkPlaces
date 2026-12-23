@@ -949,6 +949,37 @@ pub mod protocol {
     }
 }
 
+/// `sv_ents_nq.c`
+pub mod sv_ents_nq {
+    use super::*;
+    use dp_ffi::message::Message;
+    use dp_ffi::program::Program;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrameQuake_WriteFrame(
+            msg: *mut Message,
+            maxsize: c_int,
+            numstates: c_int,
+            states: *const *const EntityState,
+        ) -> bool;
+
+        /// Makes a program from `oracle_program` the one of the server, for all threads.
+        pub fn oracle_use_program(program: *const Program);
+        /// Sets the function `SendEntity`, the class (0, 1 or 9) and the baseline of an
+        /// entity in the server's program.
+        pub fn oracle_set_entity(
+            number: c_int,
+            send: c_int,
+            class: c_int,
+            baseline: *const EntityState,
+        );
+        /// Which program is the server's, and more places in programs and entities.
+        /// Returns how many.
+        pub fn oracle_server_program_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `svbsp.c`
 pub mod svbsp {
     use super::*;

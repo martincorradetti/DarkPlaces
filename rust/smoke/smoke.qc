@@ -27,6 +27,8 @@ void end_sys_globals;
 .vector view_ofs, v_angle;
 .float fixangle, health;
 .float frame, frame2, lerpfrac;
+.float skin, effects, colormap, alpha, scale, glow_size, glow_color, glow_trail;
+.vector colormod;
 void end_sys_fields;
 .entity chain;
 .float number;
@@ -355,6 +357,80 @@ string(float round) protocol_name =
 };
 
 float round; // 0 for the first time
+entity exhibits; // the first in a list
+.entity next_exhibit;
+
+// Things for the old protocols. The client learns about them when it joins.
+void() exhibition =
+{
+	local float i;
+	local entity thing;
+	precache_model("progs/worm.iqm");
+	for (i = 0; i < 260; i = i + 1)
+	{
+		thing = spawn(); // so that the last ones have numbers over 255
+		if (i < 6)
+			thing.number = i + 1;
+		else if (i >= 254)
+			thing.number = i - 247;
+		if (thing.number)
+		{
+			thing.classname = "exhibit";
+			setmodel(thing, "progs/worm.iqm");
+			thing.frame = 1;
+			setorigin(thing, '-450 -582 124' + thing.number * '10 22 -4');
+			thing.next_exhibit = exhibits;
+			exhibits = thing;
+		}
+	}
+};
+
+// Changes one of them in its own way, which the client gets as the difference.
+void(entity thing) rearrange =
+{
+	local float which;
+	which = thing.number;
+	if (which == 1)
+		return;
+	thing.frame = 2;
+	if (which == 2)
+		thing.alpha = 0.5;
+	if (which == 3)
+		thing.scale = 0.5;
+	if (which == 4)
+		thing.colormod = '1 0.3 0.1';
+	if (which == 5)
+		thing.effects = 512; // EF_FULLBRIGHT
+	if (which == 6)
+	{
+		thing.effects = 32 + 8192; // EF_ADDITIVE and EF_NODEPTHTEST
+		thing.alpha = 0.3;
+	}
+	if (which == 7)
+		thing.angles = '30 45 -60';
+	if (which == 8)
+		setorigin(thing, thing.origin + '-20.5 30.25 -10.125');
+	if (which == 9)
+	{
+		thing.colormap = 1024 + 16 * 4 + 13;
+		thing.skin = 3;
+	}
+	if (which == 10)
+	{
+		thing.glow_size = 200;
+		thing.glow_color = 100;
+	}
+	if (which == 11)
+	{
+		thing.glow_trail = 1;
+		thing.effects = 4096; // EF_NOSHADOW
+	}
+	if (which == 12)
+	{
+		thing.movetype = 4; // MOVETYPE_STEP, which is a flag
+		thing.angles_y = 100;
+	}
+};
 
 void(float next) begin_round =
 {
@@ -369,6 +445,7 @@ void() worldspawn =
 	{
 		print("SMOKE round ", ftos(round), "\n");
 		total_monsters = 300;
+		exhibition();
 		return;
 	}
 	print("SMOKE map ", mapname, "\n");
@@ -425,17 +502,21 @@ void() PutClientInServer =
 // What the player does in the later rounds.
 void() later_round =
 {
+	local entity thing;
 	shot = shot + 1;
 	if (shot == 3)
 	{
 		total_monsters = 300 + round; // the client gets this as a stat
-		localcmd("status\n");
+		localcmd("status; developer_networkentities 2\n");
+		for (thing = exhibits; thing; thing = thing.next_exhibit)
+			rearrange(thing);
 	}
 	// There are several of these for each picture that the client draws.
 	if (shot == 35)
 		localcmd("screenshot ", protocol_name(round), ".tga\n");
 	if (shot == 50)
 	{
+		localcmd("developer_networkentities 0\n");
 		if (protocol_name(round + 1) != "")
 			begin_round(round + 1);
 		else

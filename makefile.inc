@@ -84,7 +84,6 @@ OBJ_COMMON= \
 	sv_ents4.o \
 	sv_ents5.o \
 	sv_ents_csqc.o \
-	sv_ents_nq.o \
 	sv_main.o \
 	sv_move.o \
 	sv_phys.o \

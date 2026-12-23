@@ -296,6 +296,7 @@ const FILES: &[(&str, &[&str])] = &[
             "Protocol_WriteStatsReliable",
         ],
     ),
+    ("sv_ents_nq.c", &["EntityFrameQuake_WriteFrame"]),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
         "utf8lib.c",

@@ -9,7 +9,8 @@ Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. A worm with four bones
 exercises the skeletal animation. Then the client finds what the lights reach a
 second time, through the portals between the rooms. At last it joins the map again
-with each of the old protocols.
+with each of the old protocols, and sees worms that differ from what it was told
+when it joined.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
@@ -342,6 +343,18 @@ def free_port():
         return sock.getsockname()[1]
 
 
+def new_lines(lines):
+    """Leaves out what was already said since the last round."""
+    known, new = set(), []
+    for line in lines:
+        if line.startswith("SMOKE round "):
+            known.clear()
+        if line not in known:
+            known.add(line)
+            new.append(line)
+    return new
+
+
 def run(binary, gamedir, client):
     port = free_port()
     log = gamedir / "smoke.log"
@@ -409,12 +422,13 @@ def run(binary, gamedir, client):
         fail("accepted an rcon command signed with the wrong password")
     lines = [line for line in text.splitlines()
              if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ", "DP8 ", "protocol: ",
-                                 "Server protocol is ")) or "Collision_NewBrush" in line]
+                                 "Server protocol is ", "sent entity ")) or "Collision_NewBrush" in line]
     # How many frames run before the engine quits varies, so stop at "done". The client
     # goes on with other protocols then, after a list of all of them.
     done = lines.index("SMOKE done") + 1
     later = next((i for i, line in enumerate(lines) if line.startswith("DP8 ")), len(lines))
-    lines = lines[:done] + lines[later:]
+    # They tell about each entity in each frame, so only keep what is new.
+    lines = lines[:done] + new_lines(lines[later:])
     if client:
         lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch", "server areagrid "))]
     return lines

@@ -37,7 +37,7 @@ pub mod mathlib;
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
-#[cfg(any(feature = "com_msg", feature = "protocol"))]
+#[cfg(any(feature = "com_msg", feature = "protocol", feature = "sv_ents_nq"))]
 pub mod message;
 #[cfg(any(
     feature = "mod_skeletal_animatevertices_generic",
@@ -59,12 +59,14 @@ pub mod model;
 pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
-#[cfg(feature = "world")]
+#[cfg(any(feature = "sv_ents_nq", feature = "world"))]
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
-#[cfg(feature = "protocol")]
+#[cfg(any(feature = "protocol", feature = "sv_ents_nq"))]
 pub mod server;
+#[cfg(feature = "sv_ents_nq")]
+pub mod sv_ents_nq;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]

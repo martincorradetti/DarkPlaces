@@ -468,3 +468,47 @@ size_t oracle_server_layout(size_t *out)
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
 }
+
+// For sv_ents_nq.c: the program of the server.
+
+prvm_prog_t prvm_prog_list[PRVM_PROG_MAX];
+
+const char *PRVM_GetString(prvm_prog_t *prog, int num)
+{
+	return num >= 0 && num < prog->stringssize ? prog->strings + num : "";
+}
+
+// Makes a program the one of the server. Its entities get a function, a class and a baseline.
+void oracle_use_program(const prvm_prog_t *prog)
+{
+	static char strings[] = "\0monster\0door";
+	prvm_prog_t *server = &prvm_prog_list[PRVM_PROG_SERVER];
+
+	*server = *prog;
+	server->strings = strings;
+	server->stringssize = sizeof(strings);
+	server->fieldoffsets.SendEntity = 0;
+	server->fieldoffsets.classname = 1;
+}
+
+void oracle_set_entity(int number, int send, int classname, const entity_state_t *baseline)
+{
+	prvm_prog_t *prog = SVVM_prog;
+	prvm_edict_t *edict = prog->edicts + number;
+
+	PRVM_serveredictfunction(edict, SendEntity) = send;
+	PRVM_serveredictstring(edict, classname) = classname;
+	edict->priv.server->baseline = *baseline;
+}
+
+size_t oracle_server_program_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		PRVM_PROG_SERVER, offsetof(prvm_prog_t, fieldoffsets.SendEntity), offsetof(prvm_prog_t, fieldoffsets.classname),
+		offsetof(edict_engineprivate_t, baseline),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}

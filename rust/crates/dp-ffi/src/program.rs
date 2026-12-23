@@ -8,7 +8,11 @@
 
 use core::ffi::{c_char, c_int, c_ushort, c_void};
 
-use dp_math::vector::Vec3;
+use dp_net::entity::EntityState;
+
+use crate::engine;
+
+type Vec3 = [f32; 3];
 
 const STACK: usize = 1024;
 const LOCALS: usize = 16384;
@@ -109,6 +113,10 @@ pub struct Program {
 /// `prvm_offsets.h`.
 #[derive(Clone, Copy, Debug)]
 pub enum Field {
+    /// The function that sends the entity, for clients with a program of their own.
+    SendEntity = 0,
+    /// What kind of entity it is.
+    ClassName = 46,
     /// How others collide with the entity.
     Solid = 162,
 }
@@ -161,4 +169,65 @@ pub struct Private {
     /// Its box when it was put into the grid.
     pub mins: Vec3,
     pub maxs: Vec3,
+    /// What clients of old protocols know about it since they joined.
+    pub baseline: EntityState,
+}
+
+unsafe extern "C" {
+    /// `prvm_prog_list`, the programs of the server, the client and the menu. The first
+    /// is the server's.
+    static mut prvm_prog_list: Program;
+    /// The text that belongs to a string in QuakeC.
+    fn PRVM_GetString(program: *mut Program, string: c_int) -> *const c_char;
+}
+
+/// The server's program.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+pub(crate) fn server_program() -> *mut Program {
+    &raw mut prvm_prog_list
+}
+
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+impl Program {
+    /// The number in a field of an entity that has a type other than `float`. If the
+    /// program doesn't have the field, prints a message and gives 0, but the engine adds
+    /// all fields it knows.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded, and `entity` one of its entities.
+    pub(crate) unsafe fn integer(program: *mut Self, entity: *mut Entity, field: Field) -> c_int {
+        // SAFETY: the caller guarantees this, and the engine sets the places of all fields.
+        unsafe {
+            let place = (*program).fields[field as usize];
+            if place < 0 {
+                engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!());
+                return 0;
+            }
+            (*entity).fields.cast::<c_int>().add(place as usize).read()
+        }
+    }
+
+    /// Prints that an entity was sent, for `developer_networkentities 2`.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded and have this entity.
+    pub(crate) unsafe fn report_update(program: *mut Self, number: u16, size: c_int, flags: c_int) {
+        // SAFETY: the caller guarantees this, and the format fits the arguments.
+        unsafe {
+            let entity = (*program).entities.add(number.into());
+            let class = match Self::integer(program, entity, Field::ClassName) {
+                0 => c"(no classname)".as_ptr(),
+                class => PRVM_GetString(program, class),
+            };
+            engine::Con_Printf(
+                c"sent entity update of size %u for %d classname %s flags %d\n".as_ptr(),
+                size,
+                c_int::from(number),
+                class,
+                flags,
+            );
+        }
+    }
 }
