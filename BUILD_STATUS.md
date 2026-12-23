@@ -15,20 +15,21 @@ Results for each push are on the [Actions page](https://github.com/martincorrade
 | Linked | Server and client link, without the replaced C files | That they start |
 | Equivalent | Each Rust function returns the same as the C function, bit for bit for floating point, on the tested inputs | That the engine calls it correctly |
 | Run | The engine loads a map and behaves the same in both configurations | That real games work: the map is generated and small |
+| Demos | The same demos, on a generated map and in LibreQuake, give the same state, collisions and messages in every frame, bit for bit, without needing more memory | Anything the demos don't reach, see below |
 
 ## Platforms
 
-| Platform | `DP_RUST` | Compiled | Linked | Equivalent | Server run | Client run |
-|---|---|---|---|---|---|---|
-| Linux x86-64, GCC 13 | disabled | yes | yes | reference | yes | yes, software OpenGL |
-| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot |
-| Windows x86-64, MSYS2 UCRT64, GCC 16 | disabled | yes | yes | reference | yes | yes, software OpenGL |
-| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot |
-| Windows x86-64, cross-compiled on Linux with MinGW | both | yes | yes | not run | not run | not run |
-| Windows, Visual Studio project | disabled | not tried | | | | |
-| | enabled | not supported | | | | |
-| macOS, WebAssembly, 32-bit, ARM | both | not tried | | | | |
-| BSD | both | no, see below | | | | |
+| Platform | `DP_RUST` | Compiled | Linked | Equivalent | Server run | Client run | Demos |
+|---|---|---|---|---|---|---|---|
+| Linux x86-64, GCC 13 | disabled | yes | yes | reference | yes | yes, software OpenGL | yes, reference |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot | yes, identical |
+| Windows x86-64, MSYS2 UCRT64, GCC 16 | disabled | yes | yes | reference | yes | yes, software OpenGL | not run |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot | not run |
+| Windows x86-64, cross-compiled on Linux with MinGW | both | yes | yes | not run | not run | not run | not run |
+| Windows, Visual Studio project | disabled | not tried | | | | | |
+| | enabled | not supported | | | | | |
+| macOS, WebAssembly, 32-bit, ARM | both | not tried | | | | | |
+| BSD | both | no, see below | | | | | |
 
 The first two platforms are checked on every push, always from a fresh checkout and without caches. The cross-compiled build was checked by hand on 2026-12-22.
 
@@ -65,9 +66,23 @@ Written by `rust/tools/verify.py --write-status`.
 
 The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
 
-It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
+The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-Not covered by any test: sound, input, menus, demos, saved games, network play between two machines, real graphics drivers.
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose:
+
+| C file | Fault | Noticed by the demos |
+|---|---|---|
+| `bih.c` | Boxes of the tree up to 32 units too small | Yes, traces miss walls. Not noticed with 1 unit |
+| `com_crc16.c` | Wrong start value | Yes, the first message to the player differs |
+| `com_infostring.c` | Values cut off after 8 characters, or a key found by its first letters | No |
+| `curves.c` | Coarser curves | Yes, traces give other answers |
+| `mdfour.c` | Wrong constant | No, the demos don't use MD4 |
+| `polygon.c` | Another order of rounding in one formula | Yes, the distance of a plane deviates by 4.5e-13 |
+| `svbsp.c` | Wrong tolerance | No, it only changes how lights are precomputed |
+
+What it doesn't notice is left to the differential tests and the runtime test.
+
+Not covered by any test: sound, menus, live keyboard and mouse input, saved games, network play between two machines, real graphics drivers.
 
 ## Unresolved issues
 

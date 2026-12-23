@@ -25,15 +25,17 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map in the dedicated server and the client. |
+| `difftest` | Plays the same demos in both builds and compares every frame, see [its README](difftest/README.md). |
 | `docs`, `tools` | Roadmap, progress, the analysis of the C code, and the scripts that generate its tables. |
 
 ## Checks
 
     rust/tools/verify.py
 
-runs everything on Linux in about two minutes: consistent file lists, Rust lints
+runs everything on Linux in about four minutes: consistent file lists, Rust lints
 and unit tests, compiling and linking both configurations, comparison with the
-original C functions, running both, a clean build, and benchmarks. Name checks to
+original C functions, running both, playing the same demos in both, a clean
+build, and benchmarks. The first time it downloads a free game of 115 MB. Name checks to
 run only those, for example `verify.py compile link`. It needs `libsdl2-dev`,
 `libjpeg-dev`, `fteqcc`, `xvfb` and Mesa's software OpenGL.
 
@@ -53,9 +55,14 @@ fix that first.
 3. Add the C file to `oracle/build.rs`, with comparison tests that demand
    identical results, bit for bit for floating point, and benchmarks.
 4. Make sure the map or the server program in `smoke` uses the code. Break the
-   Rust version on purpose once, to see that the tests notice.
+   Rust version on purpose once, to see that the tests notice. Run `verify.py
+   link demos` on the broken version too, and note in `BUILD_STATUS.md` whether
+   the demos noticed.
 5. `git add` new files, then run `rust/tools/verify.py --write-status`. Every
-   check has to pass. Explain any benchmark that is over 10% slower.
+   check has to pass. Explain any benchmark that is over 10% slower, and any
+   demo with frames that much slower. If `demos` finds a difference, it prints
+   the first frame, field and collision trace that differ. Fix the Rust version
+   rather than accepting the deviation.
 6. Update the tables in `BUILD_STATUS.md` and `docs/PROGRESS.md`.
 7. Commit the file on its own, push, and wait until GitHub's checks pass before
    starting the next one.

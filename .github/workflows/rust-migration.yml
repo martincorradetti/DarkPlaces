@@ -1,7 +1,7 @@
 # Every job starts from a fresh checkout, without caches, so each push is also a
 # clean build. The job names say what a green tick means: "Compile and link"
 # says nothing about behaviour, "Equivalence" compares functions in isolation,
-# and "Runtime" runs the engine. rust/tools/verify.py does the same locally.
+# and "Runtime" runs the engine, on a small map and on demos. rust/tools/verify.py does the same locally.
 name: Rust migration
 
 on:
@@ -88,9 +88,21 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 1024x768x24" python3 rust/smoke/smoke.py --client --screenshots screenshots \
             linux-disabled/darkplaces-sdl linux-enabled/darkplaces-sdl
+      - name: Same demos in both builds
+        run: |
+          xvfb-run -a -s "-screen 0 640x480x24" python3 rust/difftest/difftest.py \
+            --server linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated \
+            --client linux-disabled/darkplaces-sdl linux-enabled/darkplaces-sdl \
+            --librequake librequake --report "$GITHUB_STEP_SUMMARY"
       # fteqcc isn't packaged for Windows, so the Windows job gets its data here.
       - name: Write game data
-        run: python3 rust/smoke/smoke.py --write-data smoke-data
+        run: |
+          python3 rust/smoke/smoke.py --write-data smoke-data
+          python3 rust/difftest/difftest.py --write-data arena-data
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arena-data
+          path: arena-data
       - uses: actions/upload-artifact@v7
         with:
           name: smoke-data
@@ -175,7 +187,7 @@ jobs:
             mingw-w64-ucrt-x86_64-mesa
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{windows-*,smoke-data}'
+          pattern: '{windows-*,smoke-data,arena-data}'
       - name: Dedicated server
         run: |
           python rust/smoke/smoke.py --data smoke-data \
@@ -187,6 +199,13 @@ jobs:
           done
           GALLIUM_DRIVER=llvmpipe python rust/smoke/smoke.py --client --data smoke-data --screenshots screenshots \
             windows-disabled/darkplaces-sdl.exe windows-enabled/darkplaces-sdl.exe
+      - name: Same demos in both builds
+        run: |
+          GALLIUM_DRIVER=llvmpipe python rust/difftest/difftest.py --data arena-data \
+            --server windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated.exe \
+            --client windows-disabled/darkplaces-sdl.exe windows-enabled/darkplaces-sdl.exe \
+            --librequake librequake --report demos.md
+          cat demos.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
