@@ -775,3 +775,102 @@ size_t oracle_sound_layout(size_t *out)
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
 }
+
+// For mixing sounds. All of this is the same for all threads.
+
+client_state_t cl;
+channel_t channels[MAX_CHANNELS];
+unsigned int total_channels;
+static snd_ringbuffer_t renderbuffer;
+snd_ringbuffer_t *snd_renderbuffer = &renderbuffer;
+extern speakerlayout_t snd_speakerlayout;
+speakerlayout_t snd_speakerlayout;
+qbool snd_usethreadedmixing;
+extern cvar_t snd_softclip;
+cvar_t snd_softclip;
+cvar_t snd_waterfx;
+static unsigned int stopped_channels[64], stopped;
+static portable_sampleframe_t captured_frames[PAINTBUFFER_SIZE * 8];
+static size_t captured;
+
+#include "../../bridge.c"
+
+channel_t *oracle_channels(unsigned int count)
+{
+	total_channels = count;
+	return channels;
+}
+
+void oracle_set_output(const snd_format_t *format, const speakerlayout_t *layout)
+{
+	renderbuffer.format = *format;
+	snd_speakerlayout = *layout;
+}
+
+void oracle_set_effects(int softclip, float waterfx, qbool threaded, qbool capture)
+{
+	snd_softclip.integer = softclip;
+	snd_waterfx.value = waterfx;
+	snd_usethreadedmixing = threaded;
+	cls.capturevideo.active = capture;
+}
+
+void oracle_set_underwater(qbool underwater, double frametime)
+{
+	cl.view_underwater = underwater;
+	cl.realframetime = frametime;
+}
+
+qbool S_LoadSound(sfx_t *sfx, qbool complain)
+{
+	return sfx->fetcher != NULL && complain;
+}
+
+void S_StopChannel(unsigned int channel_ind, qbool lockmutex, qbool freesfx)
+{
+	if (lockmutex || freesfx || stopped >= 64)
+		abort();
+	stopped_channels[stopped++] = channel_ind;
+	channels[channel_ind].sfx = NULL;
+}
+
+// The channels that were stopped since the last call.
+unsigned int oracle_stopped(unsigned int *out)
+{
+	unsigned int count = stopped;
+
+	memcpy(out, stopped_channels, count * sizeof(*out));
+	stopped = 0;
+	return count;
+}
+
+void SCR_CaptureVideo_SoundFrame(const portable_sampleframe_t *paintbuffer, size_t length)
+{
+	if (captured + length > sizeof(captured_frames) / sizeof(captured_frames[0]))
+		abort();
+	memcpy(captured_frames + captured, paintbuffer, length * sizeof(*paintbuffer));
+	captured += length;
+}
+
+// The sound of the video since the last call.
+const portable_sampleframe_t *oracle_captured(size_t *length)
+{
+	*length = captured;
+	captured = 0;
+	return captured_frames;
+}
+
+size_t oracle_mixer_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		PAINTBUFFER_SIZE, sizeof(portable_sampleframe_t), offsetof(snd_ringbuffer_t, format),
+		sizeof(listener_t), offsetof(listener_t, channel_unswapped), offsetof(listener_t, yawangle),
+		offsetof(listener_t, dotscale), offsetof(listener_t, dotbias), offsetof(listener_t, ambientvolume),
+		sizeof(speakerlayout_t), offsetof(speakerlayout_t, name), offsetof(speakerlayout_t, channels),
+		offsetof(speakerlayout_t, listeners),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}

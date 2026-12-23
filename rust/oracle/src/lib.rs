@@ -1327,6 +1327,44 @@ pub mod sound {
     }
 }
 
+/// `snd_mix.c`. Its functions, and what they work on, are the same for all threads.
+pub mod mixer {
+    use super::*;
+    use dp_ffi::sound::{Channel, Format, SpeakerLayout};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_S_SetUnderwaterIntensity();
+        pub fn c_S_MixToBuffer(stream: *mut c_void, bufferframes: c_uint);
+
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_mixer_layout(out: *mut usize) -> usize;
+        /// The channels, after changing how many there are.
+        pub fn oracle_channels(count: c_uint) -> *mut Channel;
+        /// What the sound card wants, and where the speakers are.
+        pub fn oracle_set_output(format: *const Format, layout: *const SpeakerLayout);
+        /// Settings, whether the audio library's thread mixes, and whether a video is
+        /// being recorded.
+        pub fn oracle_set_effects(softclip: c_int, waterfx: f32, threaded: bool, capture: bool);
+        /// Whether the player is under water, and how long the last frame took.
+        pub fn oracle_set_underwater(underwater: bool, frametime: f64);
+        /// Writes which channels were stopped since the last call, at most 64.
+        pub fn oracle_stopped(out: *mut c_uint) -> c_uint;
+        /// The sound of the video since the last call.
+        pub fn oracle_captured(length: *mut usize) -> *const [f32; 8];
+    }
+
+    /// The speakers that the engine uses for a number of channels.
+    pub fn speakers(channels: usize) -> SpeakerLayout {
+        // SAFETY: only numbers and pointers.
+        let mut layout: SpeakerLayout = unsafe { core::mem::zeroed() };
+        layout.channels = channels as c_uint;
+        for (i, speaker) in layout.listeners.iter_mut().take(channels).enumerate() {
+            speaker.channel_unswapped = i as c_int;
+        }
+        layout
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

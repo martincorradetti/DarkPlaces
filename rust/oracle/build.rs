@@ -333,6 +333,7 @@ const FILES: &[(&str, &[&str])] = &[
             "Protocol_WriteStatsReliable",
         ],
     ),
+    ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
     ("sv_ents_nq.c", &["EntityFrameQuake_WriteFrame"]),
@@ -443,6 +444,8 @@ fn main() {
         .flag("-fPIC")
         .flag("-D_FILE_OFFSET_BITS=64")
         .flag("-D__KERNEL_STRICT_NAMES")
+        // As in the client, which is the only one that this matters for.
+        .flag("-DCONFIG_VIDEO_CAPTURE")
         .warnings(false);
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
         build.flag("-mno-avx");
@@ -452,6 +455,7 @@ fn main() {
     // the Rust side needs them, so ask for one of them from the start.
     let services = "src/engine.c";
     println!("cargo::rerun-if-changed={services}");
+    println!("cargo::rerun-if-changed=../bridge.c");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
 

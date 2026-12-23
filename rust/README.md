@@ -19,7 +19,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 
 | Path | Contents |
 | --- | --- |
-| `crates/dp-audio` | Reading WAV files. No `unsafe`, no dependencies. |
+| `crates/dp-audio` | Reading WAV files, mixing sounds. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
@@ -28,6 +28,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
+| `bridge.c` | Functions for Rust code that needs something from the client's large C structures. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map in the dedicated server and the client. |
 | `difftest` | Plays the same demos in both builds and compares every frame, see [its README](difftest/README.md). |

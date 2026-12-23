@@ -112,8 +112,67 @@ pub type GetSamples = unsafe extern "C" fn(
     outsamplesfloat: *mut f32,
 );
 
+/// `snd_ringbuffer_t`: what has been mixed and not played yet, up to its format.
+#[repr(C)]
+#[derive(Debug)]
+pub struct RenderBuffer {
+    /// What the sound card wants.
+    pub format: Format,
+}
+
+/// `listener_t`: a speaker.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Speaker {
+    /// Which one it is if none are swapped.
+    pub channel_unswapped: c_int,
+    /// Where it is.
+    pub yawangle: f32,
+    /// How much the direction of a sound matters.
+    pub dotscale: f32,
+    /// How much of each sound it gets.
+    pub dotbias: f32,
+    /// The volume of sounds without a place.
+    pub ambientvolume: f32,
+}
+
+/// `speakerlayout_t`: the speakers.
+#[repr(C)]
+#[derive(Debug)]
+pub struct SpeakerLayout {
+    /// A name for this layout.
+    pub name: *const c_char,
+    /// How many speakers there are.
+    pub channels: c_uint,
+    /// The speakers.
+    pub listeners: [Speaker; 8],
+}
+
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 unsafe extern "C" {
+    /// The sounds that are being played, [`total_channels`] of them.
+    pub(crate) static mut channels: [Channel; 0];
+    /// How many channels are in use. Some of them may have no sound.
+    pub(crate) static mut total_channels: c_uint;
+    /// What is given to the sound card.
+    pub(crate) static mut snd_renderbuffer: *mut RenderBuffer;
+    /// Where the speakers are.
+    pub(crate) static mut snd_speakerlayout: SpeakerLayout;
+    /// Whether the audio library's thread mixes.
+    pub(crate) static mut snd_usethreadedmixing: bool;
+    /// Whether to make sounds quieter that are too loud.
+    pub(crate) static snd_softclip: Setting;
+    /// How much sounds are muffled under water.
+    pub(crate) static snd_waterfx: Setting;
+    /// Loads a sound if that hasn't been tried yet. Returns whether it is loaded.
+    pub(crate) fn S_LoadSound(sfx: *mut Sfx, complain: bool) -> bool;
+    /// Stops a channel. Without `lockmutex`, the caller must have the lock.
+    pub(crate) fn S_StopChannel(channel_ind: c_uint, lockmutex: bool, freesfx: bool);
+    // These four are in `rust/bridge.c`.
+    pub(crate) fn Bridge_ViewUnderwater() -> bool;
+    pub(crate) fn Bridge_FrameTime() -> f64;
+    pub(crate) fn Bridge_CapturingVideo() -> bool;
+    pub(crate) fn Bridge_CaptureSound(frames: *const [f32; 8], length: usize);
     /// The memory pool for sounds.
     pub(crate) static snd_mempool: *mut c_void;
     /// How much to print about files that are loaded.
