@@ -301,6 +301,14 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "phys.c",
+        &[
+            "PHYS_TestEntityPosition",
+            "PHYS_UnstickEntityReturnOffset",
+            "PHYS_NudgeOutOfSolid",
+        ],
+    ),
+    (
         "polygon.c",
         &[
             "PolygonF_QuadForPlane",
@@ -460,6 +468,7 @@ fn main() {
     let services = "src/engine.c";
     println!("cargo::rerun-if-changed={services}");
     println!("cargo::rerun-if-changed=../bridge.c");
+    println!("cargo::rerun-if-changed=../bridge_phys.c");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
 

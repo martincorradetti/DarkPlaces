@@ -522,7 +522,7 @@ size_t oracle_server_program_layout(size_t *out)
 		offsetof(prvm_prog_t, fieldoffsets.flags), offsetof(prvm_prog_t, fieldoffsets.goalentity),
 		offsetof(prvm_prog_t, fieldoffsets.groundentity), offsetof(prvm_prog_t, fieldoffsets.ideal_yaw),
 		offsetof(prvm_prog_t, fieldoffsets.maxs), offsetof(prvm_prog_t, fieldoffsets.mins),
-		offsetof(prvm_prog_t, fieldoffsets.origin), offsetof(prvm_prog_t, globaloffsets),
+		offsetof(prvm_prog_t, fieldoffsets.origin), offsetof(prvm_prog_t, fieldoffsets.movetype), offsetof(prvm_prog_t, globaloffsets),
 		offsetof(prvm_prog_t, globaloffsets.self), offsetof(prvm_prog_t, globals), offsetof(prvm_prog_t, argc),
 		offsetof(prvm_prog_t, error_cmd), OFS_RETURN, OFS_PARM0,
 	};
@@ -888,9 +888,9 @@ cvar_t sv_stepheight;
 cvar_t sv_gameplayfix_nostepmoveonsteepslopes;
 extern cvar_t collision_extendmovelength; // of the original collision.c
 extern cvar_t replaced_extendmovelength __asm__("collision_extendmovelength"); // of its replacement
-static struct { unsigned int seed; unsigned int links; int surprises; qbool quiet; } landscape;
+static struct { unsigned int seed; unsigned int links; int surprises; qbool quiet; qbool worldonly; } landscape;
 
-#define WALKER_FIELDS 18
+#define WALKER_FIELDS 19
 #define WALKER_SELF 40
 
 static void walk_error(const char *format, ...)
@@ -934,6 +934,7 @@ prvm_prog_t *oracle_walkers(int count, prvm_vec_t *fields, prvm_vec_t *globals)
 	prog->fieldoffsets.mins = 11;
 	prog->fieldoffsets.origin = 14;
 	prog->fieldoffsets.yaw_speed = 17;
+	prog->fieldoffsets.movetype = 18;
 	for (i = 0; i < count; i++)
 	{
 		edicts[i].priv.server = priv + i;
@@ -967,6 +968,7 @@ void oracle_landscape(unsigned int seed, float stepheight, int nosteepslopes, in
 	int i;
 
 	landscape.seed = seed;
+	landscape.worldonly = false;
 	landscape.links = 0;
 	landscape.surprises = surprises;
 	landscape.quiet = quiet;
@@ -1001,7 +1003,8 @@ static double landscape_height(const double *point)
 {
 	static const double heights[8] = {0, 0, 0, 8, 16, 18.5, 70, -300};
 
-	return heights[landscape_cell(point) & 7];
+	// Some are parts of the map that can move.
+	return landscape.worldonly && landscape_cell(point) & 64 ? 0 : heights[landscape_cell(point) & 7];
 }
 
 static double landscape_ground(const double *point, const vec3_t mins, const vec3_t maxs)
@@ -1042,11 +1045,13 @@ trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, co
 	static const float normals[4] = {1, 0.75f, 0.5f, 0.25f};
 	trace_t trace;
 	double from[3], to[3], ground;
+	unsigned int cell;
 
 	if (!landscape.quiet)
 		Con_Printf("trace %a %a %a, %a %a %a, %a %a %a, %a %a %a, %i %i %x %i %i %a\n",
 			start[0], start[1], start[2], mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], end[0], end[1], end[2],
 			type, (int)(passedict - SVVM_prog->edicts), hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+	landscape.worldonly = type == MOVE_WORLDONLY;
 	VectorCopy(start, from);
 	VectorCopy(end, to);
 	memset(&trace, 0, sizeof(trace));
@@ -1054,9 +1059,19 @@ trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, co
 	VectorCopy(to, trace.endpos);
 	if (from[2] + mins[2] < landscape_ground(from, mins, maxs))
 	{
+		// Sometimes it gets further from there, or the way out isn't straight up.
+		cell = landscape_cell(from);
 		trace.startsolid = true;
-		trace.fraction = 0;
-		VectorCopy(from, trace.endpos);
+		trace.startsupercontents = cell & 128 ? 0x1000 : 0x2000;
+		trace.bmodelstartsolid = !landscape.worldonly && cell & 64;
+		trace.worldstartsolid = !trace.bmodelstartsolid;
+		trace.startdepth = from[2] + mins[2] - landscape_ground(from, mins, maxs);
+		trace.startdepthnormal[0] = cell & 256 ? 0.6 : 0;
+		trace.startdepthnormal[1] = cell & 512 ? -0.3 : 0;
+		trace.startdepthnormal[2] = cell & 1024 ? 1 : 0.8;
+		trace.fraction = cell & 0x3800 ? 1 : 0;
+		if (!trace.fraction)
+			VectorCopy(from, trace.endpos);
 	}
 	else if (to[2] + mins[2] < (ground = landscape_ground(to, mins, maxs)))
 	{
@@ -1066,6 +1081,7 @@ trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, co
 			trace.fraction = 0.5;
 		VectorLerp(from, trace.fraction, to, trace.endpos);
 	}
+	landscape.worldonly = false;
 	if (trace.fraction < 1)
 	{
 		trace.plane.normal[2] = normals[landscape_cell(to) >> 8 & 3];
@@ -1136,4 +1152,56 @@ void VM_changeyaw(prvm_prog_t *prog)
 	if (!landscape.quiet)
 		Con_Printf("turn %i from %a to %a\n", (int)(ent - prog->edicts), *angle, PRVM_serveredictfloat(ent, ideal_yaw));
 	*angle = ANGLEMOD(*angle + bound(-speed, move, speed));
+}
+
+// For phys.c, in the same landscape.
+
+#include "../../bridge_phys.c"
+
+cvar_t sv_gameplayfix_nudgeoutofsolid_separation;
+cvar_t cl_gameplayfix_nudgeoutofsolid_separation;
+static model_t stuck_worlds[2];
+
+void Mod_CollisionBIH_TraceBox(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t boxmins, const vec3_t boxmaxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	abort(); // only its address is used
+}
+
+// The worlds of the server and the client: 0 for none, 1 for one with exact traces, 2 with hulls.
+void oracle_stuck_worlds(int server, int client, int clipnodes, float server_separation, float client_separation)
+{
+	stuck_worlds[0].TraceBox = server == 1 ? Mod_CollisionBIH_TraceBox : NULL;
+	stuck_worlds[1].TraceBox = client == 1 ? Mod_CollisionBIH_TraceBox : NULL;
+	stuck_worlds[0].brushq1.numclipnodes = clipnodes;
+	sv.worldmodel = server ? &stuck_worlds[0] : NULL;
+	cl.worldmodel = client ? &stuck_worlds[1] : NULL;
+	sv_gameplayfix_nudgeoutofsolid_separation.value = server_separation;
+	cl_gameplayfix_nudgeoutofsolid_separation.value = client_separation;
+}
+
+// Gives the program of the server to another one, too, and returns that.
+prvm_prog_t *oracle_share_program(int number)
+{
+	prvm_prog_list[number] = *SVVM_prog;
+	prvm_prog_list[number].name = "menu";
+	return &prvm_prog_list[number];
+}
+
+trace_t CL_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend, qbool hitnetworkbrushmodels, qbool hitnetworkplayers, int *hitnetworkentity, qbool hitcsqcentities)
+{
+	if (!landscape.quiet)
+		Con_Printf("client %i %i %i %i\n", hitnetworkbrushmodels, hitnetworkplayers, hitnetworkentity != NULL, hitcsqcentities);
+	return SV_TraceBox(start, mins, maxs, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+}
+
+void Sys_Error(const char *error, ...)
+{
+	va_list args;
+	char text[256];
+
+	va_start(args, error);
+	vsnprintf(text, sizeof(text), error, args);
+	va_end(args);
+	walk_error("system: %s", text);
+	abort();
 }

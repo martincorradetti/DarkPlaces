@@ -3,7 +3,8 @@
 use core::ffi::{c_int, c_void};
 
 use dp_math::vector::Vec3;
-use dp_physics::monster::{self, Hit, Monster, whole};
+use dp_physics::monster::{self, Hit, Monster};
+use dp_physics::whole;
 
 use crate::engine;
 use crate::program::{ARGUMENT, Entity, Field, Global, Program, RETURN, server_program};

@@ -50,6 +50,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [40](#40) | One speaker | `snd_mix.c` | Half as loud, and one side of videos is silent | By reading | Same as C |
 | [41](#41) | Sound with 32 bits | `snd_main.c` | Never used, although it is the default | Reproduced | Not migrated |
 | [42](#42) | Diagonal of 215 instead of 225 degrees | `sv_move.c` | Monsters walk 10 degrees off | Reproduced | Same as C |
+| [43](#43) | `nudgeoutofsolid` in client programs | `phys.c` | Wrong obstacles, possible crash | By reading | Same as C, crash avoided |
 
 ## 1
 
@@ -459,6 +460,15 @@ Servers can offer sounds for download, so anyone can send such a file.
 - **Reproduce:** a monster whose goal is in the direction of negative x and y looks for a new way. `rust/smoke` prints such a monster with the direction 215.
 - **Solution:** 225. This changes how monsters walk in all games, so it may be better to keep it.
 - **In Rust:** the same as in C.
+
+## 43
+
+**Client programs that get things out of walls use the server's data**
+
+- **Location:** `phys.c`, `PHYS_TestEntityPosition` and `PHYS_NudgeOutOfSolid`. For entities of the client's program (CSQC) they call `SV_GenericHitSuperContentsMask`, which looks for the fields at the places of the server's program, instead of `CL_GenericHitSuperContentsMask`. `PHYS_TestEntityPosition` also reads `sv.worldmodel` and calls `SV_PointSuperContents`. When playing on another machine's server, `sv.worldmodel` is null, which is a crash.
+- **Reproduce:** by reading. The crash needs a Quake map, a server on another machine and a client program that calls `nudgeoutofsolid`.
+- **Solution:** choose the function by program, as for the traces, and use `cl.worldmodel`.
+- **In Rust:** the same as in C, but without a server map the additional test of corners is left out instead of crashing.
 
 ## Not a bug in the engine
 

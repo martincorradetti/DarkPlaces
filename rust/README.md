@@ -28,10 +28,10 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD). No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
-| `crates/dp-physics` | How monsters walk, swim and fly. No `unsafe`, needs only `dp-math`. |
+| `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-render` | The order in which transparent surfaces are drawn. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
-| `bridge.c` | Functions for Rust code that needs something from the client's large C structures. |
+| `bridge.c`, `bridge_phys.c` | Functions for Rust code that needs something from large C structures: the client's, and the worlds of client and server. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map in the dedicated server and the client. |
 | `difftest` | Plays the same demos in both builds and compares every frame, see [its README](difftest/README.md). |

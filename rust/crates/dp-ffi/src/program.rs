@@ -116,7 +116,8 @@ pub struct Program {
     pub global_places: [c_int; GLOBALS],
     functions_of_game: [c_int; FUNCTIONS],
     allows_world_writes: bool,
-    name: *const c_char,
+    /// "server", "client" or "menu".
+    pub name: *const c_char,
     flag: c_uint,
     extensions: *mut c_void,
     loads_into_world: bool,
@@ -152,6 +153,8 @@ pub enum Field {
     IdealYaw = 101,
     Maxs = 120,
     Mins = 122,
+    /// How it moves.
+    MoveType = 128,
     Origin = 139,
     /// How others collide with the entity.
     Solid = 162,

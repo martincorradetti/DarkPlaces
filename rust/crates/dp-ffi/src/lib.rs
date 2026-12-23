@@ -68,11 +68,14 @@ pub mod mod_skeletal_animatevertices_sse;
 pub mod model;
 #[cfg(feature = "palette")]
 pub mod palette;
+#[cfg(feature = "phys")]
+pub mod phys;
 #[cfg(feature = "polygon")]
 pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
 #[cfg(any(
+    feature = "phys",
     feature = "sv_ents4",
     feature = "sv_ents_nq",
     feature = "sv_move",

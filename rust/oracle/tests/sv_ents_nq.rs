@@ -35,6 +35,7 @@ fn layout_matches() {
         place(Field::Maxs),
         place(Field::Mins),
         place(Field::Origin),
+        place(Field::MoveType),
         offset_of!(Program, global_places),
         offset_of!(Program, global_places) + Global::Current as usize * size_of::<c_int>(),
         offset_of!(Program, globals),

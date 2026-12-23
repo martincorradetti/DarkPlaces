@@ -1401,7 +1401,7 @@ pub mod sv_move {
         );
     }
     /// How many numbers each entity has. The others are the places of some.
-    pub const FIELDS: usize = 18;
+    pub const FIELDS: usize = 19;
     #[allow(missing_docs)]
     pub const ANGLES: usize = 0;
     #[allow(missing_docs)]
@@ -1420,10 +1420,46 @@ pub mod sv_move {
     pub const ORIGIN: usize = 14;
     #[allow(missing_docs)]
     pub const YAW_SPEED: usize = 17;
+    #[allow(missing_docs)]
+    pub const MOVE_TYPE: usize = 18;
     /// How many global variables there are, and where the current entity is.
     pub const GLOBALS: usize = 41;
     #[allow(missing_docs)]
     pub const CURRENT: usize = 40;
+}
+
+/// `phys.c`. Its entities are those of [`sv_move`].
+pub mod phys {
+    use super::*;
+    use dp_ffi::program::{Entity, Program};
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_PHYS_TestEntityPosition(
+            prog: *mut Program,
+            ent: *mut Entity,
+            offset: *const Vec3,
+        ) -> bool;
+        pub fn c_PHYS_UnstickEntityReturnOffset(
+            prog: *mut Program,
+            ent: *mut Entity,
+            offset: *mut Vec3,
+        ) -> c_int;
+        pub fn c_PHYS_NudgeOutOfSolid(prog: *mut Program, ent: *mut Entity) -> c_int;
+
+        /// The worlds of the server and the client: 0 for none, 1 for one with exact
+        /// traces, 2 for one with a few sizes of boxes. Whether the server's has nodes for
+        /// those, and the space to keep around things.
+        pub fn oracle_stuck_worlds(
+            server: c_int,
+            client: c_int,
+            clip_nodes: c_int,
+            server_space: f32,
+            client_space: f32,
+        );
+        /// Makes the server's program also the one of the client (1) or the menu (2).
+        pub fn oracle_share_program(number: c_int) -> *mut Program;
+    }
 }
 
 /// SplitMix64: small, seedable, and good enough to generate test input.

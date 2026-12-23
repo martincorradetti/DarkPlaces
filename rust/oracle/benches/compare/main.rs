@@ -24,6 +24,7 @@ mod mdfour;
 mod meshqueue;
 mod mod_skeletal;
 mod palette;
+mod phys;
 mod polygon;
 mod portals;
 mod protocol;
@@ -94,6 +95,7 @@ fn main() {
     meshqueue::run(&bench);
     mod_skeletal::run(&bench);
     palette::run(&bench);
+    phys::run(&bench);
     polygon::run(&bench);
     portals::run(&bench);
     protocol::run(&bench);

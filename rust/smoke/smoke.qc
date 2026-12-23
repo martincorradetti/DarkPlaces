@@ -47,6 +47,7 @@ void(entity e) remove = #15;
 float(float yaw, float distance) walkmove = #32;
 float(entity e) checkbottom = #40;
 void(float distance) movetogoal = #67;
+float(entity e) nudgeoutofsolid = #567;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
@@ -321,6 +322,37 @@ void() monsters =
 	self = saved;
 };
 
+// Boxes that are put into the blocks at random, and a door that some are stuck in.
+void() stuck =
+{
+	local entity door, box;
+	local float i, result;
+	door = spawn();
+	door.solid = 4; // SOLID_BSP
+	door.movetype = 7; // MOVETYPE_PUSH
+	setmodel(door, "maps/smoke.bsp"); // the map itself, a bit further
+	setorigin(door, '37 53 11');
+	for (i = 0; i < 100; i = i + 1)
+	{
+		box = spawn();
+		box.solid = 2; // SOLID_BBOX
+		if (i / 5 == floor(i / 5))
+			box.movetype = 33; // MOVETYPE_FLY_WORLDONLY
+		if (i / 2 == floor(i / 2))
+			setsize(box, '-16 -16 -24', '16 16 32');
+		else
+			setsize(box, '-4 -4 -4', '4 4 4');
+		if (i < 80)
+			setorigin(box, rndpoint());
+		else
+			setorigin(box, '0 0 0' + rndpoint() * 0.05);
+		result = nudgeoutofsolid(box);
+		print("SMOKE stuck ", sprintf("%d %d %.9v\n", i, result, box.origin));
+		remove(box);
+	}
+	remove(door);
+};
+
 entity worm;
 
 // Shoots at a model with bones that is between two of its poses.
@@ -554,6 +586,7 @@ void() worldspawn =
 	turned();
 	crowd();
 	monsters();
+	stuck();
 	worms();
 	pictures();
 	ball = spawn();

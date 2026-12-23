@@ -6,6 +6,8 @@ use core::ops::ControlFlow::{self, Break, Continue};
 
 use dp_math::vector::Vec3;
 
+use crate::whole;
+
 /// Bits of the flags of an entity that matter here.
 pub mod flag {
     /// It flies.
@@ -271,16 +273,6 @@ fn normalize(angle: f64) -> f32 {
     (angle - 360.0 * (angle / 360.0).floor()) as f32
 }
 
-/// Converts a number to an integer. What doesn't fit becomes the smallest, as with C on
-/// x86. C leaves that undefined.
-pub fn whole(x: f32) -> i32 {
-    if (-2_147_483_648.0..2_147_483_648.0).contains(&x) {
-        x as i32
-    } else {
-        i32::MIN
-    }
-}
-
 /// Looks for a new direction to get to a place, and walks there. Turning around is the
 /// last thing it tries.
 fn find_way<M: Monster>(monster: &mut M, goal: Vec3, distance: f32) {
@@ -498,11 +490,5 @@ mod tests {
         // Diagonally, a corner would still be over the edge.
         assert_eq!(walker.yaw, 270.0);
         assert_eq!(walker.origin[1], -8.0);
-    }
-
-    #[test]
-    fn numbers_that_do_not_fit() {
-        assert_eq!([1e10, -1e10, f32::NAN, -5.9].map(whole)[3], -5);
-        assert_eq!([1e10, -1e10, f32::NAN].map(whole), [i32::MIN; 3]);
     }
 }

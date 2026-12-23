@@ -10,12 +10,12 @@ Last updated: 2026-12-23
 | 4. Files and formats | 3 files migrated: `wad.c`, `palette.c`, `snd_wav.c` |
 | 5. Network | 3 files migrated: `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c` |
 | 6. QuakeC | Not started |
-| 7. Server, client, sound | 2 files migrated: `snd_mix.c`, `sv_move.c` |
+| 7. Server, client, sound | 3 files migrated: `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 1 file migrated: `meshqueue.c` |
 
-30 of 118 C files have a Rust replacement: about 12,640 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+31 of 118 C files have a Rust replacement: about 12,800 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. New files without such a review are listed here, so that they can be looked at later: `sv_move.c`.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. New files without such a review are listed here, so that they can be looked at later: `sv_move.c`, `phys.c`.
 
 ## Migrated files
 
@@ -51,6 +51,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `snd_wav.c` | Same sounds, samples and messages for 300,000 files, most of them damaged, and 100,000 of noise | Loading 5% faster, fetching samples 15 to 18% slower | C |
 | `snd_mix.c` | Bit-identical output, positions and video sound over 16,000 blocks with 12 channels, for 1 to 8 speakers and 8, 16 and 32 bits | Sounds between 12% faster and 15% slower, converting to 16 bits 40 to 48% slower | C |
 | `sv_move.c` | Same calls of the engine with the same numbers in the same order, same results and entities, for 60,000 random monsters in made-up landscapes with three actions each, also when the game changes something or stops meanwhile | Checking the ground 6% faster, looking for a way 3% slower, a single step 23% slower | C |
+| `phys.c` | Same traces with the same numbers in the same order, same results and places for 150,000 random boxes in made-up landscapes, on server and client, with exact traces and with a few sizes of boxes | 3 to 15% slower, not counting the traces | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -67,6 +68,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `-texgamma`, `-texcontrast` and `-texbrightness` without a value are ignored ([bug 30](../../KNOWN_BUGS.md#30)). Brightness that doesn't fit in an `int` counts as 0, as in C on x86.
 - WAV files that make C crash or read other memory are refused with a message ([bug 34](../../KNOWN_BUGS.md#34)).
 - Sounds with a negative speed are silent, and extremely fast ones don't hang the client ([bug 39](../../KNOWN_BUGS.md#39)). Samples that don't fit in an `int` become the loudest there are, and something that isn't a number becomes silence. In C both depend on the processor.
+- `phys.c`: a client without a server of its own no longer reads the server's map, which isn't there ([bug 43](../../KNOWN_BUGS.md#43)).
 - Monsters: flags and directions that don't fit in an `int` become the smallest one, as in C on x86. If a trace hits something without saying what, the ground is the world. The counters `c_yes` and `c_no` don't exist in the Rust build. Nothing uses them.
 - `EntityFrame4_WriteFrame` doesn't read behind the list of objects ([bug 8](../../KNOWN_BUGS.md#8)).
 - `EntityFrameQuake_WriteFrame` sends positions and angles that don't fit in an `int` as 0. C leaves that undefined.
@@ -127,6 +129,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `S_MixToBuffer`: a block of 1,024 frames, which is 21 milliseconds of sound at 48 kHz, takes up to 7 microseconds more with 32 sounds in mono or stereo. Converting to 16 bits is 0.6 microseconds of that, or 2 with 8 speakers, because numbers that don't fit are checked, which C leaves undefined.
 - Fetching samples of WAV files: about 18 nanoseconds more per 1,000 samples.
 - `SV_movestep`: about 23 nanoseconds more per step of a monster, not counting the traces, which take most of the time in a game. Each field of the entity is looked up again, because code of the game can change it.
+- `PHYS_NudgeOutOfSolid`: 2 to 15% slower in different runs, at most 16 nanoseconds per call, not counting the traces.
 - `u8_strlen`: single runs are up to 22% slower, but repeated ones give between 1% faster and 18% slower for the same code. The machine is shared, so this counts as equal.
 
 ## Next
