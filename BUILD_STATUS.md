@@ -35,7 +35,7 @@ The first two platforms are checked on every push, always from a fresh checkout 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.97.0 (2d8144b78 2026-07-07).
+Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
 
 | Check | Result | Detail |
 |---|---|---|
@@ -46,7 +46,7 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 | equivalence | passed | 69 differential tests |
 | runtime | passed | server identical: 560 lines; client identical: 546 lines and 2 screenshots |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 76 benchmarks, over 10% slower: InfoString_GetValue last key +15.2%, MSG_Write, 32 entities, Quake +15.8%, Q3PatchTesselationOnX 9x9 +13.6%, Matrix4x4_ToBonePose7s, 64 +48.3%, AnimateVertices_SSE, positions +17.5%, SVBSP 200 queries +27.4%, u8_strlen, mixed +16.2%, u8_tolower, 31 characters +76.2% |
+| bench | passed | 76 benchmarks, over 10% slower: InfoString_GetValue last key +39.9%, AnglesFromVectors, 256 +21.4%, Matrix4x4_ToBonePose7s, 64 +47.6%, AnimateVertices_SSE, positions +22.8%, AnimateVertices_SSE, with normals +10.9%, SVBSP 200 queries +29.3%, u8_tolower, 31 characters +81.8% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.

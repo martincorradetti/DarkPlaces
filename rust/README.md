@@ -70,5 +70,9 @@ fix that first.
 7. Commit the file on its own, push, and wait until GitHub's checks pass before
    starting the next one.
 
+GitHub's Linux machines come with the newest Rust, and its linter knows new rules.
+If only the "Equivalence / Linux" check fails there, compare `rustc --version`
+first and update with `rustup update`.
+
 The C file stays until its replacement has been used in real games and made the
 default.

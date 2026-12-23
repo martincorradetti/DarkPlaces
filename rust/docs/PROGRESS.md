@@ -25,7 +25,7 @@ Last updated: 2026-12-23
 | `matrixlib.c` | Bit-identical for 200,000 random inputs per function, including matrices without an inverse and the uses where input and output are the same | Combining matrices and transforming points over 60% faster, inverses 16 to 20%; packing bone poses 49% slower | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `mod_skeletal_animatevertices_generic.c` | Bit-identical vertices, normals and texture axes for 2,000 random models with up to 40 bones, in poses mixed from up to 8 frames or made by a game, each with all 16 choices of what to calculate | 44 to 56% faster | C |
-| `mod_skeletal_animatevertices_sse.c` | The same tests | 5 to 9% slower with normals, 17% slower for positions alone | C |
+| `mod_skeletal_animatevertices_sse.c` | The same tests | 2 to 11% slower with normals, 17 to 29% slower for positions alone | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
 | `portals.c` | Same leafs, surfaces, triangles and boxes in the same order for 64,000 searches in 6,400 random maps, some with rooms that lead back to themselves or too many openings for the buffer | 9 to 10% faster | C |
 | `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 45% slower; changes 53% faster | C |
@@ -34,7 +34,7 @@ Last updated: 2026-12-23
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 | `utf8lib.c` | Same results for 120,000 random texts, valid and damaged, at every position, and for all texts of up to 4 bytes from 19 that matter; every character written to every size of buffer; every letter's case | Reading characters about 65% faster, padding over 50%; visible length equal; lower case 80% slower | C |
 
-Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
+Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
 ## Engine checks
 
@@ -81,7 +81,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
 - `MSG_Write` with Quake's protocol: about 0.2 microseconds more for 32 entities, partly to check for numbers that don't fit. The C code takes between 0.65 and 0.9 microseconds, depending on where the linker puts it; the Rust code always takes 0.87. DP7, the default, is faster than C.
 - `Matrix4x4_ToBonePose7s`: about 6 nanoseconds more per bone, partly to check for numbers that don't fit, which C leaves undefined. It runs when a model is loaded, and when a server sends a skeleton that QuakeC controls.
-- `Mod_Skeletal_AnimateVertices_SSE`, positions alone: about 1.3 microseconds more for a model with 60 bones and 4,000 vertices. It runs for shots at such models, for example; drawing them happens in a shader, unless `r_glsl_skeletal` is off.
+- `Mod_Skeletal_AnimateVertices_SSE`, positions alone: about 1.3 to 3 microseconds more for a model with 60 bones and 4,000 vertices. It runs for shots at such models, for example; drawing them happens in a shader, unless `r_glsl_skeletal` is off.
 - `BoxOnPlaneSide`: about 0.3 nanoseconds more per call. It runs many times per frame, for what is in view, so 100,000 calls cost 0.03 milliseconds more. An earlier version of this page said 3 to 8% slower; repeated runs of the same code show 10 to 14% on a quiet machine.
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 - `u8_tolower` and `u8_toupper`: about 2 nanoseconds more per letter beyond ASCII. The C version is a list of all 2,084 letters, the Rust one looks for the range that a letter is in. Only QuakeC uses them, to convert text.

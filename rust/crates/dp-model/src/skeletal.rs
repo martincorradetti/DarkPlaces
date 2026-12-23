@@ -5,6 +5,8 @@
 //! combinations exist in a model, so each gets a transform of its own first, and
 //! then each vertex needs only one.
 
+use std::iter;
+
 use dp_math::matrix::{BonePose, Vec4};
 use dp_math::vector::{Transform, Vec3};
 
@@ -162,19 +164,15 @@ pub fn transforms<'a>(
         moves_of_bones[i] = pose.concat(inverse);
     }
     for (out, weights) in blended.iter_mut().zip(combinations) {
-        let part = |i: usize| {
-            let share = f32::from(weights.influences[i]) * (1.0 / 255.0);
+        let mut parts = iter::zip(weights.bones, weights.influences).map(|(bone, share)| {
             // Files can name bones that don't exist. Those have no influence.
-            let bone = moves_of_bones.get(usize::from(weights.bones[i]));
-            (bone.unwrap_or(&NOTHING), share)
-        };
-        let (bone, share) = part(0);
-        *out = bone.scaled(share);
-        for i in 1..4 {
-            if weights.influences[i] == 0 {
-                break;
-            }
-            let (bone, share) = part(i);
+            let bone = moves_of_bones.get(usize::from(bone)).unwrap_or(&NOTHING);
+            (bone, f32::from(share) * (1.0 / 255.0))
+        });
+        if let Some((bone, share)) = parts.next() {
+            *out = bone.scaled(share);
+        }
+        for (bone, share) in parts.take_while(|&(_, share)| share != 0.0) {
             out.add_scaled(bone, share);
         }
     }
