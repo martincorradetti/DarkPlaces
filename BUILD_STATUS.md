@@ -67,11 +67,11 @@ The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a boun
 
 It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-Not covered by any test: sound, input, menus, demos, saved games, network play between two machines, real game data, real graphics drivers.
+Not covered by any test: sound, input, menus, demos, saved games, network play between two machines, real graphics drivers.
 
 ## Unresolved issues
 
-1. No replacement has been tried in a real game, so C stays the default.
+1. C stays the default. The first five replacements (`com_crc16.c`, `curves.c`, `mdfour.c`, `polygon.c`, `svbsp.c`, at `5ecb336d`) were compared with C on LibreQuake 0.09 and Nexuiz 2.5.2, on Linux with software OpenGL: all 79 maps load in the dedicated server with matching output, and the frames of three demos are identical. Six of their functions weren't reached. Nobody has played a game with them yet, and Windows and graphics drivers weren't part of it.
 2. `BSDmakefile` can't be used: it includes `makefile.inc`, which has GNU make conditionals. This is also the case in `master`. GNU make on BSD is untested.
 3. The Visual Studio project builds C only.
 4. The Windows build has compiler warnings about unused variables from GCC 16, so only the Linux build treats warnings as errors.

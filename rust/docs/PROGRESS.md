@@ -7,7 +7,7 @@ Last updated: 2026-12-23
 | 1. Self-contained code | 7 of 10 files migrated |
 | 2 to 8 | Not started |
 
-7 of 118 C files have a Rust replacement: 1,466 of 138,471 code lines. All are off by default and none is validated in a real game yet.
+7 of 118 C files have a Rust replacement: 1,466 of 138,471 code lines. All are off by default. The first five gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -25,7 +25,7 @@ Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 a
 
 ## Engine checks
 
-Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). In short, the server and the client build, run and behave the same with and without the replacements, on Linux and Windows, on a generated map. No real game, map, mod or graphics driver was used.
+Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). In short, the server and the client build, run and behave the same with and without the replacements, on Linux and Windows, on a generated map.
 
 ## Intended differences from C
 

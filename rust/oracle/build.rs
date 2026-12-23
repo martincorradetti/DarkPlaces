@@ -69,6 +69,14 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
         build.flag("-mno-avx");
     }
+
+    // Both sides call these. The linker reads the library before it knows that
+    // the Rust side needs them, so ask for one of them from the start.
+    let services = "src/engine.c";
+    println!("cargo::rerun-if-changed={services}");
+    println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
+    build.file(services);
+
     for (file, symbols) in FILES {
         let path = engine.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
@@ -77,8 +85,5 @@ fn main() {
             build.define(symbol, format!("c_{symbol}").as_str());
         }
     }
-    let services = "src/engine.c";
-    println!("cargo::rerun-if-changed={services}");
-    build.file(services);
     build.compile("dp_original_c");
 }

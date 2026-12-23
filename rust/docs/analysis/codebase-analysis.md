@@ -151,7 +151,7 @@ These matter because "compatible" has to be decided case by case. All four were 
    - `RSHIFT_U` reads past the end of the table.
    - Unknown opcodes are rewritten to `BOUNDCHECK` at load, so they hit the null address as well.
    - Mods that use only the original Quake opcodes are unaffected.
-3. **The dedicated server crashes when started without its start map.** `SV_Frame` reads a QuakeC global before checking that a program is loaded (`sv_main.c:2549`).
+3. **The dedicated server crashes when started without its start map.** `SV_Frame` reads a QuakeC global before checking that a program is loaded (`sv_main.c:2549`). The same happens when a running server is told to change to a map that doesn't exist.
 4. **`-sessionid` is cut to 7 characters including the dot.** `host.c:325` uses the size of a pointer as the buffer size. `-sessionid abcdefghijkl` produces `.abcdef`.
 5. **Large lights lose shadow culling.** When the shadow tree runs out of nodes, `R_Q1BSP_CallRecursiveGetLightInfo` in `gl_rsurf.c` starts again with twice as many. It doesn't clear the list of surfaces already handled, so the second tree has no occluders. The light then looks right but processes surfaces that it can't reach.
 
