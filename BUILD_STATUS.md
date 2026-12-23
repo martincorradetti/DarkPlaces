@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `com_crc16.c`, `curves.c`, `mdfour.c`, `polygon.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `com_crc16.c`, `curves.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -35,18 +35,18 @@ The first two platforms are checked on every push, always from a fresh checkout 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-22, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.97.0 (2d8144b78 2026-07-07).
+Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.97.0 (2d8144b78 2026-07-07).
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 4 migrated files |
-| rust | passed | no warnings, 13 unit tests |
+| lists | passed | 5 migrated files |
+| rust | passed | no warnings, 15 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 19 differential tests |
-| runtime | passed | server identical: 455 lines; client identical: 407 lines and the screenshot |
+| equivalence | passed | 21 differential tests |
+| runtime | passed | server identical: 455 lines; client identical: 413 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 20 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +15.5% |
+| bench | passed | 22 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +18.6%, SVBSP 200 queries +35.8% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -59,6 +59,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
+| `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
 
 The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
 

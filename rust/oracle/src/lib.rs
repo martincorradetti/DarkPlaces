@@ -153,6 +153,27 @@ pub mod polygon {
     }
 }
 
+/// `svbsp.c`
+pub mod svbsp {
+    use super::*;
+    use dp_ffi::svbsp::{FragmentCallback, SvBsp};
+    use dp_geometry::shadow::Node;
+    use std::ffi::c_void;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SVBSP_Init(b: *mut SvBsp, origin: *const f32, maxnodes: c_int, nodes: *mut Node);
+        pub fn c_SVBSP_AddPolygon(
+            b: *mut SvBsp,
+            numpoints: c_int,
+            points: *const f32,
+            insertoccluder: c_int,
+            callback: Option<FragmentCallback>,
+            pointer: *mut c_void,
+            number: c_int,
+        ) -> c_int;
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

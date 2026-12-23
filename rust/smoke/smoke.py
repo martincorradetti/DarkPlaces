@@ -5,6 +5,7 @@
 
 The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
+Two lights with shadows exercise the shadow volume tree in the client.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
@@ -222,7 +223,9 @@ def run(binary, gamedir, client):
     if client:
         # Nothing on screen but the world, at a size that renders quickly in software.
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
-                    "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0"]
+                    "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
+                    # Light the world with shadows, and report how they were found.
+                    "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1"]
     else:
         command += ["+host_maxwait", "0"]
     command += ["+map", "smoke"]
@@ -263,7 +266,7 @@ def run(binary, gamedir, client):
     if any(line.strip() == "SMOKE-BADAUTH" for line in text.splitlines()):
         fail("accepted an rcon command signed with the wrong password")
     lines = [line for line in text.splitlines()
-             if line.startswith("SMOKE ") or "Collision_NewBrush" in line]
+             if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ")) or "Collision_NewBrush" in line]
     # How many frames run before the engine quits varies, so stop at "done".
     lines = lines[:lines.index("SMOKE done") + 1]
     if client:
@@ -301,6 +304,10 @@ def write_data(root):
     game = root / "id1"
     (game / "maps").mkdir(parents=True)
     (game / "maps" / "smoke.bsp").write_bytes(build_map())
+    # Larger lights would need more nodes than the engine first allocates. It then
+    # tries again without any occluders, because of a bug in gl_rsurf.c.
+    # x y z radius red green blue style
+    (game / "maps" / "smoke.rtlights").write_text("-420 -300 200 170 2 2 2 0\n300 100 0 130 2 1 0.4 0\n")
     (game / "quake.rc").write_text("stuffcmds\n")
     shutil.copy(HERE / "smoke.qc", root / "smoke.qc")
     (root / "progs.src").write_text("id1/progs.dat\nsmoke.qc\n")

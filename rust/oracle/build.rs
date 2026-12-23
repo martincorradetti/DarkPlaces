@@ -39,6 +39,7 @@ const FILES: &[(&str, &[&str])] = &[
             "PolygonD_Divide",
         ],
     ),
+    ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
 ];
 
 fn main() {

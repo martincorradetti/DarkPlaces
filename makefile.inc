@@ -106,7 +106,6 @@ OBJ_COMMON= \
 	sv_save.o \
 	sv_send.o \
 	sv_user.o \
-	svbsp.o \
 	svvm_cmds.o \
 	sys_shared.o \
 	taskqueue.o \

@@ -11,6 +11,7 @@ mod com_crc16;
 mod curves;
 mod mdfour;
 mod polygon;
+mod svbsp;
 
 const SAMPLES: usize = 200;
 const SAMPLE_TIME: Duration = Duration::from_micros(500);
@@ -56,4 +57,5 @@ fn main() {
     curves::run(&bench);
     mdfour::run(&bench);
     polygon::run(&bench);
+    svbsp::run(&bench);
 }

@@ -70,7 +70,7 @@ What the first candidates own and touch:
 | `com_crc16`, `mdfour`, `polygon` | None; callers own every buffer | Migrated |
 | `curves` | None; callers own the buffers | Migrated |
 | `bih` | Caller allocates; nodes and leafs are shared with C code that walks them | `bih_t` and `bih_node_t` layout has to stay `repr(C)` |
-| `svbsp` | Caller allocates the node array | Has its own polygon splitter; the call into `polygon` is commented out |
+| `svbsp` | Caller allocates the node array | Migrated. Has its own polygon splitter, which rounds differently from the one in `polygon` |
 | `mathlib` | Constant tables, the random seed | Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
 | `hmac` | Temporary buffers from `tempmempool` | Takes the hash as a C function pointer |
 | `com_infostring` | Edits caller buffers in place | String sizes and the characters it rejects are part of the protocol |
@@ -153,8 +153,9 @@ These matter because "compatible" has to be decided case by case. All four were 
    - Mods that use only the original Quake opcodes are unaffected.
 3. **The dedicated server crashes when started without its start map.** `SV_Frame` reads a QuakeC global before checking that a program is loaded (`sv_main.c:2549`).
 4. **`-sessionid` is cut to 7 characters including the dot.** `host.c:325` uses the size of a pointer as the buffer size. `-sessionid abcdefghijkl` produces `.abcdef`.
+5. **Large lights lose shadow culling.** When the shadow tree runs out of nodes, `R_Q1BSP_CallRecursiveGetLightInfo` in `gl_rsurf.c` starts again with twice as many. It doesn't clear the list of surfaces already handled, so the second tree has no occluders. The light then looks right but processes surfaces that it can't reach.
 
-The first is fixed on this branch. The other three are still there: they are C bugs independent of the migration.
+The first is fixed on this branch. The others are still there: they are C bugs independent of the migration.
 
 The progs loader also carries upstream TODO notes about unchecked header fields and offsets. A Rust loader has to validate all of them, since servers can send client progs to players.
 

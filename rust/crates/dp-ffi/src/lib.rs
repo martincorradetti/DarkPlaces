@@ -12,6 +12,8 @@ pub mod curves;
 pub mod mdfour;
 #[cfg(feature = "polygon")]
 pub mod polygon;
+#[cfg(feature = "svbsp")]
+pub mod svbsp;
 
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod raw {

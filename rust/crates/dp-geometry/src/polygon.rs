@@ -62,7 +62,7 @@ pub struct Plane<T> {
 }
 
 impl<T: Scalar> Plane<T> {
-    fn distance(&self, point: &Vec3<T>) -> T {
+    pub(crate) fn distance(&self, point: &Vec3<T>) -> T {
         dot(point, &self.normal) - self.dist
     }
 
@@ -95,11 +95,11 @@ impl<T: Scalar> Plane<T> {
     }
 }
 
-fn dot<T: Scalar>(a: &Vec3<T>, b: &Vec3<T>) -> T {
+pub(crate) fn dot<T: Scalar>(a: &Vec3<T>, b: &Vec3<T>) -> T {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn cross<T: Scalar>(a: &Vec3<T>, b: &Vec3<T>) -> Vec3<T> {
+pub(crate) fn cross<T: Scalar>(a: &Vec3<T>, b: &Vec3<T>) -> Vec3<T> {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],

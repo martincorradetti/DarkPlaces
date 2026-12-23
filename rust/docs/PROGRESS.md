@@ -1,13 +1,13 @@
 # Progress
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 | Stage | State |
 |---|---|
-| 1. Self-contained code | 4 of 10 files migrated |
+| 1. Self-contained code | 5 of 10 files migrated |
 | 2 to 8 | Not started |
 
-4 of 118 C files have a Rust replacement: 797 of 138,471 code lines. All are off by default and none is validated in a real game yet.
+5 of 118 C files have a Rust replacement: 1,145 of 138,471 code lines. All are off by default and none is validated in a real game yet.
 
 ## Migrated files
 
@@ -17,6 +17,7 @@ Last updated: 2026-12-22
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
+| `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -31,14 +32,17 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - `CRC_Block_CaseInsensitive` only lowers ASCII letters. The C file follows the process locale, which the engine never sets.
 
 - Curved surfaces with an even number of columns or rows are ignored. The map loader rejects them first; in C the functions would read past the end of the grid.
+- `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
+- `SVBSP_Init` with space for fewer than three nodes reports that it ran out, and polygons are ignored. In C it writes out of bounds.
 
 ## Benchmarks over 10% slower
 
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
+- `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `svbsp.c`, then `bih.c`. (`svbsp.c` has its own polygon splitter with different rounding, so it can't share the one from `polygon.c`.)
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `bih.c`, then `com_infostring.c`, `hmac.c`, `fractalnoise.c` and `mathlib.c`.
 
 ## Reproducing the analysis
 
