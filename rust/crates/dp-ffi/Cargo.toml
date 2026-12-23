@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "cl_ents_nq", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "palette", "phys", "polygon", "portals", "protocol", "snd_mix", "snd_wav", "sv_ents4", "sv_ents_csqc", "sv_ents_nq", "sv_move", "svbsp", "utf8lib", "wad", "world"]
+default = ["bih", "cl_ents_nq", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "palette", "phys", "polygon", "portals", "protocol", "snd_mix", "snd_wav", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "svbsp", "utf8lib", "wad", "world"]
 bih = ["dep:dp-geometry"]
 cl_ents_nq = ["dep:dp-net"]
 collision = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math"]
@@ -44,6 +44,7 @@ protocol = ["dep:dp-net"]
 snd_mix = ["dep:dp-audio"]
 snd_wav = ["dep:dp-audio"]
 sv_ents4 = ["dep:dp-net"]
+sv_ents5 = ["dep:dp-geometry", "dep:dp-math", "dep:dp-net"]
 sv_ents_csqc = ["dep:dp-net"]
 sv_ents_nq = ["dep:dp-net"]
 phys = ["dep:dp-collision", "dep:dp-math", "dep:dp-net", "dep:dp-physics"]

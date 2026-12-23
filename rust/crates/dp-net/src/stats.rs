@@ -4,12 +4,15 @@
 /// How many there are.
 pub const COUNT: usize = 256;
 
+/// One bit for each of them.
+pub type Marks = [u8; COUNT / 8];
+
 /// What a client was told, and what it has to be told again: the last fields of
 /// `client_t` that are about this.
 #[repr(C)]
 #[derive(Debug)]
 pub struct Stats {
-    changed: [u8; COUNT / 8],
+    changed: Marks,
     values: [i32; COUNT],
 }
 
@@ -21,6 +24,13 @@ impl Stats {
                 self.changed[i / 8] |= 1 << (i % 8);
                 *value = new;
             }
+        }
+    }
+
+    /// Marks stats that have to be sent again.
+    pub fn mark(&mut self, stats: &Marks) {
+        for (changed, stats) in self.changed.iter_mut().zip(stats) {
+            *changed |= stats;
         }
     }
 

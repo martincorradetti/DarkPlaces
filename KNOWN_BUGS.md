@@ -16,7 +16,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [6](#6) | Explosion shells not clipped | `r_explosion.c` | Shell starts inside walls | By reading | Not migrated |
 | [7](#7) | Protocol DP3 | `sv_ents.c` | Nobody can join | Reproduced | Not migrated |
 | [8](#8) | Protocol DP4 | `sv_ents4.c` | Server crashes when a client joins | Reproduced | Avoided |
-| [9](#9) | Long strings from the network | `com_msg.c` | One byte written too far | Reproduced in tests | Avoided |
+| [9](#9) | Long strings from the network | `com_msg.c` | One byte written too far | Reproduced | Avoided |
 | [10](#10) | Bones on dedicated servers | `model_alias.c` | Shots at models hit the wrong place | Reproduced | Same as C |
 | [11](#11) | Per-player demos without the player's input | `sv_user.c` | Incomplete recordings | Found by the demo tests | Not migrated |
 | [12](#12) | Edge directions of brushes overwritten | `collision.c` | Collisions with turned doors are slightly wrong | Reproduced | Same as C |
@@ -55,6 +55,14 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [45](#45) | Shared entity that is too large for a message | `sv_ents_csqc.c` | The rest of the message is lost | By reading | Same as C |
 | [46](#46) | Lost message about a shared entity that the game withdraws | `sv_ents_csqc.c` | The client keeps it | Reproduced | Same as C |
 | [47](#47) | Lost messages about shared entities after a new level | `sv_main.c` | Changes can be missing for a while | Partly reproduced in tests | Not migrated |
+| [48](#48) | More is sent again than needed after packet loss | `sv_ents5.c` | More data | By reading | Same as C |
+| [49](#49) | Skeletons with more than about 8 bones | `sv_ents5.c` | The server shuts down | Reproduced | Same as C |
+| [50](#50) | New poses of a skeleton | `sv_ents5.c` | They aren't sent | By reading | Same as C |
+| [51](#51) | Attached to entity 512, or a similar number | `sv_ents5.c` | Reads out of bounds | By reading | Not in Rust |
+| [52](#52) | A check for space looks at the wrong buffer | `sv_ents5.c` | None | By reading | Left out |
+| [53](#53) | Bones that the game has just freed | `sv_ents5.c` | Reads freed memory | By reading | Not in Rust |
+| [54](#54) | A new level with another protocol | `sv_main.c` | Uses and frees freed memory | By reading | Not migrated |
+| [55](#55) | A list for lost messages can be too short | `sv_ents5.c` | Reads out of bounds | By reading | Not in Rust |
 
 ## 1
 
@@ -509,6 +517,78 @@ Servers can offer sounds for download, so anyone can send such a file.
 - **Reproduce:** in a test, `EntityFrameCSQC_LostFrame` ignores the loss of message 1 if the number is 5000. That the number survives the change of the level was found by reading.
 - **Solution:** set it to -1 there.
 - **In Rust:** `sv_main.c` isn't migrated, and `EntityFrameCSQC_LostFrame` does the same as in C.
+
+## 48
+
+**After packet loss, more is sent again than needed**
+
+- **Location:** `sv_ents5.c:634`, `EntityFrame5_LostFrame`. The list of sent messages should be sorted by number, so that what a later message repeated isn't sent again. But `qsort` gets the size and the count in the wrong order, and `packetlog5cmp` treats its arguments, which point to pointers, as pointers to messages. So it compares parts of addresses, and the messages stay in the order of their places in memory, which are used again in any order.
+- **Reproduce:** by reading. The differential test has lost messages in all orders, and both versions agree.
+- **Solution:** `qsort(packetlogs, ENTITYFRAME5_MAXPACKETLOGS, sizeof(*packetlogs), packetlog5cmp)`, and one more `*` in the comparison.
+- **In Rust:** the order of the places, as C has it in practice, because it changes what is sent.
+
+## 49
+
+**An entity whose skeleton has more than about 8 bones ends the game**
+
+- **Location:** `sv_ents5.c:416` and `:331-352`. An update is first written into a buffer of 128 bytes. The pose of each bone takes 14. When the buffer is full, `SZ_GetSpace` calls `Host_Error` ("SZ_GetSpace: overflow without allowoverflow set"), which shuts the server down.
+- **Reproduce:** set `sendcomplexanimation` and a `skeletonindex` made with `skel_create` for an entity of the server whose model has 9 bones or more. In the differential test, both versions stop with this error with 11 bones.
+- **Solution:** a buffer with space for 255 bones, the most that the message can tell.
+- **In Rust:** the same error. No memory is damaged in either version.
+
+## 50
+
+**New poses of a skeleton aren't sent**
+
+- **Location:** `sv_ents5.c:161`, `EntityState5_DeltaBits`. The state of an entity only has a pointer to its bones, and `VM_UpdateEdictSkeleton` (`prvm_cmds.c:250`) writes new poses to the same place. So this compares the memory with itself, and clients only get a pose when something else makes it necessary, such as a loss. If the bones were moved to another place, the old place was freed and is read anyway.
+- **Reproduce:** by reading.
+- **Solution:** keep a copy of the poses, or a number that changes with them, in the client's database.
+- **In Rust:** the same place counts as no change, as in C. Another place, or another model, counts as a change, without reading the old one.
+
+## 51
+
+**A state behind the last one is read when an entity is attached to a certain number**
+
+- **Location:** `sv_ents5.c:100`, `EntityState5_Priority`. If an entity is attached to one with a number that is too high for the database, the database grows. The check is `d->maxedicts < stateindex`, so if the number is exactly the size, usually 512, it doesn't grow, and the next step reads behind its end. If that happens to look attached to something, this goes on there.
+- **Reproduce:** attach something visible to entity 512 in a game that has had fewer entities, and use AddressSanitizer. Found by reading.
+- **Solution:** `<=`.
+- **In Rust:** the database grows.
+
+## 52
+
+**A check for enough space is never true**
+
+- **Location:** `sv_ents5.c:493`, `EntityFrame5_WriteFrame`. "If there isn't at least enough room for an empty svc_entities, don't bother" looks at the temporary buffer, which is always empty here, instead of the message. The caller makes sure that there are 25 bytes, but other updates can have used them.
+- **Reproduce:** by reading. The updates in front leave enough space, so nothing happens.
+- **Solution:** `msg->cursize + 11 > maxsize`.
+- **In Rust:** left out.
+
+## 53
+
+**Bones that the game has just freed are read**
+
+- **Location:** `sv_ents5.c:333-343`, `EntityState5_WriteUpdate`, and `sv_send.c:593`. The states of all entities are made once for each frame, with a pointer to the bones. Afterwards, code of the game runs for each client (`customizeentityforclient` and `SendEntity`). If it removes an entity, or traces a line against one whose skeleton has changed, its bones are freed, and then sent.
+- **Reproduce:** give an entity a skeleton, `remove` it in the `SendEntity` of another one in the frame in which it comes into sight, and use AddressSanitizer. Found by reading.
+- **Solution:** look at the skeleton of the entity itself when its update is written.
+- **In Rust:** done like that. If the skeleton isn't the one of the state any more, the animation is sent as if there were none. A test has this case.
+
+## 54
+
+**Freed memory is used after a change of the protocol**
+
+- **Location:** `sv_main.c:772-790`, `SV_SendServerinfo`. This frees what the server knows about a client, but leaves the three pointers as they are, and then only sets the one that the current protocol needs. If the protocol was changed since the last level, `SV_WriteEntitiesToClient` still finds the old `entitydatabase5` and writes to it. The next level frees it again, which ends the program ("not allocated or double freed").
+- **Reproduce:** connect to a server with protocol DP7, set `sv_protocolname DP4` and use `changelevel`. Found by reading.
+- **Solution:** set each pointer to `NULL` after freeing.
+- **In Rust:** `sv_main.c` isn't migrated, so both builds have this.
+
+## 55
+
+**A list for lost messages can be too short**
+
+- **Location:** `sv_ents5.c:629` and `:664`, `EntityFrame5_LostFrame`. The list has a place for each of the 32768 possible entities, but this reads as many as the database has, which can be up to 65536 after an entity was attached to a number above 32767.
+- **Reproduce:** by reading. It needs a wrong number in `tag_entity` of the player or of something held by the player, because others are left out earlier.
+- **Solution:** refuse such numbers.
+- **In Rust:** the list is as long as the database.
 
 ## Not a bug in the engine
 

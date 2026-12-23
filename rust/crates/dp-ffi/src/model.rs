@@ -242,6 +242,18 @@ pub struct Texture {
     pub material: c_int,
 }
 
+/// `animscene_t`, an animation.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Scene {
+    name: [c_char; 32],
+    first_frame: c_int,
+    pub frame_count: c_int,
+    loops: c_int,
+    /// Frames per second.
+    pub frame_rate: f32,
+}
+
 /// The start of `model_t`.
 #[repr(C)]
 #[derive(Debug)]
@@ -254,14 +266,14 @@ pub struct Model {
     pool: *const c_void,
     textures: *const c_void,
     effects: c_uint,
-    frame_count: c_int,
+    pub frame_count: c_int,
     skin_count: c_int,
     sync: c_int,
     bounds: [Bounds; 3],
     radius: f32,
     radius_squared: f32,
     skin_scenes: *const c_void,
-    scenes: *const c_void,
+    pub scenes: *const Scene,
     submodel_surfaces: [c_int; 2],
     sorted_surfaces: *const c_int,
     first_brush: c_int,

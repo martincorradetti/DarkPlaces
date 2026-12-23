@@ -50,6 +50,7 @@ pub mod meshqueue;
     feature = "com_msg",
     feature = "protocol",
     feature = "sv_ents4",
+    feature = "sv_ents5",
     feature = "sv_ents_nq"
 ))]
 pub mod message;
@@ -66,7 +67,8 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "collision",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
-    feature = "portals"
+    feature = "portals",
+    feature = "sv_ents5"
 ))]
 pub mod model;
 #[cfg(feature = "palette")]
@@ -80,6 +82,7 @@ pub mod portals;
 #[cfg(any(
     feature = "phys",
     feature = "sv_ents4",
+    feature = "sv_ents5",
     feature = "sv_ents_csqc",
     feature = "sv_ents_nq",
     feature = "sv_move",
@@ -88,7 +91,12 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
-#[cfg(any(feature = "protocol", feature = "sv_ents_csqc", feature = "sv_ents_nq"))]
+#[cfg(any(
+    feature = "protocol",
+    feature = "sv_ents5",
+    feature = "sv_ents_csqc",
+    feature = "sv_ents_nq"
+))]
 pub mod server;
 #[cfg(feature = "snd_mix")]
 pub mod snd_mix;
@@ -98,6 +106,8 @@ pub mod snd_wav;
 pub mod sound;
 #[cfg(feature = "sv_ents4")]
 pub mod sv_ents4;
+#[cfg(feature = "sv_ents5")]
+pub mod sv_ents5;
 #[cfg(feature = "sv_ents_csqc")]
 pub mod sv_ents_csqc;
 #[cfg(feature = "sv_ents_nq")]

@@ -8,7 +8,7 @@
 
 use core::ffi::{c_char, c_int, c_uint, c_ushort, c_void};
 
-use dp_net::entity::EntityState;
+use dp_net::entity::{EntityState, FrameBlend};
 
 use crate::engine;
 
@@ -199,7 +199,7 @@ pub struct Link {
 /// `ENTITYGRIDAREAS`: how many cells of the grid an entity can be in.
 pub const ENTITY_CELLS: usize = 16;
 
-/// `edict_engineprivate_t`, up to what the grid needs. Menu programs have less.
+/// `edict_engineprivate_t`, up to the skeleton. Menu programs have less.
 #[repr(C)]
 #[derive(Debug)]
 pub struct Private {
@@ -218,6 +218,14 @@ pub struct Private {
     pub maxs: Vec3,
     /// What clients of old protocols know about it since they joined.
     pub baseline: EntityState,
+    in_air: c_int,
+    water_changes: bool,
+    water_origin: Vec3,
+    moved_from: [Vec3; 2],
+    blend: [FrameBlend; 4],
+    frames: [[c_int; 2]; 8],
+    /// Addresses of the model and the bones, if QuakeC controls them.
+    pub skeleton: [usize; 2],
 }
 
 unsafe extern "C" {
@@ -342,6 +350,20 @@ impl Program {
                 )
             };
             (*program).entities.add(number as usize)
+        }
+    }
+
+    /// Whether the game sends an entity itself, to clients with a program of their own.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded.
+    pub(crate) unsafe fn is_shared(program: *mut Self, entity: usize) -> bool {
+        // SAFETY: the caller guarantees this, and the number is checked.
+        unsafe {
+            let space = usize::try_from((*program).max_entities).unwrap_or(0);
+            entity < space
+                && Self::integer(program, (*program).entities.add(entity), Field::SendEntity) != 0
         }
     }
 

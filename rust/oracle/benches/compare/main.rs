@@ -32,6 +32,7 @@ mod protocol;
 mod snd_mix;
 mod snd_wav;
 mod sv_ents4;
+mod sv_ents5;
 mod sv_ents_csqc;
 mod sv_ents_nq;
 mod sv_move;
@@ -105,6 +106,7 @@ fn main() {
     snd_mix::run(&bench);
     snd_wav::run(&bench);
     sv_ents4::run(&bench);
+    sv_ents5::run(&bench);
     sv_ents_csqc::run(&bench);
     sv_ents_nq::run(&bench);
     sv_move::run(&bench);

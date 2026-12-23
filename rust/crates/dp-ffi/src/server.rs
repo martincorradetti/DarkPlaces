@@ -35,6 +35,15 @@ pub struct Server {
     loading_game: bool,
     /// The protocol version that it uses.
     pub protocol: c_int,
+    pub time: f64,
+}
+
+/// The start of `server_static_t`, what stays the same when the map changes.
+#[repr(C)]
+#[derive(Debug)]
+pub struct ServerStatic {
+    /// How many players there can be.
+    pub max_clients: c_int,
 }
 
 /// `usercmd_t`
@@ -112,6 +121,7 @@ pub struct Connection {
 
 unsafe extern "C" {
     static mut sv: Server;
+    static mut svs: ServerStatic;
     static mut host_client: *mut Client;
 }
 
@@ -119,6 +129,20 @@ unsafe extern "C" {
 pub(crate) fn protocol() -> Protocol {
     // SAFETY: only the thread of the server uses it.
     Protocol(unsafe { (&raw const sv.protocol).read() })
+}
+
+/// The time of the running server.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+pub(crate) fn time() -> f64 {
+    // SAFETY: as above.
+    unsafe { (&raw const sv.time).read() }
+}
+
+/// How many players the server has space for. They are the first entities.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+pub(crate) fn player_limit() -> usize {
+    // SAFETY: as above.
+    usize::try_from(unsafe { (&raw const svs.max_clients).read() }).unwrap_or(0)
 }
 
 /// The client that the server is working on. It is the caller's responsibility that there

@@ -3,9 +3,11 @@
 #![forbid(unsafe_code)]
 
 pub mod entity;
+pub mod frame5;
 pub mod history;
 pub mod message;
 pub mod netquake;
 pub mod protocol;
 pub mod shared;
 pub mod stats;
+pub mod update5;

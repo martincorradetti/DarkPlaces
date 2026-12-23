@@ -36,20 +36,6 @@ struct Server {
     message: *mut Message,
 }
 
-/// Whether the game sends an entity itself.
-///
-/// # Safety
-///
-/// `program` must be loaded.
-unsafe fn is_shared(program: *mut Program, entity: usize) -> bool {
-    // SAFETY: the caller guarantees this, and the number is checked.
-    unsafe {
-        let space = raw::length((*program).max_entities);
-        entity < space
-            && Program::integer(program, (*program).entities.add(entity), Field::SendEntity) != 0
-    }
-}
-
 impl Sender for Server {
     fn entities(&mut self) -> &mut SharedEntities {
         // SAFETY: the client is valid. This borrows `self`, so nobody else has it, and it
@@ -64,7 +50,7 @@ impl Sender for Server {
 
     fn is_shared(&self, entity: usize) -> bool {
         // SAFETY: as above.
-        unsafe { is_shared(self.program, entity) }
+        unsafe { Program::is_shared(self.program, entity) }
     }
 
     fn size(&self) -> i32 {
@@ -153,7 +139,7 @@ pub unsafe extern "C" fn EntityFrameCSQC_LostFrame(client: *mut Client, framenum
                 engine::Con_DPrintf(c"Lost frame = %d\n".as_ptr(), framenum);
                 engine::Con_DPrintf(c"Entity DB = %d to %d\n".as_ptr(), oldest, newest);
                 let program = server_program();
-                entities.lose_everything(|entity| is_shared(program, entity));
+                entities.lose_everything(|entity| Program::is_shared(program, entity));
             }
         }
     }

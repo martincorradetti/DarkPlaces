@@ -67,6 +67,9 @@ dependencies = [
 [[package]]
 name = "dp-net"
 version = "0.1.0"
+dependencies = [
+ "dp-math",
+]
 
 [[package]]
 name = "dp-oracle"

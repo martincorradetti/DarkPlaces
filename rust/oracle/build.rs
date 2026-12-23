@@ -352,6 +352,17 @@ const FILES: &[(&str, &[&str])] = &[
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
     (
+        "sv_ents5.c",
+        &[
+            "EntityFrame5_FreeDatabase",
+            "EntityState5_WriteUpdate",
+            "EntityFrame5_WriteFrame",
+            "EntityFrame5_AllocDatabase",
+            "EntityFrame5_LostFrame",
+            "EntityFrame5_AckFrame",
+        ],
+    ),
+    (
         "sv_ents_csqc.c",
         &["EntityFrameCSQC_LostFrame", "EntityFrameCSQC_WriteFrame"],
     ),

@@ -1507,6 +1507,44 @@ pub mod sv_ents_csqc {
     }
 }
 
+/// `sv_ents5.c`
+pub mod sv_ents5 {
+    use super::*;
+    use core::ffi::{c_uint, c_void};
+    use dp_ffi::message::Message;
+    use dp_ffi::model::Model;
+    use dp_ffi::sv_ents5::Database;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame5_AllocDatabase(pool: *mut c_void) -> *mut Database;
+        pub fn c_EntityFrame5_FreeDatabase(d: *mut Database);
+        pub fn c_EntityFrame5_LostFrame(d: *mut Database, framenum: c_int);
+        pub fn c_EntityFrame5_AckFrame(d: *mut Database, framenum: c_int);
+        pub fn c_EntityFrame5_WriteFrame(
+            msg: *mut Message,
+            maxsize: c_int,
+            d: *mut Database,
+            numstates: c_int,
+            states: *const *const EntityState,
+            viewentnum: c_int,
+            movesequence: c_uint,
+            need_empty: bool,
+        ) -> bool;
+
+        /// Sets the time, and how many bones the third and fourth of the models have that
+        /// repeat every five numbers. The second and third have animations.
+        pub fn oracle_animated_models(bones: c_int, more_bones: c_int, time: f64);
+        pub fn SV_GetModelByIndex(index: c_int) -> *const Model;
+        /// Sets the skeleton that an entity of the program has.
+        pub fn oracle_set_skeleton(number: c_int, skeleton: *const [usize; 2]);
+        /// Sets how many players there can be.
+        pub fn oracle_players(maxclients: c_int);
+        /// Sizes and places. Returns how many.
+        pub fn oracle_database5_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `cl_ents_nq.c`
 pub mod cl_ents_nq {
     use super::*;

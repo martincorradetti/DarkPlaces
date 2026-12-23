@@ -89,7 +89,7 @@ endif
 #   DP_RUST=enabled           use every Rust replacement
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
-MIGRATED=bih cl_ents_nq collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse palette phys polygon portals protocol sv_ents4 sv_ents_csqc sv_ents_nq sv_move svbsp utf8lib wad world
+MIGRATED=bih cl_ents_nq collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse palette phys polygon portals protocol sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move svbsp utf8lib wad world
 # The same for files that only the client has
 MIGRATED_CLIENT=snd_mix snd_wav
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)

@@ -44,6 +44,20 @@ impl Protocol {
     }
 }
 
+/// Which protocols put more than entities into their frames (see [`crate::frame5`]).
+/// QuakeWorld and those of other engines never have such frames, but C's lists are like this.
+impl Protocol {
+    /// Whether changed stats come in front of the entities.
+    pub fn has_stats_in_frames(self) -> bool {
+        self <= Self::DARKPLACES6 || self == Self::QUAKEWORLD
+    }
+
+    /// Whether the number of the player's last movement comes with the entities.
+    pub fn has_moves_in_frames(self) -> bool {
+        self <= Self::DARKPLACES7 || self >= Self::QUAKEWORLD
+    }
+}
+
 /// How positions are stored.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Coordinates {

@@ -26,6 +26,7 @@ fn layout_matches() {
         place(Field::SendEntity),
         place(Field::ClassName),
         offset_of!(Private, baseline),
+        offset_of!(Private, skeleton),
         place(Field::Angles),
         place(Field::Enemy),
         place(Field::Flags),

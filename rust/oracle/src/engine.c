@@ -530,7 +530,7 @@ size_t oracle_server_program_layout(size_t *out)
 	size_t layout[] =
 	{
 		PRVM_PROG_SERVER, offsetof(prvm_prog_t, fieldoffsets.SendEntity), offsetof(prvm_prog_t, fieldoffsets.classname),
-		offsetof(edict_engineprivate_t, baseline),
+		offsetof(edict_engineprivate_t, baseline), offsetof(edict_engineprivate_t, skeleton),
 		offsetof(prvm_prog_t, fieldoffsets.angles), offsetof(prvm_prog_t, fieldoffsets.enemy),
 		offsetof(prvm_prog_t, fieldoffsets.flags), offsetof(prvm_prog_t, fieldoffsets.goalentity),
 		offsetof(prvm_prog_t, fieldoffsets.groundentity), offsetof(prvm_prog_t, fieldoffsets.ideal_yaw),
@@ -1437,4 +1437,58 @@ void CL_MoveLerpEntityStates(entity_t *ent)
 {
 	view_log.calls++;
 	view_log.hash = view_log.hash * 31 + (unsigned int)(ent - cl.entities) * 65536 + ent->state_current.modelindex + ent->state_previous.frame;
+}
+
+// For sv_ents5.c: models with animations and bones.
+
+mempool_t *sv_mempool = (mempool_t *)&pools[1];
+static model_t animated_models[4];
+static animscene_t animated_scenes[4];
+
+// Model 0 has nothing, model 1 has animations, the others have as many bones as they are told.
+void oracle_animated_models(int bones, int more_bones, double time)
+{
+	static const animscene_t scenes[4] = {{"", 0, 10, 1, 20}, {"", 10, 1, 0, 0}, {"", 11, 33, 1, 0.5f}, {"", 44, 7, 1, 30}};
+
+	memcpy(animated_scenes, scenes, sizeof(scenes));
+	animated_models[1].animscenes = animated_scenes;
+	animated_models[1].numframes = 4;
+	animated_models[2] = animated_models[1];
+	animated_models[2].num_bones = bones;
+	animated_models[3].num_bones = more_bones;
+	sv.time = time;
+}
+
+model_t *SV_GetModelByIndex(int modelindex)
+{
+	return modelindex % 5 ? &animated_models[modelindex % 5 - 1] : NULL;
+}
+
+// Says which skeleton an entity has.
+void oracle_set_skeleton(int number, const skeleton_t *skeleton)
+{
+	SVVM_prog->edicts[number].priv.server->skeleton = *skeleton;
+}
+
+void oracle_players(int maxclients)
+{
+	svs.maxclients = maxclients;
+}
+
+size_t oracle_database5_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(entityframe5_database_t), offsetof(entityframe5_database_t, viewentnum), offsetof(entityframe5_database_t, packetlog),
+		sizeof(entityframe5_packetlog_t), offsetof(entityframe5_packetlog_t, states), offsetof(entityframe5_packetlog_t, statsdeltabits),
+		offsetof(entityframe5_database_t, maxedicts), offsetof(entityframe5_database_t, deltabits),
+		offsetof(entityframe5_database_t, priorities), offsetof(entityframe5_database_t, updateframenum),
+		offsetof(entityframe5_database_t, states), offsetof(entityframe5_database_t, visiblebits),
+		offsetof(entityframe5_database_t, prioritychaincounts), offsetof(server_t, time), offsetof(server_static_t, maxclients),
+		offsetof(model_t, numframes), offsetof(model_t, animscenes), offsetof(model_t, num_bones), sizeof(animscene_t),
+		offsetof(animscene_t, framecount), offsetof(animscene_t, framerate),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }
