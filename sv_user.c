@@ -990,7 +990,7 @@ void SV_ReadClientMessage(void)
 	size_t slen;
 
 	if(sv_autodemo_perclient.integer >= 2)
-		SV_WriteDemoMessage(host_client, &(host_client->netconnection->message), true);
+		SV_WriteDemoMessage(host_client, &sv_message, true);
 
 	//MSG_BeginReading ();
 	sv_numreadmoves = 0;
