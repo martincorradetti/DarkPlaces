@@ -22,6 +22,8 @@ pub mod com_msg;
 pub mod curves;
 #[cfg(any(feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
+#[cfg(feature = "palette")]
+mod file;
 #[cfg(feature = "filematch")]
 pub mod filematch;
 #[cfg(feature = "fractalnoise")]
@@ -62,6 +64,8 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "portals"
 ))]
 pub mod model;
+#[cfg(feature = "palette")]
+pub mod palette;
 #[cfg(feature = "polygon")]
 pub mod polygon;
 #[cfg(feature = "portals")]
@@ -164,6 +168,12 @@ mod engine {
         pub fn value(&self) -> f32 {
             // SAFETY: as above.
             unsafe { (*self.0.get()).value }
+        }
+
+        /// The value as it was entered.
+        pub fn string(&self) -> *const c_char {
+            // SAFETY: as above.
+            unsafe { (*self.0.get()).string }
         }
 
         /// Adds it to the engine's list, which sets the value.

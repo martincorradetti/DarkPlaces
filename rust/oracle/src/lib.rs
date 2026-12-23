@@ -1163,6 +1163,88 @@ pub mod world {
     }
 }
 
+/// Files, the program's arguments and settings, made up by a test.
+pub mod files {
+    use super::*;
+    use std::ffi::CStr;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// Adds or replaces one for this thread, or removes it if `data` is null.
+        pub fn oracle_set_file(name: *const c_char, data: *const u8, size: usize);
+        /// The program's arguments. The list has to end with a null pointer.
+        pub fn oracle_set_arguments(count: c_int, arguments: *const *const c_char);
+        /// Changes the text of a `cvar_t`.
+        pub fn oracle_change_text(setting: *mut c_void, text: *const c_char);
+    }
+
+    /// Runs some code while this thread has these files.
+    pub fn with_files<T>(files: &[(&CStr, Option<&[u8]>)], run: impl FnOnce() -> T) -> T {
+        for (name, data) in files {
+            let (data, size) = data.map_or((std::ptr::null(), 0), |d| (d.as_ptr(), d.len()));
+            // SAFETY: a C string, and the data exists until it is removed below.
+            unsafe { oracle_set_file(name.as_ptr(), data, size) };
+        }
+        let result = run();
+        for (name, _) in files {
+            // SAFETY: as above.
+            unsafe { oracle_set_file(name.as_ptr(), std::ptr::null(), 0) };
+        }
+        result
+    }
+}
+
+/// `palette.c`
+pub mod palette {
+    use super::*;
+    use dp_image::palette::{Bgra, Rgb};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// The setting, as a `cvar_t`.
+        pub static c_r_colormap_palette: u8;
+        pub static c_palette_rgb: [Rgb; 256];
+        pub static c_palette_rgb_pantscolormap: [Rgb; 16];
+        pub static c_palette_rgb_shirtcolormap: [Rgb; 16];
+        pub static c_palette_rgb_pantsscoreboard: [Rgb; 16];
+        pub static c_palette_rgb_shirtscoreboard: [Rgb; 16];
+        pub static c_palette_bgra_complete: [Bgra; 256];
+        pub static c_palette_bgra_font: [Bgra; 256];
+        pub static c_palette_bgra_alpha: [Bgra; 256];
+        pub static c_palette_bgra_nocolormap: [Bgra; 256];
+        pub static c_palette_bgra_nocolormapnofullbrights: [Bgra; 256];
+        pub static c_palette_bgra_nofullbrights: [Bgra; 256];
+        pub static c_palette_bgra_nofullbrights_transparent: [Bgra; 256];
+        pub static c_palette_bgra_onlyfullbrights: [Bgra; 256];
+        pub static c_palette_bgra_onlyfullbrights_transparent: [Bgra; 256];
+        pub static c_palette_bgra_pantsaswhite: [Bgra; 256];
+        pub static c_palette_bgra_shirtaswhite: [Bgra; 256];
+        pub static c_palette_bgra_transparent: [Bgra; 256];
+        pub static c_palette_bgra_embeddedpic: [Bgra; 256];
+        pub static c_palette_featureflags: [u8; 256];
+        pub static c_q2palette_bgra_complete: [Bgra; 256];
+        pub fn c_BuildGammaTable8(
+            prescale: f32,
+            gamma: f32,
+            scale: f32,
+            base: f32,
+            contrastboost: f32,
+            out: *mut u8,
+            rampsize: c_int,
+        );
+        pub fn c_BuildGammaTable16(
+            prescale: f32,
+            gamma: f32,
+            scale: f32,
+            base: f32,
+            contrastboost: f32,
+            out: *mut u16,
+            rampsize: c_int,
+        );
+        pub fn c_Palette_Init();
+        /// Calls what the last one of the two versions registered.
+        pub fn oracle_start_module();
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

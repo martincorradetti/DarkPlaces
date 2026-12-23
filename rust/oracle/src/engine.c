@@ -6,7 +6,9 @@
 #include <setjmp.h>
 #include "utf8lib.h"
 #include "model_shared.h"
+#include "image.h"
 #include <ctype.h>
+sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
@@ -528,4 +530,74 @@ size_t oracle_database4_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// Files that a test makes up. Each thread has its own.
+
+static _Thread_local struct { char name[64]; const unsigned char *data; size_t size; } files[8];
+
+// Without data, there is no such file.
+void oracle_set_file(const char *name, const unsigned char *data, size_t size)
+{
+	int i;
+
+	for (i = 0;files[i].name[0] && strcmp(files[i].name, name);i++)
+		;
+	dp_strlcpy(files[i].name, name, sizeof(files[i].name));
+	files[i].data = data;
+	files[i].size = size;
+}
+
+static int find_file(const char *name, qbool quiet)
+{
+	int i;
+
+	Con_Printf("file %s%s\n", name, quiet ? " quietly" : "");
+	for (i = 0;i < 8;i++)
+		if (files[i].data && !strcmp(files[i].name, name))
+			return i;
+	return -1;
+}
+
+unsigned char *FS_LoadFile(const char *path, mempool_t *pool, qbool quiet, fs_offset_t *filesizepointer)
+{
+	int i = find_file(path, quiet);
+	unsigned char *data;
+
+	*filesizepointer = i < 0 ? 0 : files[i].size;
+	if (i < 0)
+		return NULL;
+	data = _Mem_Alloc(pool, NULL, files[i].size + 1, 16, __FILE__, __LINE__);
+	memcpy(data, files[i].data, files[i].size);
+	data[files[i].size] = 0;
+	return data;
+}
+
+// For palette.c.
+
+void oracle_set_arguments(int count, const char **arguments)
+{
+	sys.argc = count;
+	sys.argv = arguments;
+}
+
+void oracle_change_text(cvar_t *variable, const char *text)
+{
+	variable->string = text;
+}
+
+static _Thread_local void (*start_module)(void);
+
+void R_RegisterModule(const char *name, void(*start)(void), void(*shutdown)(void), void(*newmap)(void), void(*devicelost)(void), void(*devicerestored)(void))
+{
+	Con_Printf("module %s%s%s\n", name, devicelost ? " lost" : "", devicerestored ? " restored" : "");
+	shutdown();
+	newmap();
+	start_module = start;
+}
+
+// Starts the module that was registered last.
+void oracle_start_module(void)
+{
+	start_module();
 }

@@ -264,6 +264,35 @@ const FILES: &[(&str, &[&str])] = &[
         &["Mod_Skeletal_AnimateVertices_SSE"],
     ),
     (
+        "palette.c",
+        &[
+            "r_colormap_palette",
+            "palette_rgb",
+            "palette_rgb_pantscolormap",
+            "palette_rgb_shirtcolormap",
+            "palette_rgb_pantsscoreboard",
+            "palette_rgb_shirtscoreboard",
+            "palette_bgra_complete",
+            "palette_bgra_font",
+            "palette_bgra_alpha",
+            "palette_bgra_nocolormap",
+            "palette_bgra_nocolormapnofullbrights",
+            "palette_bgra_nofullbrights",
+            "palette_bgra_nofullbrights_transparent",
+            "palette_bgra_onlyfullbrights",
+            "palette_bgra_onlyfullbrights_transparent",
+            "palette_bgra_pantsaswhite",
+            "palette_bgra_shirtaswhite",
+            "palette_bgra_transparent",
+            "palette_bgra_embeddedpic",
+            "palette_featureflags",
+            "q2palette_bgra_complete",
+            "BuildGammaTable8",
+            "BuildGammaTable16",
+            "Palette_Init",
+        ],
+    ),
+    (
         "polygon.c",
         &[
             "PolygonF_QuadForPlane",
@@ -368,6 +397,8 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("sv_ents.c", "void EntityState_WriteExtendBits(", "\n}\n"),
     ("sv_ents.c", "void EntityState_WriteFields(", "\n}\n"),
     ("sv_ents.c", "void EntityState_WriteUpdate(", "\n}\n"),
+    ("image.c", "qbool LoadPCX_PaletteOnly(", "\n}\n"),
+    ("sys_shared.c", "int Sys_CheckParm (", "\n}\n"),
 ];
 
 fn main() {

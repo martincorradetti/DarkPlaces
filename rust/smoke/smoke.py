@@ -7,7 +7,8 @@ The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. A worm with four bones
-exercises the skeletal animation. Then the client finds what the lights reach a
+exercises the skeletal animation. Boards and sprites show each colour of a palette,
+some in the colours of a player. Then the client finds what the lights reach a
 second time, through the portals between the rooms. At last it joins the map again
 with each of the old protocols, and sees worms that differ from what it was told
 when it joined.
@@ -296,6 +297,51 @@ def build_model():
     return struct.pack("<16s3I24I", b"INTERQUAKEMODEL\0", 2, header_size + len(body), 0, *fields) + body
 
 
+# --- images ------------------------------------------------------------------
+
+EACH_COLOUR = bytes(range(256))  # an image of 16x16 pixels
+
+
+def build_board():
+    """A Quake model of a square that stands across the view of the client. Its skin has
+    each of the 256 colours once: some glow, and some take the colours of a player."""
+    header = struct.pack("<4si3f3ff3f8if", b"IDPO", 6, 0.1, 0.1, 0.1, -12.75, -12.75, -12.75, 30, 0, 0, 0,
+                         1, 16, 16, 4, 4, 1, 0, 0, 1)
+    corners = (0, 255, 255), (255, 0, 255), (255, 0, 0), (0, 255, 0)
+    places = b"".join(struct.pack("<3i", 0, s, t) for s, t in ((0, 0), (16, 0), (16, 16), (0, 16)))
+    # Visible from both sides.
+    triangles = b"".join(struct.pack("<4i", 1, *corner) for corner in ((0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)))
+    frame = struct.pack("<i4B4B16s", 0, 0, 0, 0, 0, 255, 255, 255, 0, b"board")
+    frame += b"".join(struct.pack("<4B", *corner, 0) for corner in corners)
+    return header + struct.pack("<i", 0) + EACH_COLOUR + places + triangles + frame
+
+
+def build_sprite():
+    """A Quake sprite that faces the viewer, with all colours."""
+    return struct.pack("<4s2if3ifi5i", b"IDSP", 1, 2, 12, 16, 16, 1, 0, 0, 0, -8, 8, 16, 16) + EACH_COLOUR
+
+
+def build_wal():
+    """A Quake 2 texture with all colours, which replaces the picture of a sprite."""
+    return struct.pack("<32s6I32s3I", b"smoke", 16, 16, 100, 0, 0, 0, b"", 0, 0, 0) + EACH_COLOUR
+
+
+def write_images(game):
+    """Palettes, and things that are drawn with them."""
+    rng = random.Random(256)
+    (game / "gfx").mkdir()
+    (game / "gfx" / "palette.lmp").write_bytes(rng.randbytes(768))
+    (game / "gfx" / "colormap.lmp").write_bytes(bytes(64 * 256) + bytes([32]))  # the last 32 colours glow
+    (game / "gfx" / "colormap_palette.lmp").write_bytes(rng.randbytes(4 * 48))
+    (game / "pics").mkdir()
+    (game / "pics" / "colormap.pcx").write_bytes(rng.randbytes(1000))
+    (game / "progs" / "board.mdl").write_bytes(build_board())
+    (game / "progs" / "sprite.spr").write_bytes(build_sprite())
+    (game / "textures" / "smoke").mkdir(parents=True)
+    (game / "textures" / "smoke" / "sprite.spr").write_bytes(build_sprite())
+    (game / "textures" / "smoke" / "sprite.spr_0.wal").write_bytes(build_wal())
+
+
 # --- rcon --------------------------------------------------------------------
 
 def md4(data):
@@ -364,6 +410,9 @@ def run(binary, gamedir, client):
         # Nothing on screen but the world, at a size that renders quickly in software.
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
                     "+r_glsl_skeletal", "0",  # animate models here, not in a shader
+                    # Change the brightness of textures, and then of the whole picture.
+                    "-texgamma", "1.2", "-texcontrast", "0.9", "-texbrightness", "0.05",
+                    "+v_gamma", "1.1", "+v_contrastboost", "1.2",
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
                     # Random textures and shapes have to come out the same each time.
                     "+sv_random_seed", "1",
@@ -469,6 +518,7 @@ def write_data(root):
     (game / "maps" / "smoke.bsp").write_bytes(build_map())
     (game / "progs").mkdir()
     (game / "progs" / "worm.iqm").write_bytes(build_model())
+    write_images(game)
     # Larger lights would need more nodes than the engine first allocates. It then
     # tries again without any occluders, because of a bug in gl_rsurf.c.
     # x y z radius red green blue style

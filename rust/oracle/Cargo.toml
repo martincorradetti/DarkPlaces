@@ -12,6 +12,7 @@ build = "build.rs"
 dp-collision = { path = "../crates/dp-collision" }
 dp-ffi = { path = "../crates/dp-ffi" }
 dp-geometry = { path = "../crates/dp-geometry" }
+dp-image = { path = "../crates/dp-image" }
 dp-math = { path = "../crates/dp-math" }
 dp-model = { path = "../crates/dp-model" }
 dp-net = { path = "../crates/dp-net" }

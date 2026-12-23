@@ -32,6 +32,7 @@ void end_sys_globals;
 void end_sys_fields;
 .entity chain;
 .float number;
+.float colormap;
 
 void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
@@ -326,6 +327,26 @@ void() worms =
 	setorigin(worm, worm.origin);
 };
 
+// Shows a picture close to where the client is.
+void(string file, float right, float up, float colors) show =
+{
+	local entity thing;
+	thing = spawn();
+	precache_model(file);
+	setmodel(thing, file);
+	setsize(thing, '-20 -20 -20', '20 20 20');
+	thing.colormap = colors;
+	setorigin(thing, '-520 -520 235' + '0.7 -0.7 0' * right + '0 0 1' * up);
+};
+
+void() pictures =
+{
+	show("progs/board.mdl", 0, -55, 0);
+	show("progs/board.mdl", 32, -55, 1024 + 5 * 16 + 11); // shirt and pants
+	show("progs/sprite.spr", 60, -55, 0);
+	show("textures/smoke/sprite.spr", 80, -55, 0);
+};
+
 void() ball_touch =
 {
 	print("SMOKE touch ", sprintf("%.9v %.9v\n", self.origin, self.velocity));
@@ -461,6 +482,7 @@ void() worldspawn =
 	turned();
 	crowd();
 	worms();
+	pictures();
 	ball = spawn();
 	ball.classname = "ball";
 	ball.movetype = 10; // MOVETYPE_BOUNCE

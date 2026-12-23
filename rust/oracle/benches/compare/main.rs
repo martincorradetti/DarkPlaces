@@ -22,6 +22,7 @@ mod mathlib;
 mod matrixlib;
 mod mdfour;
 mod mod_skeletal;
+mod palette;
 mod polygon;
 mod portals;
 mod protocol;
@@ -86,6 +87,7 @@ fn main() {
     matrixlib::run(&bench);
     mdfour::run(&bench);
     mod_skeletal::run(&bench);
+    palette::run(&bench);
     polygon::run(&bench);
     portals::run(&bench);
     protocol::run(&bench);

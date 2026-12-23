@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "polygon", "portals", "protocol", "sv_ents4", "sv_ents_nq", "svbsp", "utf8lib", "world"]
+default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "palette", "polygon", "portals", "protocol", "sv_ents4", "sv_ents_nq", "svbsp", "utf8lib", "world"]
 bih = ["dep:dp-geometry"]
 collision = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math"]
 com_crc16 = ["dep:dp-hash"]
@@ -35,6 +35,7 @@ matrixlib = ["dep:dp-math"]
 mdfour = ["dep:dp-hash"]
 mod_skeletal_animatevertices_generic = ["dep:dp-geometry", "dep:dp-math", "dep:dp-model"]
 mod_skeletal_animatevertices_sse = ["dep:dp-geometry", "dep:dp-math", "dep:dp-model"]
+palette = ["dep:dp-image"]
 polygon = ["dep:dp-geometry"]
 portals = ["dep:dp-geometry"]
 protocol = ["dep:dp-net"]
@@ -48,6 +49,7 @@ world = ["dep:dp-collision", "dep:dp-math", "dep:dp-net"]
 dp-collision = { path = "../dp-collision", optional = true }
 dp-geometry = { path = "../dp-geometry", optional = true }
 dp-hash = { path = "../dp-hash", optional = true }
+dp-image = { path = "../dp-image", optional = true }
 dp-math = { path = "../dp-math", optional = true }
 dp-model = { path = "../dp-model", optional = true }
 dp-net = { path = "../dp-net", optional = true }

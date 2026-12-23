@@ -65,7 +65,6 @@ OBJ_COMMON= \
 	model_shared.o \
 	model_sprite.o \
 	netconn.o \
-	palette.o \
 	phys.o \
 	prvm_cmds.o \
 	prvm_edict.o \

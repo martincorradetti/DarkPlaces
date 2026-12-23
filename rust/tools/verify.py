@@ -53,6 +53,7 @@ NOT_REPLACED = {
                 "RotatePointAroundVector", "VectorVectorsDouble"},
     "matrixlib": {"Matrix4x4_Blend", "Matrix4x4_CopyRotateOnly", "Matrix4x4_CopyTranslateOnly", "Matrix4x4_FromArrayDoubleGL", "Matrix4x4_SimpleUntransform", "Matrix4x4_ToArrayDoubleD3D", "Matrix4x4_ToArrayDoubleGL", "Matrix4x4_ToArrayFloatD3D", "Matrix4x4_ToOrigin3Quat4Float", "Matrix4x4_Transpose"},
     "mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"},
+    "palette": {"host_quakepal"},
     "portals": {"Portal_CheckBox", "Portal_CheckPolygon"},
     "protocol": {"protocolversioninfo"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},

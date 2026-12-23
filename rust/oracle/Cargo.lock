@@ -27,6 +27,7 @@ dependencies = [
  "dp-collision",
  "dp-geometry",
  "dp-hash",
+ "dp-image",
  "dp-math",
  "dp-model",
  "dp-net",
@@ -39,6 +40,10 @@ version = "0.1.0"
 
 [[package]]
 name = "dp-hash"
+version = "0.1.0"
+
+[[package]]
+name = "dp-image"
 version = "0.1.0"
 
 [[package]]
@@ -64,6 +69,7 @@ dependencies = [
  "dp-collision",
  "dp-ffi",
  "dp-geometry",
+ "dp-image",
  "dp-math",
  "dp-model",
  "dp-net",
