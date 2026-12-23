@@ -6,6 +6,8 @@
 
 #[cfg(feature = "bih")]
 pub mod bih;
+#[cfg(feature = "cl_ents_nq")]
+pub mod cl_ents_nq;
 #[cfg(feature = "collision")]
 pub mod collision;
 #[cfg(feature = "com_crc16")]
@@ -44,6 +46,7 @@ pub mod mdfour;
 #[cfg(feature = "meshqueue")]
 pub mod meshqueue;
 #[cfg(any(
+    feature = "cl_ents_nq",
     feature = "com_msg",
     feature = "protocol",
     feature = "sv_ents4",

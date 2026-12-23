@@ -182,9 +182,22 @@ size_t oracle_database4_size(void)
 
 static _Thread_local jmp_buf abortframe;
 
+static _Thread_local char error_text[256];
+
 void Host_Error(const char *error, ...)
 {
+	va_list args;
+
+	va_start(args, error);
+	vsnprintf(error_text, sizeof(error_text), error, args);
+	va_end(args);
 	longjmp(abortframe, 1);
+}
+
+// What the last error of this thread said.
+const char *oracle_error(void)
+{
+	return error_text;
 }
 
 qbool oracle_catch(void (*call)(sizebuf_t *, unsigned int, unsigned long long), sizebuf_t *sb, unsigned int operation, unsigned long long value)
@@ -1322,4 +1335,105 @@ size_t oracle_shared_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For cl_ents_nq.c: a client with entities.
+
+sizebuf_t cl_message;
+static struct { unsigned int hash; unsigned int calls; int expanded; } view_log;
+
+// Prepares the client. `states` has the baseline and the current state of each entity.
+void oracle_view(int count, int space, protocolversion_t protocol, double time, const entity_state_t (*states)[2], const unsigned char *known, const unsigned char *active)
+{
+	int i;
+
+	memset(&view_log, 0, sizeof(view_log));
+	free(cl.entities);
+	free(cl.entities_active);
+	cl.entities = calloc(space, sizeof(entity_t));
+	cl.entities_active = calloc(MAX_EDICTS, 1);
+	memset(cl.isquakeentity, 0, sizeof(cl.isquakeentity));
+	cl.max_entities = space;
+	cl.num_entities = count;
+	cl.lastquakeentity = 0;
+	cl.mtime[0] = time;
+	cls.protocol = protocol;
+	for (i = 0;i < count;i++)
+	{
+		cl.entities[i].state_baseline = states[i][0];
+		cl.entities[i].state_current = states[i][1];
+		cl.entities[i].render.alpha = i;
+		cl.entities_active[i] = active[i];
+		cl.isquakeentity[i] = known[i];
+		if (known[i])
+			cl.lastquakeentity = i;
+	}
+}
+
+void oracle_view_time(double time)
+{
+	cl.mtime[0] = time;
+}
+
+void oracle_free_view(void)
+{
+	free(cl.entities);
+	free(cl.entities_active);
+	cl.entities = NULL;
+	cl.entities_active = NULL;
+	cl.max_entities = cl.num_entities = 0;
+}
+
+// Copies three states of each entity, and whether it is known and active. `numbers` gets the
+// size and number of entities, the last known one, how many calls of other functions there were
+// and what they got, and how often something was changed that only the renderer uses.
+// Without `states`, only gets the numbers.
+void oracle_viewed(entity_state_t (*states)[3], unsigned char *known, unsigned char *active, int *numbers)
+{
+	int i, damaged = 0;
+
+	for (i = 0;i < cl.max_entities && states;i++)
+	{
+		states[i][0] = cl.entities[i].state_baseline;
+		states[i][1] = cl.entities[i].state_previous;
+		states[i][2] = cl.entities[i].state_current;
+		damaged += cl.entities[i].render.alpha != 0 && cl.entities[i].render.alpha != i;
+	}
+	if (states)
+	{
+		memcpy(known, cl.isquakeentity, MAX_EDICTS);
+		memcpy(active, cl.entities_active, MAX_EDICTS);
+	}
+	numbers[0] = cl.max_entities;
+	numbers[1] = cl.num_entities;
+	numbers[2] = cl.lastquakeentity;
+	numbers[3] = view_log.calls;
+	numbers[4] = view_log.hash;
+	numbers[5] = view_log.expanded;
+	numbers[6] = damaged;
+}
+
+// As in cl_main.c, but the memory comes from the C library.
+void CL_ExpandEntities(int num)
+{
+	int i, old = cl.max_entities;
+	entity_t *entities;
+
+	if (num < old || num >= MAX_EDICTS)
+		abort();
+	cl.max_entities = (num & ~255) + 256;
+	entities = calloc(cl.max_entities, sizeof(entity_t));
+	memcpy(entities, cl.entities, old * sizeof(entity_t));
+	memset(cl.entities, 0xaa, old * sizeof(entity_t));
+	free(cl.entities);
+	cl.entities = entities;
+	for (i = old;i < cl.max_entities;i++)
+		entities[i].state_baseline = entities[i].state_previous = entities[i].state_current = defaultstate;
+	view_log.expanded++;
+}
+
+void CL_MoveLerpEntityStates(entity_t *ent)
+{
+	view_log.calls++;
+	view_log.hash = view_log.hash * 31 + (unsigned int)(ent - cl.entities) * 65536 + ent->state_current.modelindex + ent->state_previous.frame;
 }

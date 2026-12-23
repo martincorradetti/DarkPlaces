@@ -7,6 +7,13 @@ use std::path::Path;
 const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
     (
+        "cl_ents_nq.c",
+        &[
+            "EntityFrameQuake_ReadEntity",
+            "EntityFrameQuake_ISeeDeadEntities",
+        ],
+    ),
+    (
         "collision.c",
         &[
             "Collision_Init",

@@ -28,7 +28,6 @@ OBJ_COMMON= \
 	cl_ents.o \
 	cl_ents4.o \
 	cl_ents5.o \
-	cl_ents_nq.o \
 	cl_ents_qw.o \
 	cl_input.o \
 	cl_main.o \

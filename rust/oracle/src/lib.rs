@@ -463,6 +463,8 @@ pub mod com_msg {
         pub fn oracle_message_state(sb: *const Message, out: *mut [c_int; 5]);
         /// Calls a function. Returns whether it raised `Host_Error`, which abandons
         /// it with `longjmp`, as in the engine.
+        /// What the last error of this thread said.
+        pub fn oracle_error() -> *const c_char;
         pub fn oracle_catch(
             call: extern "C" fn(*mut Message, u32, u64),
             sb: *mut Message,
@@ -1502,6 +1504,44 @@ pub mod sv_ents_csqc {
         pub fn oracle_shared(send: *mut c_int) -> c_int;
         /// Sizes, places and other numbers. Returns how many.
         pub fn oracle_shared_layout(out: *mut usize) -> usize;
+    }
+}
+
+/// `cl_ents_nq.c`
+pub mod cl_ents_nq {
+    use super::*;
+    use dp_ffi::message::Message;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrameQuake_ReadEntity(bits: c_int);
+        pub fn c_EntityFrameQuake_ISeeDeadEntities();
+
+        /// The message that the client reads.
+        pub static mut cl_message: Message;
+        /// Prepares the client of all threads, with a baseline and a current state for each
+        /// of `count` entities, and whether they are known and active.
+        pub fn oracle_view(
+            count: c_int,
+            space: c_int,
+            protocol: c_int,
+            time: f64,
+            states: *const [EntityState; 2],
+            known: *const u8,
+            active: *const u8,
+        );
+        /// When the server sent the next message.
+        pub fn oracle_view_time(time: f64);
+        pub fn oracle_free_view();
+        /// Copies the baseline, the previous and the current state of each entity, whether
+        /// it is known and active, and seven numbers, the first of which is how much space
+        /// for states this needs. If `states` is null, only gets the numbers.
+        pub fn oracle_viewed(
+            states: *mut [EntityState; 3],
+            known: *mut u8,
+            active: *mut u8,
+            numbers: *mut c_int,
+        );
     }
 }
 

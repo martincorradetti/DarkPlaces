@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 32 migrated files |
-| rust | passed | no warnings, 103 unit tests |
+| lists | passed | 33 migrated files |
+| rust | passed | no warnings, 107 unit tests |
 | compile | passed | 225 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 115 differential tests |
+| equivalence | passed | 116 differential tests |
 | runtime | passed | server identical: 1656 lines; client identical: 1733 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 223 objects compared, none stale |
-| bench | passed | 121 benchmarks, over 10% slower: MSG_Write, 32 entities, Quake +11.8%, AnglesFromVectors, 256 +21.9%, Matrix4x4_ToBonePose7s, 64 +48.2%, AnimateVertices_SSE, positions +22.6%, S_MixToBuffer, mono +17.0%, S_MixToBuffer, mono, 8 speakers +12.3%, S_MixToBuffer, no sounds, 16 bits +41.1%, S_MixToBuffer, no sounds, 8 speakers C +47.4%, S_MixToBuffer, no sounds, effects +13.6%, getsamplesfloat, 16 bits, 1000 +17.4%, EntityFrameCSQC_WriteFrame +14.3%, SV_movestep +11.6%, SVBSP 200 queries +20.2%, u8_strlen, mixed +11.0%, u8_tolower, 31 characters +77.3%, World_EntitiesInBox, large, 64 +28.4% |
+| bench | passed | 123 benchmarks, over 10% slower: InfoString_GetValue last key +12.6%, MSG_Write, 32 entities, Quake +14.4%, Matrix4x4_ToBonePose7s, 64 +17.1%, AnimateVertices_SSE, positions +20.1%, PHYS_NudgeOutOfSolid, stuck +10.4%, S_MixToBuffer, mono +15.1%, S_MixToBuffer, stereo +11.7%, S_MixToBuffer, mono, 8 speakers +14.6%, S_MixToBuffer, no sounds, 16 bits +40.4%, S_MixToBuffer, no sounds, 8 speakers C +47.6%, S_MixToBuffer, no sounds, effects +14.4%, getsamplesfloat, 8 bits, 1000 +11.8%, getsamplesfloat, 16 bits, 1000 +17.5%, SV_movestep +22.5%, SVBSP 200 queries +32.4%, u8_tolower, 31 characters +80.5%, World_EntitiesInBox, small, 64 +22.3%, World_EntitiesInBox, large, 64 +10.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -58,6 +58,7 @@ Written by `rust/tools/verify.py --write-status`.
 | C file | Differential tests | Benchmarks | Reached by the runtime test |
 |---|---|---|---|
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
+| `cl_ents_nq.c` | 3, and 1 for reading messages | 1 | What a client sees with QUAKEDP, NEHAHRAMOVIE and NEHAHRABJP3: thirteen things that move, change in all ways or disappear. Wrong positions, or things that don't disappear, change the screenshots |
 | `collision.c` | 9 | 9 | Everything that moves or is traced, against brushes, curves, a box, a model and a turned copy of the map; the cache for traces through light that bounces, client only. Wrong distances, a box that isn't turned with the model, or wrong results from the cache change the output |
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
 | `com_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it, and a client can't join such a server in the C build either ([bug 7](KNOWN_BUGS.md#7)). Checked once by hand with DP3 in a copy where that defect is fixed: same output and screenshot. That shows little, because a wrong copy on purpose gave the same picture too: server and client then make the same mistake. The differential tests notice it |
@@ -93,7 +94,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 21 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 22 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -110,6 +111,8 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `sv_move.c` | Monsters walk before they have turned far enough, or stand on lower ground | Yes, most frames differ |
 | `phys.c` | Gives up too early, and searches in a smaller area | No, nothing gets stuck in the demos. The runtime test notices it |
 | `sv_ents_csqc.c` | What got lost isn't sent again | No, the demos have no client program. The runtime test notices it |
+| `cl_ents_nq.c` | Positions off by 1/8 unit | Yes, in the demo with Quake's protocol |
+| `cl_ents_nq.c` | Things that are gone stay marked as visible | No, the client's next step corrects this. When their data stays too, the runtime test notices it |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |
@@ -136,3 +139,4 @@ These are about the build and the replacements. Bugs of the original C code are 
 3. The Visual Studio project builds C only.
 4. The Windows build has compiler warnings about unused variables from GCC 16, so only the Linux build treats warnings as errors.
 5. macOS ships GNU make 3.81. It lacks a function that the makefile uses to notice changed compiler flags or a changed `DP_RUST`, so run `make clean` there after changing either.
+6. The sound that the audio library's thread mixes differed once between the C and the Rust client on Windows, at `51bd6d17`. The run didn't say where, and 102 runs on Linux were identical, half of them on a busy machine. Most likely the thread and the client's main part got in each other's way, but that isn't proven. The runtime test now says where the sounds differ and repeats this part up to twice.

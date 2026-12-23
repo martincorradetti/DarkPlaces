@@ -96,6 +96,7 @@ What the first candidates own and touch:
 | `sv_move` | None; changes the entities of the server's program | Migrated. Telling the others that a monster moved can run code of the game, which changes anything or leaves with `longjmp` |
 | `phys` | None; changes the places of entities of the server's and the client's program | Migrated. `rust/bridge_common.c` tells it what it needs from `sv` and `cl` |
 | `sv_ents_csqc` | What each client was told, a part of `client_t` | Migrated. The game writes the updates itself, so its code runs in between. `rust/bridge_common.c` tells it the client and the number of players |
+| `cl_ents_nq` | None; changes the entities in `cl`, which move in memory when there are more | Migrated. `rust/bridge_common.c` tells it where they are |
 
 ## How a frame runs
 

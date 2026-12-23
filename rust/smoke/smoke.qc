@@ -570,7 +570,7 @@ void() exhibition =
 	local float i;
 	local entity thing;
 	precache_model("progs/worm.iqm");
-	for (i = 0; i < 260; i = i + 1)
+	for (i = 0; i < 261; i = i + 1)
 	{
 		thing = spawn(); // so that the last ones have numbers over 255
 		if (i < 6)
@@ -583,6 +583,8 @@ void() exhibition =
 			setmodel(thing, "progs/worm.iqm");
 			thing.frame = 1;
 			setorigin(thing, '-450 -582 124' + thing.number * '10 22 -4');
+			if (thing.number == 13)
+				setorigin(thing, '-480 -480 230'); // in front of the others
 			thing.next_exhibit = exhibits;
 			exhibits = thing;
 		}
@@ -634,6 +636,8 @@ void(entity thing) rearrange =
 		thing.movetype = 4; // MOVETYPE_STEP, which is a flag
 		thing.angles_y = 100;
 	}
+	if (which == 13)
+		setmodel(thing, ""); // it disappears
 };
 
 void(float next) begin_round =

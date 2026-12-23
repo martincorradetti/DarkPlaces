@@ -1,8 +1,8 @@
 //! How Quake's own protocol and its relatives describe an entity: what is different
 //! from its baseline, which the client got when it joined.
 
-use crate::entity::EntityState;
-use crate::message::{Coordinates, Protocol, byte_angle, eighths, short_angle, whole};
+use crate::entity::{ACTIVE_NETWORK, EntityState};
+use crate::message::{Coordinates, Protocol, Reader, byte_angle, eighths, short_angle, whole};
 
 /// The most bytes that an update can have.
 const SIZE: usize = 64;
@@ -26,6 +26,9 @@ mod part {
     /// There is a third byte of flags, but in the protocol of the Nehahra movie, a
     /// transparency.
     pub const EXTEND_1: i32 = 1 << 15;
+    /// It describes what has changed since the last update, not since the baseline. Our
+    /// server doesn't send this.
+    pub const DELTA: i32 = 1 << 16;
     pub const ALPHA: i32 = 1 << 17;
     pub const SCALE: i32 = 1 << 18;
     pub const EFFECTS_2: i32 = 1 << 19;
@@ -229,9 +232,240 @@ impl Update {
     }
 }
 
+/// The start of an update that a client gets.
+#[derive(Clone, Copy, Debug)]
+pub struct Header {
+    /// The entity, which may not be a valid number.
+    pub number: i32,
+    flags: i32,
+    protocol: Protocol,
+}
+
+impl Header {
+    /// Reads which entity an update is about. `flags` are the first ones, which the
+    /// engine has already read.
+    pub fn read(message: &mut Reader, flags: i32, protocol: Protocol) -> Self {
+        let mut flags = flags;
+        if flags & part::MORE != 0 {
+            flags |= message.byte() << 8;
+        }
+        if flags & part::EXTEND_1 != 0 && protocol != Protocol::NEHAHRAMOVIE {
+            flags |= message.byte() << 16;
+            if flags & part::EXTEND_2 != 0 {
+                flags |= message.byte() << 24;
+            }
+        }
+        let number = if flags & part::LONG_NUMBER != 0 {
+            i32::from(message.short() as u16)
+        } else {
+            message.byte()
+        };
+        Self {
+            number,
+            flags,
+            protocol,
+        }
+    }
+
+    /// Whether the update builds on the last one instead of the baseline.
+    pub fn is_delta(&self) -> bool {
+        self.flags & part::DELTA != 0
+    }
+
+    /// Reads the rest of the update. `old` is what it builds on.
+    pub fn read_state(&self, message: &mut Reader, old: &EntityState, time: f64) -> EntityState {
+        let protocol = self.protocol;
+        let has = |part: i32| self.flags & part != 0;
+        let mut state = *old;
+        if !self.is_delta() {
+            state.active = ACTIVE_NETWORK;
+        }
+        state.number = self.number as u16;
+        state.time = time;
+        state.flags = 0;
+        for (flag, part) in RENDER {
+            if has(part) {
+                state.flags |= flag;
+            }
+        }
+
+        if has(part::MODEL) {
+            state.model = if has_long_models(protocol) {
+                message.short() as u16
+            } else {
+                state.model & 0xff00 | message.byte() as u16
+            };
+        }
+        if has(part::FRAME) {
+            state.frame = state.frame & 0xff00 | message.byte() as u16;
+        }
+        if has(part::COLORMAP) {
+            state.colormap = message.byte() as u8;
+        }
+        if has(part::SKIN) {
+            state.skin = message.byte() as u8;
+        }
+        if has(part::EFFECTS) {
+            state.effects = state.effects & 0xff00 | message.byte();
+        }
+        for i in 0..3 {
+            if has(part::ORIGIN[i]) {
+                state.origin[i] = message.coordinate(protocol);
+            }
+            if has(part::ANGLES[i]) {
+                state.angles[i] = message.angle(protocol);
+            }
+        }
+
+        if has(part::ALPHA) {
+            state.alpha = message.byte() as u8;
+        }
+        if has(part::SCALE) {
+            state.scale = message.byte() as u8;
+        }
+        if has(part::EFFECTS_2) {
+            state.effects = state.effects & 0xff | message.byte() << 8;
+        }
+        if has(part::GLOW_SIZE) {
+            state.glow_size = message.byte() as u8;
+        }
+        if has(part::GLOW_COLOR) {
+            state.glow_color = message.byte() as u8;
+        }
+        if has(part::COLOR_MOD) {
+            state.color_mod = unpack_color(message.byte() as u8);
+        }
+        if has(part::FRAME_2) {
+            state.frame = state.frame & 0xff | (message.byte() << 8) as u16;
+        }
+        if has(part::MODEL_2) {
+            state.model = state.model & 0xff | (message.byte() << 8) as u16;
+        }
+
+        if protocol == Protocol::NEHAHRAMOVIE && has(part::EXTEND_1) {
+            // A version, the transparency, and in version 2 whether it ignores the light.
+            let version = integer(message.float());
+            let alpha = integer(message.float() * 255.0);
+            if version == 2 && integer(message.float()) != 0 {
+                state.effects |= FULL_BRIGHT;
+            }
+            state.alpha = match alpha {
+                ..0 => 0,
+                // The movie uses 0 for normal entities.
+                0 | 255.. => 255,
+                _ => alpha as u8,
+            };
+        }
+        state
+    }
+}
+
+/// Without the fraction. The smallest number if it doesn't fit, as in C on x86.
+fn integer(x: f32) -> i32 {
+    if (-2_147_483_648.0..2_147_483_648.0).contains(&x) {
+        x as i32
+    } else {
+        i32::MIN
+    }
+}
+
+/// The opposite of [`pack_color`].
+fn unpack_color(color: u8) -> [u8; 3] {
+    let part = |bits: u8, most: f32| (f32::from(bits) * (32.0 / most)) as u8;
+    [
+        part(color >> 5, 7.0),
+        part(color >> 2 & 7, 7.0),
+        part(color & 3, 3.0),
+    ]
+}
+
+/// Finds the entities that weren't in the last message, and calls `forget` for them.
+/// `known` tells which ones came with Quake's protocols, up to `last`. `is_new` tells
+/// which ones the message had.
+pub fn forget_missing(
+    known: &mut [u8],
+    last: &mut i32,
+    is_new: impl Fn(usize) -> bool,
+    mut forget: impl FnMut(usize),
+) {
+    let count = usize::try_from(*last).map_or(0, |last| last + 1);
+    *last = 0;
+    for (entity, known) in known.iter_mut().enumerate().take(count) {
+        if *known == 0 {
+            continue;
+        }
+        if is_new(entity) {
+            *known = 1;
+            *last = entity as i32;
+        } else {
+            *known = 0;
+            forget(entity);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn read(bytes: &[u8], old: &EntityState, protocol: Protocol) -> (EntityState, bool) {
+        let mut message = Reader {
+            bytes,
+            position: 1,
+            bad: false,
+        };
+        let header = Header::read(&mut message, (bytes[0] & 127).into(), protocol);
+        let state = header.read_state(&mut message, old, 0.0);
+        (state, message.bad || message.position != bytes.len())
+    }
+
+    #[test]
+    fn a_client_reads_what_was_written() {
+        let state = EntityState {
+            active: ACTIVE_NETWORK,
+            origin: [100.125, -7.0, 0.0],
+            angles: [90.0, -45.0, 0.0],
+            effects: 0x1234,
+            number: 300,
+            model: 700,
+            frame: 256,
+            alpha: 100,
+            flags: 9,
+            color_mod: [32, 0, 32],
+            ..EntityState::DEFAULT
+        };
+        for protocol in [Protocol::QUAKEDP, Protocol::NEHAHRABJP3] {
+            let update = Update::new(&state, &EntityState::DEFAULT, protocol);
+            let result = read(update.bytes(), &EntityState::DEFAULT, protocol);
+            assert_eq!(result, (state, false));
+        }
+    }
+
+    #[test]
+    fn the_movie_has_its_own_transparency() {
+        let mut state = EntityState::DEFAULT;
+        for (alpha, seen) in [(255, 255), (77, 77), (0, 255)] {
+            state.alpha = alpha;
+            state.effects = FULL_BRIGHT;
+            let movie = Protocol::NEHAHRAMOVIE;
+            let update = Update::new(&state, &EntityState::DEFAULT, movie);
+            let (result, bad) = read(update.bytes(), &EntityState::DEFAULT, movie);
+            assert_eq!(
+                (result.alpha, result.effects, bad),
+                (seen, FULL_BRIGHT, false)
+            );
+        }
+    }
+
+    #[test]
+    fn missing_entities_are_forgotten() {
+        let mut known = [0, 1, 1, 0, 1, 1];
+        let mut last = 4;
+        let mut forgotten = Vec::new();
+        forget_missing(&mut known, &mut last, |i| i == 2, |i| forgotten.push(i));
+        assert_eq!((known, last), ([0, 0, 1, 0, 0, 1], 2));
+        assert_eq!(forgotten, [1, 4]);
+    }
 
     #[test]
     fn an_unchanged_entity_takes_two_bytes() {

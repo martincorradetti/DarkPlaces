@@ -101,9 +101,80 @@ pub fn from_short_angle(angle: i16) -> f32 {
     f32::from(angle) * (360.0 / 65536.0)
 }
 
+/// Reads a message. Behind its end, everything is -1.
+#[derive(Debug)]
+pub struct Reader<'a> {
+    /// The entire message.
+    pub bytes: &'a [u8],
+    /// Where the next byte is read.
+    pub position: usize,
+    /// Whether more was read than there is.
+    pub bad: bool,
+}
+
+impl Reader<'_> {
+    fn read<const N: usize>(&mut self) -> Option<[u8; N]> {
+        let rest = self.bytes.get(self.position..);
+        let bytes = rest.and_then(<[u8]>::first_chunk).copied();
+        if bytes.is_some() {
+            self.position += N;
+        } else {
+            self.bad = true;
+        }
+        bytes
+    }
+
+    /// The next byte.
+    pub fn byte(&mut self) -> i32 {
+        self.read().map_or(-1, |[byte]| byte.into())
+    }
+
+    /// The next two bytes.
+    pub fn short(&mut self) -> i16 {
+        self.read().map_or(-1, i16::from_le_bytes)
+    }
+
+    /// The next four bytes.
+    pub fn float(&mut self) -> f32 {
+        self.read().map_or(-1.0, f32::from_le_bytes)
+    }
+
+    /// A position.
+    pub fn coordinate(&mut self, protocol: Protocol) -> f32 {
+        match protocol.coordinates() {
+            Coordinates::Eighths => from_eighths(self.short()),
+            Coordinates::Whole => self.short().into(),
+            Coordinates::Float => self.float(),
+        }
+    }
+
+    /// An angle, from -180 up to 180.
+    pub fn angle(&mut self, protocol: Protocol) -> f32 {
+        if protocol.has_byte_angles() {
+            from_byte_angle(self.byte() as i8)
+        } else {
+            from_short_angle(self.short())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_is_read_behind_the_end() {
+        let mut reader = Reader {
+            bytes: &[1, 2, 255, 7],
+            position: 0,
+            bad: false,
+        };
+        assert_eq!((reader.short(), reader.byte()), (0x201, 255));
+        assert_eq!((reader.short(), reader.bad), (-1, true));
+        assert_eq!((reader.byte(), reader.byte()), (7, -1));
+        assert_eq!(reader.angle(Protocol::QUAKE), -360.0 / 256.0);
+        assert_eq!(reader.position, 4);
+    }
 
     #[test]
     fn stored_values_survive() {
