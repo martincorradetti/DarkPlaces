@@ -20,6 +20,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | Path | Contents |
 | --- | --- |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
+| `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, and the characters of Windows. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers. No `unsafe`, no dependencies. |
@@ -64,6 +65,10 @@ fix that first.
    identical results, bit for bit for floating point, and benchmarks.
    Random input can miss the interesting code and still match, so break that
    code on purpose and see the comparison fail.
+   Then run the new tests once with undefined behaviour as an error, because
+   GitHub's compiler for Windows may do something else there. Test input that
+   stops the program has to go:
+   `CFLAGS="-fsanitize=signed-integer-overflow,float-cast-overflow -fsanitize-trap=all" CARGO_TARGET_DIR=/tmp/ub cargo test --release --test X`
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice. Run `verify.py
    link demos` on the broken version too, and note in `BUILD_STATUS.md` whether

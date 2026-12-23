@@ -27,6 +27,8 @@ void end_sys_globals;
 .float fixangle, health;
 .float frame, frame2, lerpfrac;
 void end_sys_fields;
+.entity chain;
+.float number;
 
 void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
@@ -34,6 +36,8 @@ void(entity e, string m) setmodel = #3;
 string(string s) precache_model = #20;
 void(entity e, vector lo, vector hi) setsize = #4;
 entity() spawn = #14;
+entity(vector place, float radius) findradius = #22;
+void(entity e) remove = #15;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
@@ -175,6 +179,93 @@ void() traces =
 	}
 };
 
+// A second hall: the map itself, turned, as a door would be.
+void() turned =
+{
+	local entity hall;
+	hall = spawn();
+	hall.classname = "hall";
+	hall.movetype = 7; // MOVETYPE_PUSH
+	hall.solid = 4; // SOLID_BSP
+	setmodel(hall, "maps/smoke.bsp");
+	setorigin(hall, '40 -30 25');
+	hall.angles = '10 35 5';
+	setorigin(hall, hall.origin);
+	print("SMOKE turned\n");
+	traces();
+	hall.angles = '0 90 0';
+	setorigin(hall, hall.origin);
+	traces();
+	remove(hall);
+};
+
+// Prints which of the numbered objects are near some places.
+void() near =
+{
+	local float i, count;
+	local entity found;
+	for (i = 0; i < 12; i = i + 1)
+	{
+		found = findradius(rndpoint(), 40 + rnd() * 400);
+		print("SMOKE near");
+		count = 0;
+		while (found)
+		{
+			if (found.number)
+				print(" ", ftos(found.number));
+			count = count + 1;
+			found = found.chain;
+		}
+		print(sprintf(" of %d\n", count));
+	}
+};
+
+// Many objects of all sizes, some of them too large for the grid that finds them.
+void() crowd =
+{
+	local float i;
+	local entity thing, found;
+	for (i = 1; i <= 150; i = i + 1)
+	{
+		thing = spawn();
+		thing.classname = "thing";
+		thing.number = i;
+		thing.solid = 2; // SOLID_BBOX
+		if (i / 30 == floor(i / 30))
+			setsize(thing, '-300 -300 -10', '300 300 10');
+		else
+			setsize(thing, '0 0 0', '1 1 1' * (8 + rnd() * 60));
+		setorigin(thing, rndpoint());
+	}
+	near();
+	for (i = 0; i < 40; i = i + 1)
+	{
+		found = findradius(rndpoint(), 150);
+		if (found.number)
+		{
+			if (i < 20)
+				setorigin(found, rndpoint());
+			else
+				remove(found);
+		}
+	}
+	near();
+	for (i = 0; i < 100; i = i + 1)
+	{
+		traceline(rndpoint(), rndpoint(), 0, world);
+		print("SMOKE crowd ", sprintf("%d %.9g\n", trace_ent.number, trace_fraction));
+	}
+	found = findradius('0 0 0', 100000);
+	while (found)
+	{
+		thing = found.chain;
+		if (found.number)
+			remove(found);
+		found = thing;
+	}
+	localcmd("sv_areastats\n");
+};
+
 entity worm;
 
 // Shoots at a model with bones that is between two of its poses.
@@ -258,6 +349,8 @@ void() worldspawn =
 	cvar_set("utf8_enable", "0");
 	vectors();
 	traces();
+	turned();
+	crowd();
 	worms();
 	ball = spawn();
 	ball.classname = "ball";

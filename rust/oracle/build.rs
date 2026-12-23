@@ -7,6 +7,46 @@ use std::path::Path;
 const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
     (
+        "collision.c",
+        &[
+            "Collision_Init",
+            "Collision_Cache_Reset",
+            "Collision_Cache_Init",
+            "Collision_Cache_NewFrame",
+            "Collision_CalcPlanesForTriangleBrushFloat",
+            "Collision_NewBrushFromPlanes",
+            "Collision_TraceBrushBrushFloat",
+            "Collision_TraceBrushTriangleMeshFloat",
+            "Collision_TraceLineBrushFloat",
+            "Collision_TraceLineTriangleMeshFloat",
+            "Collision_TracePointBrushFloat",
+            "Collision_PointInsideBrushFloat",
+            "Collision_BrushForBox",
+            "Collision_BoundingBoxOfBrushTraceSegment",
+            "Collision_ClipTrace_Line_Sphere",
+            "Collision_TraceLineTriangleFloat",
+            "Collision_TraceBrushTriangleFloat",
+            "Collision_ClipToGenericEntity",
+            "Collision_ClipLineToGenericEntity",
+            "Collision_ClipPointToGenericEntity",
+            "Collision_ClipToWorld",
+            "Collision_ClipLineToWorld",
+            "Collision_ClipPointToWorld",
+            "Collision_Cache_ClipLineToGenericEntitySurfaces",
+            "Collision_Cache_ClipLineToWorldSurfaces",
+            "Collision_CombineTraces",
+            "collision_impactnudge",
+            "collision_extendmovelength",
+            "collision_extendtraceboxlength",
+            "collision_extendtracelinelength",
+            "collision_debug_tracelineasbox",
+            "collision_cache",
+            "collision_triangle_bevelsides",
+            "collision_triangle_axialsides",
+            "collision_bih_fullrecursion",
+        ],
+    ),
+    (
         "com_crc16.c",
         &[
             "CRC_Block",
@@ -269,6 +309,24 @@ const FILES: &[(&str, &[&str])] = &[
             "wstrlen",
         ],
     ),
+    (
+        "world.c",
+        &[
+            "World_Init",
+            "World_Shutdown",
+            "World_Start",
+            "World_End",
+            "World_ClearLink",
+            "World_RemoveLink",
+            "World_InsertLinkBefore",
+            "World_PrintAreaStats",
+            "World_SetSize",
+            "World_UnlinkAll",
+            "World_UnlinkEdict",
+            "World_EntitiesInBox",
+            "World_LinkEdict",
+        ],
+    ),
 ];
 
 /// Parts of files that the C code needs, when the rest of the file would need half
@@ -289,6 +347,8 @@ const PARTS: &[(&str, &str, &str)] = &[
         "void Mod_Skeletal_BuildTransforms(",
         "\n}\n",
     ),
+    ("model_brush.c", "void Collision_ClipTrace_Box(", "\n}\n"),
+    ("model_brush.c", "void Collision_ClipTrace_Point(", "\n}\n"),
 ];
 
 fn main() {

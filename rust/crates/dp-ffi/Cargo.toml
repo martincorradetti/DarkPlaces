@@ -18,8 +18,9 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "polygon", "portals", "svbsp", "utf8lib"]
+default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "polygon", "portals", "svbsp", "utf8lib", "world"]
 bih = ["dep:dp-geometry"]
+collision = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math"]
 com_crc16 = ["dep:dp-hash"]
 com_ents = ["dep:dp-net"]
 com_ents4 = ["dep:dp-net"]
@@ -38,8 +39,10 @@ polygon = ["dep:dp-geometry"]
 portals = ["dep:dp-geometry"]
 svbsp = ["dep:dp-geometry"]
 utf8lib = ["dep:dp-text"]
+world = ["dep:dp-collision", "dep:dp-math"]
 
 [dependencies]
+dp-collision = { path = "../dp-collision", optional = true }
 dp-geometry = { path = "../dp-geometry", optional = true }
 dp-hash = { path = "../dp-hash", optional = true }
 dp-math = { path = "../dp-math", optional = true }

@@ -35,6 +35,286 @@ pub mod bih {
     }
 }
 
+/// `collision.c`
+pub mod collision {
+    use super::*;
+    use dp_collision::brush::Face;
+    use dp_ffi::collision::{ColBoxBrush, ColBrush, Surface, Trace};
+    use dp_ffi::model::Model;
+    use dp_math::{matrix::Matrix, vector::Vec3};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Collision_Init();
+        pub fn c_Collision_NewBrushFromPlanes(
+            mempool: *mut c_void,
+            numoriginalplanes: c_int,
+            originalplanes: *const Face<Surface>,
+            supercontents: c_int,
+            q3surfaceflags: c_int,
+            texture: Surface,
+            hasaabbplanes: c_int,
+        ) -> *mut ColBrush;
+        pub fn c_Collision_BrushForBox(
+            boxbrush: *mut ColBoxBrush,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            supercontents: c_int,
+            q3surfaceflags: c_int,
+            texture: Surface,
+        );
+        pub fn c_Collision_TraceBrushBrushFloat(
+            trace: *mut Trace,
+            trace_start: *const ColBrush,
+            trace_end: *const ColBrush,
+            other_start: *const ColBrush,
+            other_end: *const ColBrush,
+        );
+        pub fn c_Collision_TraceLineBrushFloat(
+            trace: *mut Trace,
+            linestart: *const Vec3,
+            lineend: *const Vec3,
+            other_start: *const ColBrush,
+            other_end: *const ColBrush,
+        );
+        pub fn c_Collision_TracePointBrushFloat(
+            trace: *mut Trace,
+            linestart: *const Vec3,
+            other_start: *const ColBrush,
+        );
+        pub fn c_Collision_TraceBrushTriangleFloat(
+            trace: *mut Trace,
+            thisbrush_start: *const ColBrush,
+            thisbrush_end: *const ColBrush,
+            v0: *const Vec3,
+            v1: *const Vec3,
+            v2: *const Vec3,
+            supercontents: c_int,
+            q3surfaceflags: c_int,
+            texture: Surface,
+        );
+        pub fn c_Collision_TraceLineTriangleFloat(
+            trace: *mut Trace,
+            linestart: *const Vec3,
+            lineend: *const Vec3,
+            point0: *const Vec3,
+            point1: *const Vec3,
+            point2: *const Vec3,
+            supercontents: c_int,
+            q3surfaceflags: c_int,
+            texture: Surface,
+        );
+        pub fn c_Collision_TraceBrushTriangleMeshFloat(
+            trace: *mut Trace,
+            thisbrush_start: *const ColBrush,
+            thisbrush_end: *const ColBrush,
+            numtriangles: c_int,
+            element3i: *const [c_int; 3],
+            vertex3f: *const Vec3,
+            stride: c_int,
+            bbox6f: *const [Vec3; 2],
+            supercontents: c_int,
+            q3surfaceflags: c_int,
+            texture: Surface,
+            segmentmins: *const Vec3,
+            segmentmaxs: *const Vec3,
+        );
+        pub fn c_Collision_TraceLineTriangleMeshFloat(
+            trace: *mut Trace,
+            linestart: *const Vec3,
+            lineend: *const Vec3,
+            numtriangles: c_int,
+            element3i: *const [c_int; 3],
+            vertex3f: *const Vec3,
+            stride: c_int,
+            bbox6f: *const [Vec3; 2],
+            supercontents: c_int,
+            q3surfaceflags: c_int,
+            texture: Surface,
+            segmentmins: *const Vec3,
+            segmentmaxs: *const Vec3,
+        );
+        pub fn c_Collision_Cache_Reset(resetlimits: bool);
+        pub fn c_Collision_Cache_NewFrame();
+        pub fn c_Collision_Cache_ClipLineToGenericEntitySurfaces(
+            trace: *mut Trace,
+            model: *mut Model,
+            matrix: *const Matrix,
+            inversematrix: *const Matrix,
+            start: *const Vec3,
+            end: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Collision_Cache_ClipLineToWorldSurfaces(
+            trace: *mut Trace,
+            model: *mut Model,
+            start: *const Vec3,
+            end: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Collision_ClipToGenericEntity(
+            trace: *mut Trace,
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            bodymins: *const Vec3,
+            bodymaxs: *const Vec3,
+            bodysupercontents: c_int,
+            matrix: *const Matrix,
+            inversematrix: *const Matrix,
+            tstart: *const Vec3,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            tend: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            extend: f32,
+        );
+        pub fn c_Collision_ClipToWorld(
+            trace: *mut Trace,
+            model: *mut Model,
+            tstart: *const Vec3,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            tend: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            extend: f32,
+        );
+        pub fn c_Collision_ClipLineToGenericEntity(
+            trace: *mut Trace,
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            bodymins: *const Vec3,
+            bodymaxs: *const Vec3,
+            bodysupercontents: c_int,
+            matrix: *const Matrix,
+            inversematrix: *const Matrix,
+            tstart: *const Vec3,
+            tend: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            extend: f32,
+            hitsurfaces: bool,
+        );
+        pub fn c_Collision_ClipLineToWorld(
+            trace: *mut Trace,
+            model: *mut Model,
+            tstart: *const Vec3,
+            tend: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            extend: f32,
+            hitsurfaces: bool,
+        );
+        pub fn c_Collision_ClipPointToGenericEntity(
+            trace: *mut Trace,
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            bodymins: *const Vec3,
+            bodymaxs: *const Vec3,
+            bodysupercontents: c_int,
+            matrix: *const Matrix,
+            inversematrix: *const Matrix,
+            start: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Collision_ClipPointToWorld(
+            trace: *mut Trace,
+            model: *mut Model,
+            start: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Collision_CombineTraces(
+            cliptrace: *mut Trace,
+            trace: *const Trace,
+            touch: *mut c_void,
+            isbmodel: bool,
+        );
+        static c_collision_impactnudge: c_void;
+        static c_collision_extendmovelength: c_void;
+        static c_collision_extendtraceboxlength: c_void;
+        static c_collision_extendtracelinelength: c_void;
+        static c_collision_debug_tracelineasbox: c_void;
+        static c_collision_cache: c_void;
+        static c_collision_triangle_bevelsides: c_void;
+        static c_collision_triangle_axialsides: c_void;
+        static c_collision_bih_fullrecursion: c_void;
+        /// Like `oracle_model_layout`.
+        pub fn oracle_collision_layout(out: *mut usize) -> usize;
+        /// Changes `developer_extra`, for both versions.
+        pub fn oracle_set_checks(value: c_int);
+        /// How many traces were in the cache and how many weren't since the last call,
+        /// of both versions together.
+        pub fn oracle_cache_counts(out: *mut c_int);
+    }
+
+    /// Each setting of the C and the Rust version. [`Collision_Init`] registers them in
+    /// a different order.
+    ///
+    /// [`Collision_Init`]: dp_ffi::collision::Collision_Init
+    pub fn settings() -> [[*mut c_void; 2]; 9] {
+        use dp_ffi::collision::*;
+        [
+            [
+                (&raw const c_collision_impactnudge).cast_mut(),
+                (&raw const collision_impactnudge).cast_mut().cast(),
+            ],
+            [
+                (&raw const c_collision_extendmovelength).cast_mut(),
+                (&raw const collision_extendmovelength).cast_mut().cast(),
+            ],
+            [
+                (&raw const c_collision_extendtraceboxlength).cast_mut(),
+                (&raw const collision_extendtraceboxlength)
+                    .cast_mut()
+                    .cast(),
+            ],
+            [
+                (&raw const c_collision_extendtracelinelength).cast_mut(),
+                (&raw const collision_extendtracelinelength)
+                    .cast_mut()
+                    .cast(),
+            ],
+            [
+                (&raw const c_collision_debug_tracelineasbox).cast_mut(),
+                (&raw const collision_debug_tracelineasbox)
+                    .cast_mut()
+                    .cast(),
+            ],
+            [
+                (&raw const c_collision_cache).cast_mut(),
+                (&raw const collision_cache).cast_mut().cast(),
+            ],
+            [
+                (&raw const c_collision_triangle_bevelsides).cast_mut(),
+                (&raw const collision_triangle_bevelsides).cast_mut().cast(),
+            ],
+            [
+                (&raw const c_collision_triangle_axialsides).cast_mut(),
+                (&raw const collision_triangle_axialsides).cast_mut().cast(),
+            ],
+            [
+                (&raw const c_collision_bih_fullrecursion).cast_mut(),
+                (&raw const collision_bih_fullrecursion).cast_mut().cast(),
+            ],
+        ]
+    }
+}
+
 /// `com_crc16.c`
 pub mod com_crc16 {
     use super::*;
@@ -754,6 +1034,52 @@ pub fn console() -> Vec<u8> {
     // SAFETY: returns `length` bytes that stay valid until the next print, and
     // each thread has its own.
     unsafe { std::slice::from_raw_parts(oracle_console(&mut length), length) }.to_vec()
+}
+
+/// `world.c`, and helpers to make programs with entities.
+pub mod world {
+    use super::*;
+    use dp_ffi::program::{Entity, Program};
+    use dp_ffi::world::World;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_World_PrintAreaStats(world: *mut World, worldname: *const c_char);
+        pub fn c_World_SetSize(
+            world: *mut World,
+            filename: *const c_char,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            prog: *mut Program,
+        );
+        pub fn c_World_UnlinkAll(world: *mut World);
+        pub fn c_World_UnlinkEdict(ent: *mut Entity);
+        pub fn c_World_EntitiesInBox(
+            world: *mut World,
+            requestmins: *const Vec3,
+            requestmaxs: *const Vec3,
+            maxlist: c_int,
+            list: *mut *mut Entity,
+        ) -> c_int;
+        pub fn c_World_LinkEdict(
+            world: *mut World,
+            ent: *mut Entity,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            link_solid_not: bool,
+        );
+
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_world_layout(out: *mut usize) -> usize;
+        /// The setting `sv_areagrid_mingridsize`, for both versions.
+        pub fn oracle_set_cell_size(value: f32);
+        /// A program with some entities that have four fields, the last is `solid`.
+        pub fn oracle_program(count: c_int) -> *mut Program;
+        pub fn oracle_free_program(program: *mut Program);
+        /// A world that isn't ready yet.
+        pub fn oracle_world() -> *mut World;
+        pub fn oracle_free_world(world: *mut World);
+    }
 }
 
 /// SplitMix64: small, seedable, and good enough to generate test input.

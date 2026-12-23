@@ -8,6 +8,7 @@
 use std::time::{Duration, Instant};
 
 mod bih;
+mod collision;
 mod com_crc16;
 mod com_ents;
 mod com_ents4;
@@ -25,6 +26,7 @@ mod polygon;
 mod portals;
 mod svbsp;
 mod utf8lib;
+mod world;
 
 const SAMPLES: usize = 200;
 const SAMPLE_TIME: Duration = Duration::from_micros(500);
@@ -67,6 +69,7 @@ fn main() {
     let filter = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
     let bench = Bench { filter };
     bih::run(&bench);
+    collision::run(&bench);
     com_crc16::run(&bench);
     com_ents::run(&bench);
     com_ents4::run(&bench);
@@ -84,4 +87,5 @@ fn main() {
     portals::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);
+    world::run(&bench);
 }

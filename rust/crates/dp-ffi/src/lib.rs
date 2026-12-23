@@ -6,6 +6,8 @@
 
 #[cfg(feature = "bih")]
 pub mod bih;
+#[cfg(feature = "collision")]
+pub mod collision;
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
 #[cfg(feature = "com_ents")]
@@ -45,6 +47,7 @@ pub mod mod_skeletal_animatevertices_generic;
 #[cfg(feature = "mod_skeletal_animatevertices_sse")]
 pub mod mod_skeletal_animatevertices_sse;
 #[cfg(any(
+    feature = "collision",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
     feature = "portals"
@@ -54,10 +57,14 @@ pub mod model;
 pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
+#[cfg(feature = "world")]
+pub mod program;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]
 pub mod utf8lib;
+#[cfg(feature = "world")]
+pub mod world;
 
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
@@ -136,6 +143,12 @@ mod engine {
             unsafe { (*self.0.get()).integer }
         }
 
+        /// The value.
+        pub fn value(&self) -> f32 {
+            // SAFETY: as above.
+            unsafe { (*self.0.get()).value }
+        }
+
         /// Adds it to the engine's list, which sets the value.
         pub fn register(&'static self) {
             // SAFETY: a complete setting that stays where it is.
@@ -168,6 +181,31 @@ mod engine {
         pub fn Con_Print(text: *const c_char);
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
+        /// Prints to the console if the user wants messages for developers.
+        pub fn Con_DPrint(text: *const c_char);
+        /// The same, in the manner of `printf`.
+        pub fn Con_DPrintf(format: *const c_char, ...);
+        /// Copies a string. Prints a warning if it has to cut it off. The last two are
+        /// where the call is.
+        pub fn dp__strlcpy(
+            to: *mut c_char,
+            from: *const c_char,
+            size: usize,
+            function: *const c_char,
+            line: c_uint,
+        ) -> usize;
+        /// Ends the QuakeC program because of an entity that it doesn't have, with
+        /// `longjmp`. The last two are where the call is.
+        pub fn PRVM_EDICT_NUM_ERROR(
+            program: *mut c_void,
+            entity: c_uint,
+            file: *const c_char,
+            line: c_int,
+        ) -> c_uint;
+        /// Prepares `collision.c` or its replacement.
+        pub fn Collision_Init();
+        /// The smallest size of a cell of the grid for finding entities.
+        pub static sv_areagrid_mingridsize: Setting;
         /// Reads the number at the start of a string, in the C library's way, or
         /// gives 0.
         pub fn atof(text: *const c_char) -> f64;
@@ -199,6 +237,10 @@ mod engine {
         pub static r_skeletal_debugtranslatex: Setting;
         pub static r_skeletal_debugtranslatey: Setting;
         pub static r_skeletal_debugtranslatez: Setting;
+        /// Whether to check more and print the results.
+        pub static developer_extra: Setting;
+        /// `r_refdef_t`, the state of the renderer. Only for [`count`].
+        static mut r_refdef: c_void;
         /// How much to print about the entities that are sent.
         pub static developer_networkentities: Setting;
     }
@@ -236,6 +278,31 @@ mod engine {
     pub unsafe fn free(data: *mut c_void, file: &'static CStr, line: u32) {
         // SAFETY: the caller guarantees this.
         unsafe { _Mem_Free(data, file.as_ptr(), line as c_int) };
+    }
+
+    /// Something that `r_speeds 1` shows, as its place in `r_refdef.stats`.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Statistic {
+        /// Traces that were in the cache.
+        TracesKnown = 31,
+        /// Traces that had to be done.
+        TracesDone = 32,
+    }
+
+    /// Where `stats` is in `r_refdef_t`, which is large and changes often. The oracle
+    /// compares this with the header.
+    pub const STATISTICS: usize = 193_272;
+
+    /// Adds one to a statistic. Only on 64-bit machines, because elsewhere it is in a
+    /// different place.
+    pub fn count(statistic: Statistic) {
+        if cfg!(target_pointer_width = "64") {
+            // SAFETY: only the main thread uses it, and the place is right.
+            unsafe {
+                let place = (&raw mut r_refdef).cast::<u8>().add(STATISTICS);
+                *place.cast::<c_int>().add(statistic as usize) += 1;
+            }
+        }
     }
 
     /// The largest number that [`rand`] returns.

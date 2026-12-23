@@ -38,7 +38,6 @@ OBJ_COMMON= \
 	cl_video_libavw.o \
 	clvm_cmds.o \
 	cmd.o \
-	collision.o \
 	com_game.o \
 	common.o \
 	console.o \
@@ -99,7 +98,6 @@ OBJ_COMMON= \
 	vid_shared.o \
 	view.o \
 	wad.o \
-	world.o \
 	zone.o \
 	$(OBJ_MIGRATED)
 

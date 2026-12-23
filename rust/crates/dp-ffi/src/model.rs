@@ -178,6 +178,70 @@ pub struct Bone {
     pub parent: c_int,
 }
 
+// For all of these: the model, the mixture of frames, the skeleton, the trace, where
+// it goes, and the contents that are solid, contents to skip, and materials to skip.
+
+/// Has the start, the box as its lowest and highest corner, and the end.
+pub type TraceBox = unsafe extern "C" fn(
+    *mut Model,
+    *const c_void,
+    *const c_void,
+    *mut c_void,
+    *const Vec3<f32>,
+    *const Vec3<f32>,
+    *const Vec3<f32>,
+    *const Vec3<f32>,
+    c_int,
+    c_int,
+    c_int,
+);
+/// Has the brush (`colbrushf_t`) at the start and at the end.
+pub type TraceBrush = unsafe extern "C" fn(
+    *mut Model,
+    *const c_void,
+    *const c_void,
+    *mut c_void,
+    *mut c_void,
+    *mut c_void,
+    c_int,
+    c_int,
+    c_int,
+);
+/// Has the start and the end.
+pub type TraceLine = unsafe extern "C" fn(
+    *mut Model,
+    *const c_void,
+    *const c_void,
+    *mut c_void,
+    *const Vec3<f32>,
+    *const Vec3<f32>,
+    c_int,
+    c_int,
+    c_int,
+);
+/// Has the point.
+pub type TracePoint = unsafe extern "C" fn(
+    *mut Model,
+    *const c_void,
+    *const c_void,
+    *mut c_void,
+    *const Vec3<f32>,
+    c_int,
+    c_int,
+    c_int,
+);
+
+/// The start of `texture_t`.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Texture {
+    name: [c_char; 64],
+    size: [c_uint; 2],
+    base_material: c_int,
+    /// `MATERIALFLAG_` bits, which can change each time a model is drawn.
+    pub material: c_int,
+}
+
 /// The start of `model_t`.
 #[repr(C)]
 #[derive(Debug)]
@@ -226,8 +290,19 @@ pub struct Model {
     lightmap_info: *const c_void,
     pub mesh: Mesh,
     data_type: *const c_char,
-    /// All of them can be null.
-    functions: [*const c_void; 17],
+    /// All functions can be null.
+    draw_functions: [*const c_void; 11],
+    /// Traces with a box.
+    pub trace_box: Option<TraceBox>,
+    /// Traces with a brush, for models that are rotated.
+    pub trace_brush: Option<TraceBrush>,
+    /// Traces without a volume.
+    pub trace_line: Option<TraceLine>,
+    /// Finds out what is at a point.
+    pub trace_point: Option<TracePoint>,
+    point_contents: *const c_void,
+    /// The same as `trace_line`, but against what is visible.
+    pub trace_visible: Option<TraceLine>,
     sprite_type: c_int,
     sprite_frames: *const c_void,
     pub brush: Brush,

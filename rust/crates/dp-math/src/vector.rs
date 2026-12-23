@@ -23,7 +23,7 @@ pub fn normalize(v: Vec3) -> (Vec3, f32) {
 
 /// Like [`normalize`], but rounds differently: only once between the squared
 /// length and its inverse. Some C code depends on one, some on the other.
-fn normalize_once(v: Vec3) -> Vec3 {
+pub fn normalize_once(v: Vec3) -> Vec3 {
     let mut scale = dot(v, v);
     if scale != 0.0 {
         scale = (1.0 / f64::from(scale).sqrt()) as f32;
@@ -43,6 +43,15 @@ pub fn right_and_up(forward: Vec3) -> (Vec3, Vec3) {
         normalize_once([y, -x, 0.0]),
         normalize_once([-z * x, -z * y, x * x + y * y]),
     )
+}
+
+/// Cross product.
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 /// The transform that applies `inner` first and then `outer`.

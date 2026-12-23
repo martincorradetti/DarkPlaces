@@ -362,7 +362,9 @@ def run(binary, gamedir, client):
                     # Light the world with shadows, and report how they were found.
                     # smoke.qc switches from the shadow volume tree to portals for the second screenshot.
                     "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1",
-                    "+mod_bsp_portalize", "1", "+r_shadow_realtime_world_compileportalculling", "0"]
+                    "+mod_bsp_portalize", "1", "+r_shadow_realtime_world_compileportalculling", "0",
+                    # Light that bounces off walls, traced again in each frame.
+                    "+r_shadow_bouncegrid", "1", "+r_shadow_bouncegrid_static", "0", "+r_shadow_bouncegrid_threaded", "0", "+r_shadow_bouncegrid_dynamic_maxphotons", "2000"]
     else:
         command += ["+host_maxwait", "0"]
     command += ["+map", "smoke"]
@@ -405,11 +407,11 @@ def run(binary, gamedir, client):
     if any(line.strip() == "SMOKE-BADAUTH" for line in text.splitlines()):
         fail("accepted an rcon command signed with the wrong password")
     lines = [line for line in text.splitlines()
-             if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ")) or "Collision_NewBrush" in line]
+             if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ")) or "Collision_NewBrush" in line]
     # How many frames run before the engine quits varies, so stop at "done".
     lines = lines[:lines.index("SMOKE done") + 1]
     if client:
-        lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch"))]
+        lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch", "server areagrid "))]
     return lines
 
 

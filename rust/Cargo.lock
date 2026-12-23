@@ -3,9 +3,18 @@
 version = 4
 
 [[package]]
+name = "dp-collision"
+version = "0.1.0"
+dependencies = [
+ "dp-geometry",
+ "dp-math",
+]
+
+[[package]]
 name = "dp-ffi"
 version = "0.1.0"
 dependencies = [
+ "dp-collision",
  "dp-geometry",
  "dp-hash",
  "dp-math",
