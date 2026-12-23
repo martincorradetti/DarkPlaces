@@ -33,6 +33,7 @@ const FILES: &[(&str, &[&str])] = &[
             "Q3PatchAdjustTesselation",
         ],
     ),
+    ("hmac.c", &["hmac"]),
     (
         "mdfour.c",
         &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],

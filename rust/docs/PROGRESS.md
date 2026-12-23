@@ -4,10 +4,10 @@ Last updated: 2026-12-23
 
 | Stage | State |
 |---|---|
-| 1. Self-contained code | 7 of 10 files migrated |
+| 1. Self-contained code | 8 of 10 files migrated |
 | 2 to 8 | Not started |
 
-7 of 118 C files have a Rust replacement: 1,466 of 138,471 code lines. All are off by default. The first five gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+8 of 118 C files have a Rust replacement: 1,516 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -15,9 +15,10 @@ Last updated: 2026-12-23
 |---|---|---|---|
 | `bih.c` | Bit-identical trees for 5,000 random sets of up to 2,000 leafs, and the same results in the same order for 175,000 searches | Building 2% faster, searches 2 to 9% slower | C |
 | `com_crc16.c` | Equal for all two-byte inputs, lengths to 1 MiB, 170,000 packet sequence numbers | 22% faster from 1 KiB; 3% slower for case-insensitive 16-byte names | C |
+| `hmac.c` | Same signatures for keys of 0 to 149 bytes and messages to 1,400 bytes, with MD4 and three other digest and block sizes | 3% faster at 1,400 bytes, about 15% faster at 40 bytes | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
-| `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups equal; changes 55% faster | C |
+| `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 20% slower; changes 55% faster | C |
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 
@@ -43,12 +44,13 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Benchmarks over 10% slower
 
+- `InfoString_GetValue`: about 0.02 microseconds more for the last key of a player's string. It runs when a player joins or changes a setting, and for each server in the server list.
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `hmac.c`, `fractalnoise.c` and `mathlib.c`.
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `fractalnoise.c` and `mathlib.c`.
 
 ## Reproducing the analysis
 

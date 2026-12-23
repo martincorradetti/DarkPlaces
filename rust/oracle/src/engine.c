@@ -51,3 +51,21 @@ int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 		abort();
 	return length;
 }
+
+// Fills the memory, because the engine clears it and nothing should depend on
+// that by accident.
+mempool_t *tempmempool;
+
+void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
+{
+	void *memory = malloc(size);
+
+	if (!memory || data)
+		abort();
+	return memset(memory, 0xa5, size);
+}
+
+void _Mem_Free(void *data, const char *filename, int fileline)
+{
+	free(data);
+}

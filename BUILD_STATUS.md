@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_infostring.c`, `curves.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_infostring.c`, `curves.c`, `hmac.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 7 migrated files |
-| rust | passed | no warnings, 22 unit tests |
+| lists | passed | 8 migrated files |
+| rust | passed | no warnings, 23 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 25 differential tests |
+| equivalence | passed | 27 differential tests |
 | runtime | passed | server identical: 457 lines; client identical: 415 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 26 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +20.8%, PolygonF brush faces +15.4%, SVBSP 200 occluders +23.5%, SVBSP 200 queries +25.6% |
+| bench | passed | 28 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +19.0%, PolygonF brush faces +12.2%, SVBSP 200 queries +26.4% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -59,6 +59,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
 | `com_infostring.c` | 3 | 2 | Used by QuakeC, for the server's settings, and when the client connects |
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
+| `hmac.c` | 2 | 2 | Signed rcon commands, checked against a separate implementation. Encrypted connections aren't reached |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
@@ -71,7 +72,7 @@ Not covered by any test: sound, input, menus, demos, saved games, network play b
 
 ## Unresolved issues
 
-1. C stays the default. The first five replacements (`com_crc16.c`, `curves.c`, `mdfour.c`, `polygon.c`, `svbsp.c`, at `5ecb336d`) were compared with C on LibreQuake 0.09 and Nexuiz 2.5.2, on Linux with software OpenGL: all 79 maps load in the dedicated server with matching output, and the frames of three demos are identical. Six of their functions weren't reached. Nobody has played a game with them yet, and Windows and graphics drivers weren't part of it.
+1. C stays the default. The first seven replacements (all up to `com_infostring.c`, at `e10d4473`) were compared with C on LibreQuake 0.09 and Nexuiz 2.5.2, on Linux with software OpenGL: all 79 maps load in the dedicated server with matching output, the frames of three demos are identical, and an 80-second match between bots logs the same events. Nobody has played a game with them yet, and Windows and graphics drivers weren't part of it.
 2. `BSDmakefile` can't be used: it includes `makefile.inc`, which has GNU make conditionals. This is also the case in `master`. GNU make on BSD is untested.
 3. The Visual Studio project builds C only.
 4. The Windows build has compiler warnings about unused variables from GCC 16, so only the Linux build treats warnings as errors.

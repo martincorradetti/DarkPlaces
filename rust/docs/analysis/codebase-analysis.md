@@ -72,7 +72,7 @@ What the first candidates own and touch:
 | `bih` | Caller allocates; nodes and leafs are shared with C code that walks them | Migrated |
 | `svbsp` | Caller allocates the node array | Migrated. Has its own polygon splitter, which rounds differently from the one in `polygon` |
 | `mathlib` | Constant tables, the random seed | Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
-| `hmac` | Temporary buffers from `tempmempool` | Takes the hash as a C function pointer |
+| `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
 | `com_infostring` | Edits caller buffers in place | Migrated |
 
 ## How a frame runs

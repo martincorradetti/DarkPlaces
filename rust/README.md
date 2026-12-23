@@ -19,7 +19,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 
 | Path | Contents |
 | --- | --- |
-| `crates/dp-hash` | CRC-16 and MD4. No `unsafe`, no dependencies. |
+| `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree. No `unsafe`, no dependencies. |
 | `crates/dp-text` | Info strings of players and servers. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |

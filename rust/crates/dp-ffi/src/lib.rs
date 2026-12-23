@@ -12,6 +12,8 @@ pub mod com_crc16;
 pub mod com_infostring;
 #[cfg(feature = "curves")]
 pub mod curves;
+#[cfg(feature = "hmac")]
+pub mod hmac;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
 #[cfg(feature = "polygon")]

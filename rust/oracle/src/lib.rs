@@ -112,6 +112,25 @@ pub mod curves {
     }
 }
 
+/// `hmac.c`
+pub mod hmac {
+    use super::*;
+    use dp_ffi::hmac::HashFunction;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_hmac(
+            hash: HashFunction,
+            digest: c_int,
+            block: c_int,
+            out: *mut u8,
+            message: *const u8,
+            n: c_int,
+            key: *const u8,
+            k: c_int,
+        ) -> bool;
+    }
+}
+
 /// `mdfour.c`
 pub mod mdfour {
     use super::*;
