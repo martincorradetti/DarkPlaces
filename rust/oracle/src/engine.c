@@ -1,7 +1,8 @@
 // The parts of the engine that the migrated files call, for tests and
 // benchmarks. Both the C files and their Rust replacements use these.
 
-#include "darkplaces.h"
+#include "quakedef.h"
+#include "protocol.h"
 #undef vsnprintf // the engine only allows its own version
 
 // Tests run in parallel threads.
@@ -68,4 +69,21 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 void _Mem_Free(void *data, const char *filename, int fileline)
 {
 	free(data);
+}
+
+// The layout of the structures that both languages use.
+size_t oracle_entity_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(entity_state_t), offsetof(entity_state_t, netcenter), offsetof(entity_state_t, effects),
+		offsetof(entity_state_t, number), offsetof(entity_state_t, traileffectnum), offsetof(entity_state_t, light),
+		offsetof(entity_state_t, active), offsetof(entity_state_t, flags), offsetof(entity_state_t, tagindex),
+		offsetof(entity_state_t, glowmod), offsetof(entity_state_t, framegroupblend),
+		offsetof(entity_state_t, skeletonobject), sizeof(entity_frame_t), offsetof(entity_frame_t, eye),
+		offsetof(entity_frame_t, entitydata), sizeof(entityframe_database_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

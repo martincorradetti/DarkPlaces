@@ -39,7 +39,6 @@ OBJ_COMMON= \
 	clvm_cmds.o \
 	cmd.o \
 	collision.o \
-	com_ents.o \
 	com_ents4.o \
 	com_game.o \
 	com_msg.o \

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 mod bih;
 mod com_crc16;
+mod com_ents;
 mod com_infostring;
 mod curves;
 mod fractalnoise;
@@ -60,6 +61,7 @@ fn main() {
     let bench = Bench { filter };
     bih::run(&bench);
     com_crc16::run(&bench);
+    com_ents::run(&bench);
     com_infostring::run(&bench);
     curves::run(&bench);
     fractalnoise::run(&bench);

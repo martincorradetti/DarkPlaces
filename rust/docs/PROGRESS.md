@@ -5,9 +5,10 @@ Last updated: 2026-12-23
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2 to 8 | Not started |
+| 2. Engine services | `com_ents.c` migrated |
+| 3 to 8 | Not started |
 
-10 of 118 C files have a Rust replacement: 2,600 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+11 of 118 C files have a Rust replacement: 2,653 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -15,6 +16,7 @@ Last updated: 2026-12-23
 |---|---|---|---|
 | `bih.c` | Bit-identical trees for 5,000 random sets of up to 2,000 leafs, and the same results in the same order for 175,000 searches | Building 2% faster, searches 2 to 9% slower | C |
 | `com_crc16.c` | Equal for all two-byte inputs, lengths to 1 MiB, 170,000 packet sequence numbers | 22% faster from 1 KiB; 3% slower for case-insensitive 16-byte names | C |
+| `com_ents.c` | Same bytes in the whole history and in every fetched frame for 12,000 lookups in 3,000 random histories, including full ones and ones that wrap around | Fetching a frame equal | C |
 | `fractalnoise.c` | Same images and random numbers for 10 sizes and 11 grids with up to 50 seeds each; bit-identical smooth noise at 2,000,000 points | Images equal; smooth noise 29% faster | C |
 | `hmac.c` | Same signatures for keys of 0 to 149 bytes and messages to 1,400 bytes, with MD4 and three other digest and block sizes | 3% faster at 1,400 bytes, about 15% faster at 40 bytes | C |
 | `mathlib.c` | Bit-identical for 300,000 random inputs per function, 1,000,000 random numbers and all tables | Random numbers 67%, boxes around points 42% and directions 51% faster; angles equal; `BoxOnPlaneSide` 3 to 8% slower | C |
@@ -36,6 +38,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - Negative lengths count as zero. In C they read or write out of bounds.
 - `CRC_Block_CaseInsensitive` only lowers ASCII letters. The C file follows the process locale, which the engine never sets.
 
+- `EntityFrame_FetchFrame` and `EntityFrame_AckFrame` treat a damaged history as if it had at most 64 frames, and frames as at most 65,536 entities. In C they access memory out of bounds. The engine never makes such a history.
 - Curved surfaces with an even number of columns or rows are ignored. The map loader rejects them first; in C the functions would read past the end of the grid.
 - `BIH_GetTriangleListForBox` stops at a child that doesn't come after its parent. That only happens in a tree that ran out of nodes, where C never returns.
 - `BIH_Build` without leafs makes an empty root node. In C it reads out of bounds. The engine never does this.
@@ -57,7 +60,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Stage 2 is next, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `com_ents4.c`, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 

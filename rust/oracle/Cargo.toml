@@ -12,6 +12,7 @@ build = "build.rs"
 dp-ffi = { path = "../crates/dp-ffi" }
 dp-geometry = { path = "../crates/dp-geometry" }
 dp-math = { path = "../crates/dp-math" }
+dp-net = { path = "../crates/dp-net" }
 
 [build-dependencies]
 cc = "1"

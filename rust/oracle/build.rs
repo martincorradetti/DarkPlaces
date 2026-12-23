@@ -15,6 +15,17 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "com_ents.c",
+        &[
+            "EntityFrame_AllocDatabase",
+            "EntityFrame_FreeDatabase",
+            "EntityFrame_ClearDatabase",
+            "EntityFrame_Clear",
+            "EntityFrame_AckFrame",
+            "EntityFrame_FetchFrame",
+        ],
+    ),
+    (
         "com_infostring.c",
         &[
             "InfoString_GetValue",

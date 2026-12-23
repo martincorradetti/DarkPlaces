@@ -8,6 +8,8 @@
 pub mod bih;
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
+#[cfg(feature = "com_ents")]
+pub mod com_ents;
 #[cfg(feature = "com_infostring")]
 pub mod com_infostring;
 #[cfg(feature = "curves")]
@@ -28,9 +30,21 @@ pub mod svbsp;
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod engine {
-    use core::ffi::{c_char, c_int};
+    use core::ffi::{c_char, c_int, c_void};
 
     unsafe extern "C" {
+        /// Allocates cleared memory from a pool, or changes the size of `data` if
+        /// that isn't null. The last two are where the call is, for messages.
+        pub fn _Mem_Alloc(
+            pool: *mut c_void,
+            data: *mut c_void,
+            size: usize,
+            alignment: usize,
+            file: *const c_char,
+            line: c_int,
+        ) -> *mut c_void;
+        /// Frees memory from [`_Mem_Alloc`].
+        pub fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
         /// Reads the number at the start of a string, in the C library's way, or

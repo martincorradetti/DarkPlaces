@@ -19,6 +19,7 @@ dependencies = [
  "dp-geometry",
  "dp-hash",
  "dp-math",
+ "dp-net",
  "dp-text",
 ]
 
@@ -35,6 +36,10 @@ name = "dp-math"
 version = "0.1.0"
 
 [[package]]
+name = "dp-net"
+version = "0.1.0"
+
+[[package]]
 name = "dp-oracle"
 version = "0.1.0"
 dependencies = [
@@ -42,6 +47,7 @@ dependencies = [
  "dp-ffi",
  "dp-geometry",
  "dp-math",
+ "dp-net",
 ]
 
 [[package]]

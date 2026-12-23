@@ -75,6 +75,7 @@ What the first candidates own and touch:
 | `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
 | `fractalnoise` | A table of random values, made on first use | Migrated. Draws from the C library's `rand`, whose sequence the whole engine shares |
 | `com_infostring` | Edits caller buffers in place | Migrated |
+| `com_ents` | One block of 36 MB per client, from a memory pool. Callers reach into it and fetch frames into the same block | Migrated. Only for protocols DP1 to DP3 |
 
 ## How a frame runs
 
@@ -142,7 +143,7 @@ These are leads, not proven gains. Each needs a benchmark before and after.
 
 ## Defects found upstream
 
-These matter because "compatible" has to be decided case by case. The first five were checked against the built binary or the build itself; the sixth was found by reading the code.
+These matter because "compatible" has to be decided case by case. All but the sixth were checked against the built binary or the build itself; the sixth was found by reading the code.
 
 1. **HEAD does not link with current GCC.** `render.h:526` defines `r_vis_bouncevis` instead of declaring it `extern`, giving 92 duplicate-symbol errors. One added word fixes it. Your fork is at the same commit and has the same problem. The analysis builds used that one-word fix in a scratch copy.
 2. **Twelve QuakeC opcodes use the wrong dispatch slot** in GCC and Clang builds. The jump table in `prvm_execprogram.h` lost the empty slot for opcode 204, so every later entry is one place early.
@@ -156,6 +157,10 @@ These matter because "compatible" has to be decided case by case. The first five
 4. **`-sessionid` is cut to 7 characters including the dot.** `host.c:325` uses the size of a pointer as the buffer size. `-sessionid abcdefghijkl` produces `.abcdef`.
 5. **Large lights lose shadow culling.** When the shadow tree runs out of nodes, `R_Q1BSP_CallRecursiveGetLightInfo` in `gl_rsurf.c` starts again with twice as many. It doesn't clear the list of surfaces already handled, so the second tree has no occluders. The light then looks right but processes surfaces that it can't reach.
 6. **Explosion shells aren't clipped where they start.** `R_NewExplosion` in `r_explosion.c` traces from the centre to each corner of the shell, but stores the result under the number of the explosion instead of the corner. Shells are off by default (`cl_particles_explosions_shell`).
+7. **Servers with protocol DP3 can't be joined** (`sv_protocolname DP3`; the default is DP7). The client stops with "Bad server message". There are two causes. With both corrected in a scratch copy, a client joined and played the test map without errors.
+   - `EntityState_WriteFields` in `sv_ents.c` writes angles with 16 bits unless the entity is marked as low precision. The client reads 8 bits. By reading, DP1, DP2 and DP4 are affected too.
+   - `EntityFrame_AddFrame_Server` in `sv_ents.c` gets a list of pointers to entities, but copies the pointers themselves into the history, and then whatever is behind them. With only the first cause corrected, the client joins but is told to remove entities that don't exist.
+8. **A server with protocol DP4 crashes when a client joins.** `EntityFrame4_WriteFrame` in `sv_ents4.c` reads the entry after the last one in the list of entities. With that corrected as well as the angles, the server doesn't crash, but it drops the client with "Unknown message sent to the server". That cause wasn't looked for.
 
 The first is fixed on this branch. The others are still there: they are C bugs independent of the migration.
 

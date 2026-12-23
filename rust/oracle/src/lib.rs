@@ -43,6 +43,25 @@ pub mod com_crc16 {
     }
 }
 
+/// `com_ents.c`
+pub mod com_ents {
+    use super::*;
+    use dp_ffi::com_ents::Database;
+    use dp_net::history::Frame;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame_AllocDatabase(pool: *mut c_void) -> *mut Database;
+        pub fn c_EntityFrame_FreeDatabase(d: *mut Database);
+        pub fn c_EntityFrame_ClearDatabase(d: *mut Database);
+        pub fn c_EntityFrame_Clear(f: *mut Frame, eye: *const [f32; 3], number: c_int);
+        pub fn c_EntityFrame_AckFrame(d: *mut Database, number: c_int);
+        pub fn c_EntityFrame_FetchFrame(d: *mut Database, number: c_int, f: *mut Frame);
+        /// `sizeof` and `offsetof` values from the C headers, in the order that the
+        /// test lists them. Returns how many there are.
+        pub fn oracle_entity_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `com_infostring.c`
 pub mod com_infostring {
     use std::ffi::c_char;
