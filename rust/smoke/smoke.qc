@@ -32,6 +32,8 @@ void end_sys_globals;
 void end_sys_fields;
 .entity chain;
 .float number;
+.entity enemy, goalentity;
+.float ideal_yaw, yaw_speed;
 .float colormap, alpha;
 
 void(vector ang) makevectors = #1;
@@ -42,6 +44,9 @@ void(entity e, vector lo, vector hi) setsize = #4;
 entity() spawn = #14;
 entity(vector place, float radius) findradius = #22;
 void(entity e) remove = #15;
+float(float yaw, float distance) walkmove = #32;
+float(entity e) checkbottom = #40;
+void(float distance) movetogoal = #67;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
@@ -269,6 +274,51 @@ void() crowd =
 		found = thing;
 	}
 	localcmd("sv_areastats\n");
+};
+
+// Monsters that walk and fly around the blocks to a goal, which some have as their enemy.
+void() monsters =
+{
+	local entity goal, saved;
+	local float i, j, moved, supported;
+	saved = self;
+	goal = spawn();
+	setorigin(goal, '300 200 -250');
+	for (i = 0; i < 12; i = i + 1)
+	{
+		self = spawn();
+		self.solid = 3; // SOLID_SLIDEBOX
+		if (i == 3 || i == 7)
+			setsize(self, '-32 -32 -24', '32 32 40');
+		else
+			setsize(self, '-16 -16 -24', '16 16 32');
+		if (i >= 9)
+			self.flags = 1; // FL_FLY
+		else
+			self.flags = 512; // FL_ONGROUND
+		self.yaw_speed = 20 + i * 15;
+		self.goalentity = goal;
+		if (i > 4)
+			self.enemy = goal;
+		// The first ones start on top of something, the others on the floor or in the air.
+		setorigin(self, rndpoint());
+		tracebox(self.origin + '0 0 200', self.mins, self.maxs, self.origin - '0 0 600', 1, self);
+		if (i < 9)
+			setorigin(self, trace_endpos);
+		for (j = 0; j < 60; j = j + 1)
+		{
+			movetogoal(8 + i);
+			if (j / 10 == floor(j / 10))
+			{
+				moved = walkmove(j * 40, 12);
+				supported = checkbottom(self);
+				print("SMOKE monster ", sprintf("%d %d %d ", i, moved, supported), sprintf("%.9v %.9g %d\n", self.origin, self.angles_y, self.flags));
+			}
+		}
+		remove(self);
+	}
+	remove(goal);
+	self = saved;
 };
 
 entity worm;
@@ -503,6 +553,7 @@ void() worldspawn =
 	traces();
 	turned();
 	crowd();
+	monsters();
 	worms();
 	pictures();
 	ball = spawn();

@@ -601,7 +601,9 @@ def run(binary, gamedir, client):
     port = free_port()
     log = gamedir / "smoke.log"
     command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(port),
-               "+developer", "1", "+rcon_password", PASSWORD.decode()]
+               "+developer", "1", "+rcon_password", PASSWORD.decode(),
+               # Monsters, and random textures and shapes, have to come out the same each time.
+               "+sv_random_seed", "1"]
     if client == "sound":
         # Mixes four channels, of which the video has the first two. Few and small frames.
         command += ["-simsound", "-sndquad", "-sndspeed", "32000", "+snd_mutewhenidle", "0",
@@ -620,8 +622,6 @@ def run(binary, gamedir, client):
                     "-texgamma", "1.2", "-texcontrast", "0.9", "-texbrightness", "0.05",
                     "+v_gamma", "1.1", "+v_contrastboost", "1.2",
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
-                    # Random textures and shapes have to come out the same each time.
-                    "+sv_random_seed", "1",
                     "+r_cullentities_trace", "0", "+sv_cullentities_trace_prediction", "0",
                     "+r_shadow_culllights_trace", "0",
                     # An explosion whose shell stays as it is, and nothing else of it.

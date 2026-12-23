@@ -49,6 +49,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [39](#39) | Extremely fast sounds | `snd_mix.c` | Client hangs, by a downloaded file | By reading | Avoided |
 | [40](#40) | One speaker | `snd_mix.c` | Half as loud, and one side of videos is silent | By reading | Same as C |
 | [41](#41) | Sound with 32 bits | `snd_main.c` | Never used, although it is the default | Reproduced | Not migrated |
+| [42](#42) | Diagonal of 215 instead of 225 degrees | `sv_move.c` | Monsters walk 10 degrees off | Reproduced | Same as C |
 
 ## 1
 
@@ -449,6 +450,15 @@ Servers can offer sounds for download, so anyone can send such a file.
 - **Location:** `snd_main.c:593`. `SND_MAX_WIDTH` is 2, so the default of 4 bytes is reduced to 2.
 - **Reproduce:** start a client with sound. The console says 16 bits.
 - **Solution:** set `SND_MAX_WIDTH` to 4, if the output with 32 bits works. It hasn't been tested, because it can't be reached.
+
+## 42
+
+**Monsters take a wrong diagonal**
+
+- **Location:** `sv_move.c`, `SV_NewChaseDir`: `tdir = d[2] == 90 ? 135 : 215;`. The direction between 180 and 270 degrees is 225. It has been wrong since Quake.
+- **Reproduce:** a monster whose goal is in the direction of negative x and y looks for a new way. `rust/smoke` prints such a monster with the direction 215.
+- **Solution:** 225. This changes how monsters walk in all games, so it may be better to keep it.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

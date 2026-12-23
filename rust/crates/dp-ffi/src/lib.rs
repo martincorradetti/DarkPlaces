@@ -72,7 +72,12 @@ pub mod palette;
 pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
-#[cfg(any(feature = "sv_ents4", feature = "sv_ents_nq", feature = "world"))]
+#[cfg(any(
+    feature = "sv_ents4",
+    feature = "sv_ents_nq",
+    feature = "sv_move",
+    feature = "world"
+))]
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
@@ -88,6 +93,8 @@ pub mod sound;
 pub mod sv_ents4;
 #[cfg(feature = "sv_ents_nq")]
 pub mod sv_ents_nq;
+#[cfg(feature = "sv_move")]
+pub mod sv_move;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]
@@ -251,6 +258,12 @@ mod engine {
         pub fn Collision_Init();
         /// The smallest size of a cell of the grid for finding entities.
         pub static sv_areagrid_mingridsize: Setting;
+        /// The highest step that something can go up.
+        pub static sv_stepheight: Setting;
+        /// Whether monsters can't walk on steep slopes.
+        pub static sv_gameplayfix_nostepmoveonsteepslopes: Setting;
+        /// How much further traces of movements look than they go.
+        pub static collision_extendmovelength: Setting;
         /// Reads the number at the start of a string, in the C library's way, or
         /// gives 0.
         pub fn atof(text: *const c_char) -> f64;

@@ -36,6 +36,7 @@ dependencies = [
  "dp-math",
  "dp-model",
  "dp-net",
+ "dp-physics",
  "dp-render",
  "dp-text",
 ]
@@ -80,6 +81,13 @@ dependencies = [
  "dp-math",
  "dp-model",
  "dp-net",
+]
+
+[[package]]
+name = "dp-physics"
+version = "0.1.0"
+dependencies = [
+ "dp-math",
 ]
 
 [[package]]

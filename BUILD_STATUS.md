@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`, `world.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 29 migrated files |
-| rust | passed | no warnings, 92 unit tests |
+| lists | passed | 30 migrated files |
+| rust | passed | no warnings, 96 unit tests |
 | compile | passed | 221 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 107 differential tests |
-| runtime | passed | server identical: 1486 lines; client identical: 1537 lines, 6 screenshots and the sound |
+| equivalence | passed | 110 differential tests |
+| runtime | passed | server identical: 1556 lines; client identical: 1607 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 221 objects compared, none stale |
-| bench | passed | 113 benchmarks, over 10% slower: InfoString_GetValue last key +18.7%, MSG_Write, 32 entities, Quake +18.3%, AnglesFromVectors, 256 +22.0%, Matrix4x4_ToBonePose7s, 64 +48.1%, AnimateVertices_SSE, positions +22.2%, AnimateVertices_SSE, with normals +10.8%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, stereo +10.9%, S_MixToBuffer, mono, 8 speakers +12.1%, S_MixToBuffer, no sounds, 16 bits +40.8%, S_MixToBuffer, no sounds, 8 speakers C +48.3%, S_MixToBuffer, no sounds, effects +13.8%, getsamplesfloat, 8 bits, 1000 +10.5%, getsamplesfloat, 16 bits, 1000 +18.6%, SVBSP 200 queries +28.8%, u8_COM_StringLengthNoColors, mixed C +10.3%, u8_tolower, 31 characters +81.6%, World_EntitiesInBox, small, 64 +23.0% |
+| bench | passed | 116 benchmarks, over 10% slower: MSG_Write, 32 entities, Quake +23.7%, AnglesFromVectors, 256 +21.1%, Matrix4x4_ToBonePose7s, 64 +47.3%, AnimateVertices_SSE, positions +20.9%, AnimateVertices_SSE, with normals +10.4%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, stereo +11.4%, S_MixToBuffer, mono, 8 speakers +13.0%, S_MixToBuffer, no sounds, 16 bits +42.6%, S_MixToBuffer, no sounds, 8 speakers C +47.8%, S_MixToBuffer, no sounds, effects +14.0%, getsamplesfloat, 8 bits, 1000 +15.1%, getsamplesfloat, 16 bits, 1000 +16.7%, SV_movestep +24.1%, SVBSP 200 queries +25.5%, u8_strlen, mixed +14.7%, u8_tolower, 31 characters +81.6%, World_EntitiesInBox, small, 64 +22.6% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -74,6 +74,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c` | 2 together | 6 | A worm with four bones and three poses: shots at it, and the screenshots, one for each file. A dedicated server only uses the first file. Wrong rotations, movements, shares of bones or normals change the output. Swapping the texture's axes doesn't, because the worm's surface is smooth. Skeletons made by QuakeC aren't reached |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `portals.c` | 4 | 2 | Two lights in a map of nine rooms, client only: ignoring openings, not cutting what is seen through them, or missing surfaces changes the second screenshot. Seeing too much doesn't, because it only costs time |
+| `sv_move.c` | 3 | 3 | Twelve monsters, 60 steps each to a goal: on the floor, on top of blocks and flying. Wrong turning or a wrong step height change the output. Swimming isn't reached, because the map with water is only used for sounds |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
 | `utf8lib.c` | 6, and 1 more on Windows | 9 | Measuring, padding, cutting and changing the case of text from QuakeC, with UTF-8 on and off, and text on the screen with UTF-8 off. Wrong lengths, color codes, letters or characters on the screen change the output. Typing and drawing with UTF-8 on aren't reached |
 | `world.c` | 3 | 3 | 150 objects of all sizes, some too large for the grid: searches around places, shots, moving and removing them, and the counters of `sv_areastats`. A wrong cell, or lists that aren't cleaned up, change the output or stop the engine |
@@ -90,7 +91,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in the first eight files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 19 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -102,6 +103,13 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `mdfour.c` | Wrong constant | No, the demos don't use MD4 |
 | `polygon.c` | Another order of rounding in one formula | Yes, the distance of a plane deviates by 4.5e-13 |
 | `svbsp.c` | Wrong tolerance | No, it only changes how lights are precomputed |
+| `collision.c` | Surfaces off by 1/32 unit | Yes, almost all frames differ |
+| `com_msg.c` | Positions rounded in another way | Yes, from the fifth message to the player on |
+| `sv_move.c` | Monsters walk before they have turned far enough, or stand on lower ground | Yes, most frames differ |
+| `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
+| `mathlib.c` | A wrong sign when a direction points straight up | No |
+| `matrixlib.c` | Scale off by 0.01% when inverting | No |
+| `fractalnoise.c`, `filematch.c`, `utf8lib.c`, `palette.c`, `meshqueue.c` | One each: a wrong average, `?` in patterns, long characters, shirt colors, the place of the sky | No |
 
 What it doesn't notice is left to the differential tests and the runtime test.
 

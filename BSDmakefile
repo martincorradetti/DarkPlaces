@@ -41,7 +41,7 @@ DP_VIDEO_CAPTURE?=enabled
 .endif
 
 # The Rust replacements for these can only be selected in the GNU makefile
-OBJ_MIGRATED=bih.o collision.o com_crc16.o com_ents.o com_ents4.o com_infostring.o com_msg.o curves.o filematch.o fractalnoise.o hmac.o mathlib.o matrixlib.o mdfour.o meshqueue.o mod_skeletal_animatevertices_generic.o mod_skeletal_animatevertices_sse.o palette.o polygon.o portals.o protocol.o sv_ents4.o sv_ents_nq.o svbsp.o utf8lib.o wad.o world.o
+OBJ_MIGRATED=bih.o collision.o com_crc16.o com_ents.o com_ents4.o com_infostring.o com_msg.o curves.o filematch.o fractalnoise.o hmac.o mathlib.o matrixlib.o mdfour.o meshqueue.o mod_skeletal_animatevertices_generic.o mod_skeletal_animatevertices_sse.o palette.o polygon.o portals.o protocol.o sv_ents4.o sv_ents_nq.o sv_move.o svbsp.o utf8lib.o wad.o world.o
 # The same for those that only the client has
 OBJ_MIGRATED_CLIENT=snd_mix.o snd_wav.o
 

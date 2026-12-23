@@ -1365,6 +1365,67 @@ pub mod mixer {
     }
 }
 
+/// `sv_move.c`
+pub mod sv_move {
+    use super::*;
+    use dp_ffi::program::{Entity, Program};
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SV_CheckBottom(ent: *mut Entity) -> bool;
+        pub fn c_SV_movestep(
+            ent: *mut Entity,
+            distance: *const Vec3,
+            relink: bool,
+            noenemy: bool,
+            settrace: bool,
+        ) -> bool;
+        pub fn c_VM_SV_MoveToGoal(prog: *mut Program);
+
+        /// Makes a program the one of the server, for all threads. It has up to 16
+        /// entities with [`FIELDS`] numbers each, and [`GLOBALS`] global variables, and
+        /// uses the memory that it gets for them.
+        pub fn oracle_walkers(count: c_int, fields: *mut f32, globals: *mut f32) -> *mut Program;
+        /// How many arguments the program gives to a function.
+        pub fn oracle_set_argument_count(count: c_int);
+        /// An entity of the program.
+        pub fn oracle_walker(number: c_int) -> *mut Entity;
+        /// Starts again with another landscape. The game changes something in one of
+        /// `surprises` times when an entity moves, or never if it is 0.
+        pub fn oracle_landscape(
+            seed: u32,
+            step: f32,
+            avoid_slopes: c_int,
+            surprises: c_int,
+            quiet: bool,
+        );
+    }
+    /// How many numbers each entity has. The others are the places of some.
+    pub const FIELDS: usize = 18;
+    #[allow(missing_docs)]
+    pub const ANGLES: usize = 0;
+    #[allow(missing_docs)]
+    pub const ENEMY: usize = 3;
+    #[allow(missing_docs)]
+    pub const FLAGS: usize = 4;
+    #[allow(missing_docs)]
+    pub const GOAL: usize = 5;
+    #[allow(missing_docs)]
+    pub const IDEAL_YAW: usize = 7;
+    #[allow(missing_docs)]
+    pub const MAXS: usize = 8;
+    #[allow(missing_docs)]
+    pub const MINS: usize = 11;
+    #[allow(missing_docs)]
+    pub const ORIGIN: usize = 14;
+    #[allow(missing_docs)]
+    pub const YAW_SPEED: usize = 17;
+    /// How many global variables there are, and where the current entity is.
+    pub const GLOBALS: usize = 41;
+    #[allow(missing_docs)]
+    pub const CURRENT: usize = 40;
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 
