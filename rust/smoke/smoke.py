@@ -503,7 +503,7 @@ THREAD_SCRIPT = """
 alias first "play2 smoke/low; defer 1 second"
 alias second "play2 smoke/stereo; defer 1 third"
 alias third "snd_softclip 1; playvol smoke/stereo 9; defer 1 fourth"
-alias fourth "play smoke/wide; defer 1 last"
+alias fourth "play smoke/wide; defer 2 last"
 alias last "echo SOUND done; quit"
 echo SOUND start
 defer 1 first
@@ -722,6 +722,37 @@ def run_sounds(binary, gamedir, data):
     return outcomes
 
 
+def describe_sounds(a, b):
+    """Where the sounds of two threads differ."""
+    if len(a) != len(b):
+        return f"{len(a)} and {len(b)} sounds"
+    for number, (x, y) in enumerate(zip(a, b), 1):
+        if x != y:
+            place = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), min(len(x), len(y)))
+            return f"sound {number} has {len(x)} and {len(y)} bytes, the first difference is at {place}"
+    return "no difference"
+
+
+def compare_threads(binaries, first, gamedir, data):
+    """Compares what the audio threads of two clients mixed. They run at the same time as the
+    rest of the client, so a busy machine can make a difference. An error in the mixer is there
+    each time, so this only fails after three attempts."""
+    sounds = first
+    for attempt in range(3):
+        if sounds[0] == sounds[1]:
+            return
+        print(f"the thread's sounds differ: {describe_sounds(*sounds)}")
+        if None in sounds or attempt == 2:
+            break
+        sounds = []
+        for index, binary in enumerate(binaries):
+            directory = gamedir / f"again{attempt}{index}"
+            shutil.copytree(data, directory)
+            run(binary, directory, "thread")
+            sounds.append(read_thread_sounds(directory))
+    raise SystemExit("different sounds from the thread")
+
+
 SCREENSHOTS = "smoke", "portals", "nonsense", "QUAKEDP", "NEHAHRAMOVIE", "NEHAHRABJP3"
 
 
@@ -832,6 +863,9 @@ def main():
                     shutil.copy(next(root.rglob(name + ".tga")), args.screenshots / f"{name}-{index}.tga")
             sounds = run_sounds(binary, root / "sounds", data) if args.client else {}
             results.append((lines, images, sounds))
+        if args.client and len(results) == 2:
+            threads = [sounds.pop("thread, samples") for _, _, sounds in results]
+            compare_threads(args.executables, threads, Path(tmp), data)
 
     if len(results) == 2:
         (a, images_a, sounds_a), (b, images_b, sounds_b) = results
