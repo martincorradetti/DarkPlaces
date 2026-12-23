@@ -10,4 +10,5 @@ pub mod netquake;
 pub mod protocol;
 pub mod shared;
 pub mod stats;
+pub mod update;
 pub mod update5;

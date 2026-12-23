@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents5.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents5.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 35 migrated files |
+| lists | passed | 36 migrated files |
 | rust | passed | no warnings, 111 unit tests |
 | compile | passed | 225 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 121 differential tests |
+| equivalence | passed | 127 differential tests |
 | runtime | passed | server identical: 1656 lines; client identical: 1733 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 223 objects compared, none stale |
-| bench | passed | 127 benchmarks, over 10% slower: TraceLineTriangleMesh +11.8%, InfoString_GetValue last key +14.2%, MSG_Write, 32 entities, Quake +10.8%, AnglesFromVectors, 256 +20.7%, Matrix4x4_ToBonePose7s, 64 +47.6%, AnimateVertices_SSE, positions +20.6%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, mono, 8 speakers +12.4%, S_MixToBuffer, no sounds, 16 bits +40.3%, S_MixToBuffer, no sounds, 8 speakers C +47.7%, S_MixToBuffer, no sounds, effects +13.7%, getsamplesfloat, 8 bits, 1000 +15.6%, getsamplesfloat, 16 bits, 1000 +17.3%, EntityFrameCSQC_WriteFrame +14.6%, SV_movestep +11.9%, SVBSP 200 queries +24.8%, u8_tolower, 31 characters +76.4%, World_EntitiesInBox, small, 64 +21.0%, World_EntitiesInBox, large, 64 +31.3% |
+| bench | passed | 128 benchmarks, over 10% slower: TraceLineTriangleMesh +20.2%, AnglesFromVectors, 256 +21.9%, Matrix4x4_ToBonePose7s, 64 +47.6%, AnimateVertices_SSE, positions +19.7%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, mono, 8 speakers +11.2%, S_MixToBuffer, no sounds, 16 bits +40.3%, S_MixToBuffer, no sounds, 8 speakers C +46.7%, S_MixToBuffer, no sounds, effects +14.0%, getsamplesfloat, 8 bits, 1000 +17.0%, getsamplesfloat, 16 bits, 1000 +18.0%, SV_movestep +13.3%, SVBSP 200 queries +19.5%, u8_tolower, 31 characters +58.4%, World_EntitiesInBox, small, 64 +30.4%, World_EntitiesInBox, large, 64 +13.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -58,14 +58,15 @@ Written by `rust/tools/verify.py --write-status`.
 | C file | Differential tests | Benchmarks | Reached by the runtime test |
 |---|---|---|---|
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
-| `cl_ents5.c` | 2 | 1 | Everything that a player sees with protocol DP7, the default, in the runtime test and in most demos. Skeletons that the server controls aren't reached |
+| `cl_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it ([bug 7](KNOWN_BUGS.md#7)). Checked once by hand in a copy where the bugs 7 and 63 are fixed: with DP1, DP2 and DP3 the same output and screenshots as with C |
+| `cl_ents5.c` | 1 | 1 | Everything that a player sees with protocol DP7, the default, in the runtime test and in most demos. Skeletons that the server controls aren't reached |
 | `cl_ents_nq.c` | 1 | 2 | What a client sees with QUAKEDP, NEHAHRAMOVIE and NEHAHRABJP3: thirteen things that move, change in all ways or disappear. Wrong positions, or things that don't disappear, change the screenshots |
 | `collision.c` | 9 | 9 | Everything that moves or is traced, against brushes, curves, a box, a model and a turned copy of the map; the cache for traces through light that bounces, client only. Wrong distances, a box that isn't turned with the model, or wrong results from the cache change the output |
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
 | `com_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it, and a client can't join such a server in the C build either ([bug 7](KNOWN_BUGS.md#7)). Checked once by hand with DP3 in a copy where that defect is fixed: same output and screenshot. That shows little, because a wrong copy on purpose gave the same picture too: server and client then make the same mistake. The differential tests notice it |
-| `com_ents4.c` | 2 | 1 | Not reached: only protocol DP4 uses it, and there the server crashes in the C build too when a client joins ([bug 8](KNOWN_BUGS.md#8)) |
+| `com_ents4.c` | 2 | 1 | Not reached: only protocol DP4 uses it, and nobody can join such a server in the C build either ([bug 8](KNOWN_BUGS.md#8)) |
 | `com_infostring.c` | 3 | 2 | Used by QuakeC, for the server's settings, and when the client connects |
-| `com_msg.c` | 4 | 5 | Everything that server and client send each other, with protocol DP7. Wrong strings, positions or 16 bit angles make the client's run fail; wrong 8 bit angles don't, since DP7 hardly uses them. Leaving a function with `Host_Error` was tried once by hand on Linux: the client disconnects, goes on and exits normally. The differential tests do it on both platforms |
+| `com_msg.c` | 3 | 5 | Everything that server and client send each other, with protocol DP7. Wrong strings, positions or 16 bit angles make the client's run fail; wrong 8 bit angles don't, since DP7 hardly uses them. Leaving a function with `Host_Error` was tried once by hand on Linux: the client disconnects, goes on and exits normally. The differential tests do it on both platforms |
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
 | `filematch.c` | 4 | 2 | A search for files from QuakeC, and the engine's own search for its data. Wrong patterns, order or paths change the output. On Windows, file names beyond ASCII are only covered by the differential tests |
 | `fractalnoise.c` | 3 | 3 | The texture and shape of an explosion, and a surface with wavy reflections, client only: seen in the screenshot |
@@ -77,7 +78,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `phys.c` | 3 | 3 | A hundred boxes, put into blocks and a copy of the map as a door at random: some are free, some get out, some don't. Only on the server, and only in maps with exact traces |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `portals.c` | 4 | 2 | Two lights in a map of nine rooms, client only: ignoring openings, not cutting what is seen through them, or missing surfaces changes the second screenshot. Seeing too much doesn't, because it only costs time |
-| `sv_ents5.c` | 3 | 3 | Everything that a player sees with protocol DP7, the default, in the runtime test and in most demos |
+| `sv_ents5.c` | 2 | 3 | Everything that a player sees with protocol DP7, the default, in the runtime test and in most demos |
 | `sv_ents_csqc.c` | 2 | 2 | Fifty things that a small client program ([client.qc](rust/smoke/client.qc)) gets from the game, with protocol DP7, client only. They move, change, disappear or are withdrawn, while about a third of the messages get lost. In the end, the client has to know the right things. Not sending lost changes again changes the output. How often something is sent isn't compared, because it depends on what gets lost |
 | `sv_move.c` | 3 | 3 | Twelve monsters, 60 steps each to a goal: on the floor, on top of blocks and flying. Wrong turning or a wrong step height change the output. Swimming isn't reached, because the map with water is only used for sounds |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
@@ -85,12 +86,12 @@ Written by `rust/tools/verify.py --write-status`.
 | `world.c` | 3 | 3 | 150 objects of all sizes, some too large for the grid: searches around places, shots, moving and removing them, and the counters of `sv_areastats`. A wrong cell, or lists that aren't cleaned up, change the output or stop the engine |
 | `protocol.c` | 4 | 3 | The name of the protocol on both sides, and what a client sees after joining with QUAKEDP, NEHAHRAMOVIE, NEHAHRABJP3 and an invalid name. A wrong number or name changes the output, a wrong size in the default state doesn't |
 | `sv_ents_nq.c` | 2 | 2 | Twelve objects that change after the client has joined, with three of Quake's protocols: the size and flags of each update, and a screenshot. Frames and models over 255 aren't reached |
-| `sv_ents4.c` | 2 | 1 | Not reached: a server with protocol DP4 crashes in the C build ([bug 8](KNOWN_BUGS.md#8)). Checked once by hand: the Rust server doesn't crash |
+| `sv_ents4.c` | 2 | 1 | Not reached: nobody can join a server with protocol DP4 ([bug 8](KNOWN_BUGS.md#8)) |
 | `palette.c` | 3 | 2 | Random palettes and brightness settings, client only: a board with all 256 colors, plain and in a player's colors, and sprites. Wrong colors change the screenshots |
-| `wad.c` | 5 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
+| `wad.c` | 3 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
 | `meshqueue.c` | 3 | 2 | Four transparent boards behind each other, a map with transparent surfaces, and an explosion, client only. A wrong order changes the screenshots |
-| `snd_wav.c` | 4 | 4 | Twelve sounds, half of them damaged, client only: recorded in a video at a fixed frame rate, and written to a file by the audio library's thread. Wrong rates or samples change the output |
-| `snd_mix.c` | 3 | 8 | The same sounds, in mono and stereo, repeated, too loud, and under water. Output with 32 bits can't be reached ([bug 41](KNOWN_BUGS.md#41)) |
+| `snd_wav.c` | 3 | 4 | Twelve sounds, half of them damaged, client only: recorded in a video at a fixed frame rate, and written to a file by the audio library's thread. Wrong rates or samples change the output |
+| `snd_mix.c` | 2 | 8 | The same sounds, in mono and stereo, repeated, too loud, and under water. Output with 32 bits can't be reached ([bug 41](KNOWN_BUGS.md#41)) |
 
 The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view twice. It compares two builds with each other, so it can't notice what is wrong in both.
 

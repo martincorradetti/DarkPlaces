@@ -115,7 +115,9 @@ void _Mem_Free(void *data, const char *filename, int fileline);
 
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
-	void *memory = malloc(size);
+	// Large blocks are only cleared where something uses them.
+	qbool large = size > 1 << 20;
+	void *memory = large ? calloc(size, 1) : malloc(size);
 
 	if (!size)
 	{
@@ -133,6 +135,8 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 		return memset(memory, 0xa5, size);
 	}
 	allocations++;
+	if (large && pool != tempmempool)
+		return memory;
 	return memset(memory, pool == tempmempool ? 0xa5 : 0, size);
 }
 
@@ -1512,6 +1516,20 @@ void oracle_free_skeletons(size_t place)
 	Mem_Free(cl.engineskeletonobjects);
 	cl.engineskeletonobjects = NULL;
 	cls.servermovesequence = 0;
+}
+
+// For cl_ents.c: what the client remembers. The caller frees it.
+entityframe_database_t *oracle_take_history(void)
+{
+	entityframe_database_t *d = cl.entitydatabase;
+
+	cl.entitydatabase = NULL;
+	return d;
+}
+
+entityframe_database_t *oracle_history(void)
+{
+	return cl.entitydatabase;
 }
 
 model_t *CL_GetModelByIndex(int modelindex)

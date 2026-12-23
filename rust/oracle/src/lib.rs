@@ -1545,6 +1545,31 @@ pub mod sv_ents5 {
     }
 }
 
+/// `cl_ents.c`
+pub mod cl_ents {
+    use super::*;
+    use dp_ffi::database::Database;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityState_ReadExtendBits() -> c_int;
+        pub fn c_EntityState_ReadFields(e: *mut EntityState, bits: u32);
+        pub fn c_EntityFrame_AddFrame_Client(
+            d: *mut Database,
+            eye: *const f32,
+            number: c_int,
+            count: c_int,
+            states: *const EntityState,
+        );
+        pub fn c_EntityFrame_CL_ReadFrame();
+        pub fn c_EntityFrame_MostRecentlyRecievedFrameNum(d: *const Database) -> c_int;
+        /// What the client remembers, or null.
+        pub fn oracle_history() -> *mut Database;
+        /// The same, but the client forgets it.
+        pub fn oracle_take_history() -> *mut Database;
+    }
+}
+
 /// `cl_ents5.c`
 pub mod cl_ents5 {
     use super::*;

@@ -38,6 +38,51 @@ impl Frame {
         self.count = 0;
         self.eye = eye;
     }
+
+    /// The entities.
+    pub fn states(&self) -> &[EntityState] {
+        let count = usize::try_from(self.count).unwrap_or(0);
+        &self.states[..count.min(MAX_STATES)]
+    }
+
+    /// Adds an entity, and returns its copy.
+    ///
+    /// # Errors
+    ///
+    /// When there is no space left.
+    pub fn push(&mut self, state: &EntityState) -> Result<&mut EntityState, Full> {
+        let place = usize::try_from(self.count).unwrap_or(0);
+        let new = self.states.get_mut(place).ok_or(Full)?;
+        *new = *state;
+        self.count = place as i32 + 1;
+        Ok(new)
+    }
+
+    /// Adds entities that were like this at the time of the frame, too.
+    ///
+    /// # Errors
+    ///
+    /// When there isn't enough space.
+    pub fn extend(&mut self, states: &[EntityState]) -> Result<(), Full> {
+        let time = self.time;
+        for state in states {
+            self.push(state)?.time = time;
+        }
+        Ok(())
+    }
+}
+
+/// A frame has [`MAX_STATES`] entities already.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Full;
+
+/// Why a frame can't be added to the history: its number isn't larger than all others.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Disorder {
+    /// It is the same as the last one.
+    Repeated,
+    /// Anything else.
+    Older,
 }
 
 /// Where the states of a frame are (`entity_frameinfo_t`).
@@ -73,6 +118,62 @@ impl History {
         &self.frames[..count.min(MAX_FRAMES)]
     }
 
+    /// The number of the last frame, or -1.
+    pub fn latest_number(&self) -> i32 {
+        self.frames().last().map_or(-1, |frame| frame.number)
+    }
+
+    /// Where the player looks from.
+    pub fn set_eye(&mut self, eye: [f32; 3]) {
+        self.eye = eye;
+    }
+
+    /// Whether another frame with so many entities can be added.
+    pub fn has_space(&self, count: usize) -> bool {
+        let frames = self.frames();
+        let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
+            return true;
+        };
+        let used = usize::try_from(last.end.wrapping_sub(first.first)).unwrap_or(MAX_STATES);
+        used + count <= MAX_STATES && frames.len() < MAX_FRAMES
+    }
+
+    /// Adds a frame, for which there has to be space.
+    ///
+    /// # Errors
+    ///
+    /// When a later frame, or this one, is already there.
+    pub fn add(&mut self, number: i32, states: &[EntityState]) -> Result<(), Disorder> {
+        let count = self.frames().len();
+        let latest = self.frames().last().copied();
+        let first = latest.map_or(0, |frame| frame.end);
+        let new = &mut self.frames[count];
+        new.number = number;
+        // C has this limit, too. Frames of the game begin with 1.
+        let mut previous = -1000;
+        for frame in &self.frames[..=count] {
+            if previous >= frame.number {
+                return Err(if previous == number {
+                    Disorder::Repeated
+                } else {
+                    Disorder::Older
+                });
+            }
+            previous = frame.number;
+        }
+        let new = &mut self.frames[count];
+        new.first = first;
+        new.end = first.wrapping_add(states.len() as i32);
+        self.count = count as i32 + 1;
+
+        // They continue at the beginning if there isn't enough space at the end.
+        let start = first.rem_euclid(MAX_STATES as i32) as usize;
+        let (end, rest) = states.split_at(states.len().min(MAX_STATES - start));
+        self.states[start..start + end.len()].copy_from_slice(end);
+        self.states[..rest.len()].copy_from_slice(rest);
+        Ok(())
+    }
+
     /// The position of the first frame that isn't older than a number.
     fn position(&self, number: i32) -> usize {
         let frames = self.frames();
@@ -99,7 +200,7 @@ impl History {
         let Some(info) = found.filter(|info| info.number == number) else {
             return;
         };
-        let count = usize::try_from(info.end - info.first).unwrap_or(0);
+        let count = usize::try_from(info.end.wrapping_sub(info.first)).unwrap_or(0);
         let count = count.min(MAX_STATES);
         let start = info.first.rem_euclid(MAX_STATES as i32) as usize;
         // The states may continue at the beginning.

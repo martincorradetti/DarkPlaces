@@ -1,5 +1,5 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
-// both have this. cl_ents5.c, cl_ents_nq.c, phys.c and sv_ents_csqc.c use it.
+// both have this. cl_ents.c, cl_ents5.c, cl_ents_nq.c, phys.c and sv_ents_csqc.c use it.
 
 #include "quakedef.h"
 
@@ -25,6 +25,7 @@ typedef struct clientview_s
 	mempool_t *pool;
 	void **skeletons;
 	unsigned int *move_sequence;
+	entityframe_database_t **history;
 }
 clientview_t;
 
@@ -69,6 +70,7 @@ clientview_t Bridge_Entities(void)
 		cl.entities, sizeof(entity_t), cl.max_entities, &cl.num_entities, cl.entities_active,
 		cl.isquakeentity, &cl.lastquakeentity, cl.mtime[0], cls.protocol,
 		cl.time, cls.levelmempool, (void **)&cl.engineskeletonobjects, &cls.servermovesequence,
+		&cl.entitydatabase,
 	};
 
 	return view;

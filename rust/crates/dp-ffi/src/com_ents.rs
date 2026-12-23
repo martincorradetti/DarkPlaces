@@ -3,20 +3,10 @@
 use core::ffi::{c_int, c_void};
 use core::ptr;
 
-use dp_net::history::{Frame, History};
+use dp_net::history::Frame;
 
+pub use crate::database::Database;
 use crate::engine;
-
-/// `entityframe_database_t`: the history, and space to work on two frames.
-///
-/// Callers fetch frames into the same allocation, so no function here borrows
-/// more than the part it uses.
-#[repr(C)]
-pub struct Database {
-    history: History,
-    delta_frame: Frame,
-    frame_data: Frame,
-}
 
 /// Makes an empty history.
 ///

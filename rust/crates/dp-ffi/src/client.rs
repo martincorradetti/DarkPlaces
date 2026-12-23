@@ -49,6 +49,8 @@ pub(crate) struct Entities {
     pub skeletons: *mut *mut c_void,
     /// The last movement of the player that the server knows about.
     pub move_sequence: *mut u32,
+    /// `entityframe_database_t`, or null: what `cl_ents.rs` remembers.
+    pub history: *mut *mut c_void,
 }
 
 impl Entities {

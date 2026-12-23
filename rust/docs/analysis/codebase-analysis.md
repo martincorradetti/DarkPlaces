@@ -87,7 +87,7 @@ What the first candidates own and touch:
 | `com_msg` | Callers own the messages. Making room can leave the frame with `longjmp` | Migrated. Used by 43 files; reading single bytes is a macro in `common.h`, which stays in C |
 | `protocol` | `defaultstate`, which other C files copy | Migrated. The first file that needs parts of `server_t`, `client_t` and `netconn_t`, which are in `dp-ffi/src/server.rs` |
 | `sv_ents_nq` | None; reads the server's program and what each client was told about an object at first | Migrated. Making room can leave the frame with `longjmp` |
-| `sv_ents4` | One block per client, which belongs to `com_ents4` | Migrated. Only for protocol DP4, where the C version crashes |
+| `sv_ents4` | One block per client, which belongs to `com_ents4` | Migrated. Only for protocol DP4, which nobody can join |
 | `palette` | 20 tables that other C files read | Migrated. Registers a function that runs again when the renderer restarts |
 | `wad` | `gfx.wad` and a list of open archives | Migrated. Reads files that players download. Textures are returned in memory that the caller frees |
 | `meshqueue` | A queue for each frame, now in Rust's memory | Migrated. Calls the functions that draw, which may leave with `longjmp` |
@@ -98,7 +98,8 @@ What the first candidates own and touch:
 | `sv_ents_csqc` | What each client was told, a part of `client_t` | Migrated. The game writes the updates itself, so its code runs in between. `rust/bridge_common.c` tells it the client and the number of players |
 | `cl_ents_nq` | None; changes the entities in `cl`, which move in memory when there are more | Migrated. `rust/bridge_common.c` tells it where they are |
 | `sv_ents5` | One block per client and one for its entities, which grows, from the memory pool of the server. `sv_main.c` and `sv_ents.c` read the number of the last frame | Migrated. The bones of skeletons belong to the game, which can free them |
-| `cl_ents5` | Skeletons for the level, in its memory pool; `cl` has the pointer. Changes the entities in `cl` | Migrated. Reads what servers send, which can be harmful. `rust/bridge_common.c` tells it where everything is |
+| `cl_ents` | One block with the history, in the memory pool of the level; `cl` has the pointer. Changes the entities in `cl` | Migrated. Shares `History` with `com_ents`. |
+| `cl_ents5` | Skeletons for the level, in its memory pool; `cl` has the pointer. Changes the entities in `cl` | Migrated. `rust/bridge_common.c` tells it where everything is |
 
 ## How a frame runs
 
@@ -167,8 +168,6 @@ These are leads, not proven gains. Each needs a benchmark before and after.
 ## Defects found upstream
 
 These matter because "compatible" has to be decided case by case. They are listed in [KNOWN_BUGS.md](../../../KNOWN_BUGS.md), with location, steps to reproduce and a proposed solution. They aren't fixed on this branch, except the first one, without which nothing links.
-
-The progs loader also carries upstream TODO notes about unchecked header fields and offsets. A Rust loader has to validate all of them, since servers can send client progs to players.
 
 ## Licensing
 
