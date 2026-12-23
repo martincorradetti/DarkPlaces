@@ -47,6 +47,7 @@ OBJ_COMMON= \
 	console.o \
 	csprogs.o \
 	cvar.o \
+	difftest.o \
 	dpvsimpledecode.o \
 	filematch.o \
 	fractalnoise.o \

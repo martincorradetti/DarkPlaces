@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // cl_main.c  -- client main loop
 
 #include "quakedef.h"
+#include "difftest.h"
 #include "cl_collision.h"
 #include "cl_video.h"
 #include "image.h"
@@ -2944,6 +2945,8 @@ double CL_Frame (double time)
 
 		CDAudio_Update();
 		R_TimeReport("audio");
+
+		Difftest_ClientState();
 
 		// reset gathering of mouse input
 		in_mouse_x = in_mouse_y = 0;

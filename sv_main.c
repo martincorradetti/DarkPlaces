@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // sv_main.c -- server main program
 
 #include "quakedef.h"
+#include "difftest.h"
 #include "sv_demo.h"
 #include "libcurl.h"
 #include "csprogs.h"
@@ -2588,6 +2589,7 @@ double SV_Frame(double time)
 		if (sv.active)
 		{
 			NetConn_ServerFrame();
+			Difftest_ReplayInput();
 			SV_CheckTimeouts();
 		}
 	}
@@ -2670,7 +2672,10 @@ double SV_Frame(double time)
 
 			// move things around and think unless paused
 			if (sv.frametime)
+			{
 				SV_Physics();
+				Difftest_ServerState();
+			}
 
 			// if this server frame took too long, break out of the loop
 			if (framelimit > 1 && Sys_DirtyTime() >= aborttime)

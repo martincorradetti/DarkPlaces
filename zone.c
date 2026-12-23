@@ -596,6 +596,16 @@ void _Mem_EmptyPool(mempool_t *pool, const char *filename, int fileline)
 
 }
 
+/// bytes that all memory pools together got from malloc
+size_t Mem_TotalAllocated(void)
+{
+	size_t total = 0;
+	mempool_t *pool;
+	for (pool = poolchain;pool;pool = pool->next)
+		total += pool->realsize;
+	return total;
+}
+
 void _Mem_CheckSentinels(void *data, const char *filename, int fileline)
 {
 	memheader_t *mem;

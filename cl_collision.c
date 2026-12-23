@@ -1,5 +1,6 @@
 
 #include "quakedef.h"
+#include "difftest.h"
 #include "cl_collision.h"
 
 float CL_SelectTraceLine(const vec3_t start, const vec3_t end, vec3_t impact, vec3_t normal, int *hitent, entity_render_t *ignoreent)
@@ -416,6 +417,8 @@ skipnetworkplayers:
 	}
 
 finished:
+	if (difftest.state)
+		Difftest_WriteTrace(DIFFTEST_CLIENT, &cliptrace, start, vec3_origin, vec3_origin, start, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, 0);
 	return cliptrace;
 }
 
@@ -640,6 +643,8 @@ skipnetworkplayers:
 	}
 
 finished:
+	if (difftest.state)
+		Difftest_WriteTrace(DIFFTEST_CLIENT, &cliptrace, start, vec3_origin, vec3_origin, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 	return cliptrace;
 }
 
@@ -891,6 +896,8 @@ skipnetworkplayers:
 	}
 
 finished:
+	if (difftest.state)
+		Difftest_WriteTrace(DIFFTEST_CLIENT, &cliptrace, start, mins, maxs, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 	return cliptrace;
 }
 

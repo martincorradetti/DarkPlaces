@@ -34,6 +34,7 @@
 #include <signal.h>
 
 #include "quakedef.h"
+#include "difftest.h"
 #include "taskqueue.h"
 #include "thread.h"
 #include "libcurl.h"
@@ -416,6 +417,9 @@ static void Sys_SetTimerResolution(void)
 
 double Sys_DirtyTime(void)
 {
+	if (difftest.fixedclock)
+		return difftest.clock;
+
 	// first all the OPTIONAL timers
 
 	// benchmark timer (fake clock)
@@ -502,7 +506,7 @@ double Sys_Sleep(double time)
 	double dt;
 	uint32_t msec, usec, nsec;
 
-	if (time < 1.0/1000000.0 || host.restless)
+	if (time < 1.0/1000000.0 || host.restless || difftest.fixedclock)
 		return 0; // not sleeping this frame
 	if (time >= 1)
 		time = 0.999999; // simpler, also ensures values are in range for all platform APIs
@@ -1153,11 +1157,13 @@ static void Sys_Frame(void)
 		exit(0);
 	}
 
+	Difftest_FrameBegin();
 	newtime = Sys_DirtyTime();
 	host.realtime += time = Sys_UpdateTime(newtime, host.dirtytime);
 	host.dirtytime = newtime;
 
 	sleeptime = Host_Frame(time);
+	Difftest_FrameEnd();
 	sleeptime -= Sys_DirtyTime() - host.dirtytime; // execution time
 
 #ifdef __EMSCRIPTEN__
@@ -1210,6 +1216,7 @@ int Sys_Main(int argc, char *argv[])
 	Sys_SetTimerResolution();
 #endif
 
+	Difftest_Init();
 	Host_Init();
 #ifdef __EMSCRIPTEN__
 	emscripten_set_main_loop(Sys_Frame, 0, true); // doesn't return
