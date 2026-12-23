@@ -67,7 +67,11 @@ fix that first.
 5. `git add` new files, then run `rust/tools/verify.py --write-status`. Every
    check has to pass. Explain any benchmark that is over 10% slower.
 6. Update the tables in `BUILD_STATUS.md` and `docs/PROGRESS.md`.
-7. Commit the file on its own, push, and wait until GitHub's checks pass before
+7. Don't fix bugs of the C code, neither there nor in Rust. Add each one to
+   `KNOWN_BUGS.md` with its location, steps to reproduce and a proposed solution.
+   Keep what can be observed, unless C's behaviour is undefined or accesses
+   memory that it shouldn't.
+8. Commit the file on its own, push, and wait until GitHub's checks pass before
    starting the next one.
 
 GitHub's Linux machines come with the newest Rust, and its linter knows new rules.

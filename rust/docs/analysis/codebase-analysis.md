@@ -150,28 +150,7 @@ These are leads, not proven gains. Each needs a benchmark before and after.
 
 ## Defects found upstream
 
-These matter because "compatible" has to be decided case by case. All but the sixth and the ninth were checked against the built binary or the build itself; those two were found by reading the code.
-
-1. **HEAD does not link with current GCC.** `render.h:526` defines `r_vis_bouncevis` instead of declaring it `extern`, giving 92 duplicate-symbol errors. One added word fixes it. Your fork is at the same commit and has the same problem. The analysis builds used that one-word fix in a scratch copy.
-2. **Twelve QuakeC opcodes use the wrong dispatch slot** in GCC and Clang builds. The jump table in `prvm_execprogram.h` lost the empty slot for opcode 204, so every later entry is one place early.
-   - Five are harmless, because neighbouring opcodes share a handler.
-   - `GLOAD_FNC`, `LE_U`, `LT_U` and `DIV_U` run the wrong instruction.
-   - `BOUNDCHECK` and `GLOAD_V` jump to a null address.
-   - `RSHIFT_U` reads past the end of the table.
-   - Unknown opcodes are rewritten to `BOUNDCHECK` at load, so they hit the null address as well.
-   - Mods that use only the original Quake opcodes are unaffected.
-3. **The dedicated server crashes when started without its start map.** `SV_Frame` reads a QuakeC global before checking that a program is loaded (`sv_main.c:2549`). The same happens when a running server is told to change to a map that doesn't exist.
-4. **`-sessionid` is cut to 7 characters including the dot.** `host.c:325` uses the size of a pointer as the buffer size. `-sessionid abcdefghijkl` produces `.abcdef`.
-5. **Large lights lose shadow culling.** When the shadow tree runs out of nodes, `R_Q1BSP_CallRecursiveGetLightInfo` in `gl_rsurf.c` starts again with twice as many. It doesn't clear the list of surfaces already handled, so the second tree has no occluders. The light then looks right but processes surfaces that it can't reach.
-6. **Explosion shells aren't clipped where they start.** `R_NewExplosion` in `r_explosion.c` traces from the centre to each corner of the shell, but stores the result under the number of the explosion instead of the corner. Shells are off by default (`cl_particles_explosions_shell`).
-7. **Servers with protocol DP3 can't be joined** (`sv_protocolname DP3`; the default is DP7). The client stops with "Bad server message". There are two causes. With both corrected in a scratch copy, a client joined and played the test map without errors.
-   - `EntityState_WriteFields` in `sv_ents.c` writes angles with 16 bits unless the entity is marked as low precision. The client reads 8 bits. By reading, DP1, DP2 and DP4 are affected too.
-   - `EntityFrame_AddFrame_Server` in `sv_ents.c` gets a list of pointers to entities, but copies the pointers themselves into the history, and then whatever is behind them. With only the first cause corrected, the client joins but is told to remove entities that don't exist.
-8. **A server with protocol DP4 crashes when a client joins.** `EntityFrame4_WriteFrame` in `sv_ents4.c` reads the entry after the last one in the list of entities. With that corrected as well as the angles, the server doesn't crash, but it drops the client with "Unknown message sent to the server". That cause wasn't looked for.
-9. **Long strings from the network write one byte too far.** `MSG_ReadString` and `MSG_ReadString_len` in `com_msg.c` store the terminator behind the buffer if a string has at least as many characters as the buffer has bytes. Most callers use buffers of 16 KiB, but messages can have 64 KiB, so a server or client could do this to the other side. The byte is always 0 in the end. The Rust version doesn't do it.
-10. **Dedicated servers get the shape of models with bones wrong.** The settings `r_skeletal_debugtranslatex`, `y` and `z` in `model_alias.c`, factors for the position of each bone, are marked as only for clients. A dedicated server doesn't register them, so they stay 0 instead of 1, and all bones end up at the model's origin. Shots at the model itself (`MOVE_HITMODEL`) then miss or hit in the wrong place. In the runtime test, 13 of 300 shots hit the test model on a dedicated server, and 41 of the same 300 when a client hosts the game. Only frames other than the first are affected. The Rust version uses the same settings and does the same.
-
-The first is fixed on this branch. The others are still there: they are C bugs independent of the migration.
+These matter because "compatible" has to be decided case by case. They are listed in [KNOWN_BUGS.md](../../../KNOWN_BUGS.md), with location, steps to reproduce and a proposed solution. They aren't fixed on this branch, except the first one, without which nothing links.
 
 The progs loader also carries upstream TODO notes about unchecked header fields and offsets. A Rust loader has to validate all of them, since servers can send client progs to players.
 

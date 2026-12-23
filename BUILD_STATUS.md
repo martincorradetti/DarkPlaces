@@ -57,8 +57,8 @@ Written by `rust/tools/verify.py --write-status`.
 |---|---|---|---|
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
-| `com_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it, and a client can't join such a server in the C build either ([defect 7](rust/docs/analysis/codebase-analysis.md#defects-found-upstream)). Checked once by hand with DP3 in a copy where that defect is fixed: same output and screenshot. That shows little, because a wrong copy on purpose gave the same picture too: server and client then make the same mistake. The differential tests notice it |
-| `com_ents4.c` | 2 | 1 | Not reached: only protocol DP4 uses it, and there the server crashes in the C build too when a client joins ([defect 8](rust/docs/analysis/codebase-analysis.md#defects-found-upstream)) |
+| `com_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it, and a client can't join such a server in the C build either ([bug 7](KNOWN_BUGS.md#7)). Checked once by hand with DP3 in a copy where that defect is fixed: same output and screenshot. That shows little, because a wrong copy on purpose gave the same picture too: server and client then make the same mistake. The differential tests notice it |
+| `com_ents4.c` | 2 | 1 | Not reached: only protocol DP4 uses it, and there the server crashes in the C build too when a client joins ([bug 8](KNOWN_BUGS.md#8)) |
 | `com_infostring.c` | 3 | 2 | Used by QuakeC, for the server's settings, and when the client connects |
 | `com_msg.c` | 4 | 5 | Everything that server and client send each other, with protocol DP7. Wrong strings, positions or 16 bit angles make the client's run fail; wrong 8 bit angles don't, since DP7 hardly uses them. Leaving a function with `Host_Error` was tried once by hand on Linux: the client disconnects, goes on and exits normally. The differential tests do it on both platforms |
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
@@ -89,6 +89,8 @@ Not covered by any automatic test: sound, input, menus, demos, saved games, netw
 The replacements after the first seven haven't been played with.
 
 ## Unresolved issues
+
+These are about the build and the replacements. Bugs of the original C code are in [KNOWN_BUGS.md](KNOWN_BUGS.md).
 
 1. C stays the default. The first seven replacements (all up to `com_infostring.c`, at `e10d4473`) were compared with C on LibreQuake 0.09 and Nexuiz 2.5.2, on Linux with software OpenGL: all 79 maps load in the dedicated server with matching output, the frames of three demos are identical, and an 80-second match between bots logs the same events. Windows and graphics drivers weren't part of that comparison, but one person has [played Xonotic](#played-by-people) with them.
 2. `BSDmakefile` can't be used: it includes `makefile.inc`, which has GNU make conditionals. This is also the case in `master`. GNU make on BSD is untested.
