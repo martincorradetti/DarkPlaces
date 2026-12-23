@@ -62,6 +62,36 @@ pub mod com_ents {
     }
 }
 
+/// `com_ents4.c`
+pub mod com_ents4 {
+    use super::*;
+    use dp_ffi::com_ents4::Database;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame4_AllocDatabase(pool: *mut c_void) -> *mut Database;
+        pub fn c_EntityFrame4_FreeDatabase(d: *mut Database);
+        pub fn c_EntityFrame4_ResetDatabase(d: *mut Database);
+        pub fn c_EntityFrame4_GetReferenceEntity(d: *mut Database, n: c_int) -> *mut EntityState;
+        pub fn c_EntityFrame4_AddCommitEntity(d: *mut Database, s: *const EntityState);
+        pub fn c_EntityFrame4_AckFrame(d: *mut Database, frame: c_int, server: c_int) -> c_int;
+        /// The original table in `protocol.c`.
+        pub static defaultstate: EntityState;
+        /// Sets `developer_networkentities`, for all threads.
+        pub fn oracle_set_verbosity(value: c_int);
+        /// Makes a commit the current one, as the engine does before adding to it.
+        pub fn oracle_begin_commit(d: *mut Database, commit: c_int, frame: c_int);
+        /// The commits with changes, as a bit each.
+        pub fn oracle_commits(d: *const Database) -> u64;
+        /// `sizeof(entityframe4_database_t)`.
+        pub fn oracle_database4_size() -> usize;
+        /// How many blocks this thread has allocated and not freed.
+        pub fn oracle_allocations() -> c_int;
+        /// A memory pool whose memory is cleared.
+        pub fn oracle_pool() -> *mut c_void;
+    }
+}
+
 /// `com_infostring.c`
 pub mod com_infostring {
     use std::ffi::c_char;

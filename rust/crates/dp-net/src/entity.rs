@@ -3,6 +3,9 @@
 /// The most entities in a game.
 pub const MAX_ENTITIES: usize = 32768;
 
+/// The value of [`EntityState::active`] for an entity that the server sends.
+pub const ACTIVE_NETWORK: u8 = 1;
+
 /// An animation that is blended with others (`framegroupblend_t`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -18,7 +21,7 @@ pub struct FrameBlend {
 /// The state of an entity at some time (`entity_state_t`). Fields marked "local"
 /// aren't sent.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EntityState {
     /// Local: when this state was made.
     pub time: f64,
@@ -87,4 +90,48 @@ pub struct EntityState {
     /// The skeleton that QuakeC controls: addresses of its model and its bones,
     /// which belong to C.
     pub skeleton: [usize; 2],
+}
+
+impl EntityState {
+    /// What the first update of an entity is compared with (`defaultstate`): it
+    /// doesn't exist, is opaque and has the normal size and colours.
+    pub const DEFAULT: Self = Self {
+        time: 0.0,
+        center: [0.0; 3],
+        origin: [0.0; 3],
+        angles: [0.0; 3],
+        effects: 0,
+        customize: 0,
+        number: 0,
+        model: 0,
+        frame: 0,
+        tag_entity: 0,
+        visibility_radius: 0,
+        view_model_for: 0,
+        exterior_model_for: 0,
+        hidden_from: 0,
+        only_for: 0,
+        trail: 0,
+        light: [0; 4],
+        active: 0,
+        light_style: 0,
+        light_flags: 0,
+        colormap: 0,
+        skin: 0,
+        alpha: 255,
+        scale: 16,
+        glow_size: 0,
+        glow_color: 254,
+        flags: 0,
+        internal_effects: 0,
+        tag: 0,
+        color_mod: [32; 3],
+        glow_mod: [32; 3],
+        blend: [FrameBlend {
+            frame: 0,
+            weight: 0.0,
+            start: 0.0,
+        }; 4],
+        skeleton: [0; 2],
+    };
 }

@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_infostring.c`, `curves.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `curves.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 11 migrated files |
+| lists | passed | 12 migrated files |
 | rust | passed | no warnings, 32 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 44 differential tests |
+| equivalence | passed | 46 differential tests |
 | runtime | passed | server identical: 477 lines; client identical: 435 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 42 benchmarks, over 10% slower: InfoString_GetValue last key +11.4%, Q3PatchTesselationOnX 9x9 +17.6%, SVBSP 200 queries +21.4% |
+| bench | passed | 43 benchmarks, over 10% slower: InfoString_GetValue last key +30.5%, Q3PatchTesselationOnX 9x9 +17.5%, BoxOnPlaneSide, 256 +23.1%, SVBSP 200 queries +22.8% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -58,6 +58,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
 | `com_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it, and a client can't join such a server in the C build either ([defect 7](rust/docs/analysis/codebase-analysis.md#defects-found-upstream)). Checked once by hand with DP3 in a copy where that defect is fixed: same output and screenshot. That shows little, because a wrong copy on purpose gave the same picture too: server and client then make the same mistake. The differential tests notice it |
+| `com_ents4.c` | 2 | 1 | Not reached: only protocol DP4 uses it, and there the server crashes in the C build too when a client joins ([defect 8](rust/docs/analysis/codebase-analysis.md#defects-found-upstream)) |
 | `com_infostring.c` | 3 | 2 | Used by QuakeC, for the server's settings, and when the client connects |
 | `curves.c` | 5 | 5 | A surface of 5x5 control points, hit by traces and rendered |
 | `fractalnoise.c` | 3 | 3 | The texture and shape of an explosion, and a surface with wavy reflections, client only: seen in the screenshot |

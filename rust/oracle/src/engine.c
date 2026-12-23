@@ -30,6 +30,11 @@ void Con_Printf(const char *format, ...)
 	console_length += length;
 }
 
+void Con_Print(const char *text)
+{
+	Con_Printf("%s", text);
+}
+
 size_t dp__strlcpy(char *dst, const char *src, size_t dsize, const char *func, unsigned line)
 {
 	size_t length = strlen(src);
@@ -53,9 +58,22 @@ int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 	return length;
 }
 
-// Fills the memory, because the engine clears it and nothing should depend on
-// that by accident.
+// The engine clears all memory. Fill what comes from the temporary pool, because
+// nothing should depend on that by accident.
 mempool_t *tempmempool;
+static _Thread_local int allocations;
+
+void *oracle_pool(void)
+{
+	static char pool;
+
+	return &pool;
+}
+
+int oracle_allocations(void)
+{
+	return allocations;
+}
 
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
@@ -63,11 +81,13 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 
 	if (!memory || data)
 		abort();
-	return memset(memory, 0xa5, size);
+	allocations++;
+	return memset(memory, pool == tempmempool ? 0xa5 : 0, size);
 }
 
 void _Mem_Free(void *data, const char *filename, int fileline)
 {
+	allocations--;
 	free(data);
 }
 
@@ -86,4 +106,33 @@ size_t oracle_entity_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+cvar_t developer_networkentities;
+
+void oracle_set_verbosity(int value)
+{
+	developer_networkentities.integer = value;
+}
+
+void oracle_begin_commit(entityframe4_database_t *d, int commit, int framenum)
+{
+	d->currentcommit = d->commit + commit;
+	d->currentcommit->framenum = framenum;
+	d->currentcommit->numentities = 0;
+}
+
+unsigned long long oracle_commits(const entityframe4_database_t *d)
+{
+	unsigned long long used = 0;
+	int i;
+
+	for (i = 0;i < MAX_ENTITY_HISTORY;i++)
+		used |= (unsigned long long)(d->commit[i].numentities != 0) << i;
+	return used;
+}
+
+size_t oracle_database4_size(void)
+{
+	return sizeof(entityframe4_database_t);
 }

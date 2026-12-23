@@ -94,7 +94,7 @@ def check_lists():
         "BSDmakefile": {name.removesuffix(".o") for name in bsd.split()},
         "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default"},
         "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
-        "oracle/build.rs": set(re.findall(r'"(\w+)\.c"', oracle)),
+        "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)),
     }.items():
         if found != names:
             raise Failed(f"{place} differs from MIGRATED in the makefile: {', '.join(sorted(found ^ names))}")

@@ -27,17 +27,7 @@ pub struct Database {
 pub unsafe extern "C" fn EntityFrame_AllocDatabase(mempool: *mut c_void) -> *mut Database {
     // SAFETY: the caller guarantees the pool. The engine clears the memory, or
     // doesn't return if there is none.
-    unsafe {
-        engine::_Mem_Alloc(
-            mempool,
-            ptr::null_mut(),
-            size_of::<Database>(),
-            16,
-            c"com_ents.rs".as_ptr(),
-            line!() as c_int,
-        )
-        .cast()
-    }
+    unsafe { engine::allocate(mempool, size_of::<Database>(), c"com_ents.rs", line!()).cast() }
 }
 
 /// Frees a history.
@@ -48,7 +38,7 @@ pub unsafe extern "C" fn EntityFrame_AllocDatabase(mempool: *mut c_void) -> *mut
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn EntityFrame_FreeDatabase(d: *mut Database) {
     // SAFETY: the caller guarantees this.
-    unsafe { engine::_Mem_Free(d.cast(), c"com_ents.rs".as_ptr(), line!() as c_int) };
+    unsafe { engine::free(d.cast(), c"com_ents.rs", line!()) };
 }
 
 /// Forgets everything, so that the next frame is sent completely.

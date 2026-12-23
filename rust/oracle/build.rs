@@ -26,6 +26,17 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "com_ents4.c",
+        &[
+            "EntityFrame4_AllocDatabase",
+            "EntityFrame4_FreeDatabase",
+            "EntityFrame4_ResetDatabase",
+            "EntityFrame4_GetReferenceEntity",
+            "EntityFrame4_AddCommitEntity",
+            "EntityFrame4_AckFrame",
+        ],
+    ),
+    (
         "com_infostring.c",
         &[
             "InfoString_GetValue",
@@ -118,6 +129,16 @@ fn main() {
     println!("cargo::rerun-if-changed={services}");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
+
+    // The files need this table, but not the rest of `protocol.c`, which would
+    // need half of the engine.
+    let protocol = engine.join("protocol.c");
+    println!("cargo::rerun-if-changed={}", protocol.display());
+    let text = std::fs::read_to_string(protocol).unwrap();
+    let (table, _) = text.split_once("\n};\n").expect("the end of defaultstate");
+    let copy = Path::new(&std::env::var("OUT_DIR").unwrap()).join("defaultstate.c");
+    std::fs::write(&copy, format!("{table}\n}};\n")).unwrap();
+    build.file(copy);
 
     for (file, symbols) in FILES {
         let path = engine.join(file);

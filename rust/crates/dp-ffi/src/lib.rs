@@ -10,6 +10,8 @@ pub mod bih;
 pub mod com_crc16;
 #[cfg(feature = "com_ents")]
 pub mod com_ents;
+#[cfg(feature = "com_ents4")]
+pub mod com_ents4;
 #[cfg(feature = "com_infostring")]
 pub mod com_infostring;
 #[cfg(feature = "curves")]
@@ -30,12 +32,22 @@ pub mod svbsp;
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod engine {
-    use core::ffi::{c_char, c_int, c_void};
+    use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
+    use core::ptr;
+
+    /// The start of `cvar_t`, a setting. C code changes it when the user does.
+    #[repr(C)]
+    pub struct Setting {
+        flags: c_uint,
+        texts: [*const c_char; 3],
+        /// The value as a whole number.
+        pub integer: c_int,
+    }
 
     unsafe extern "C" {
         /// Allocates cleared memory from a pool, or changes the size of `data` if
         /// that isn't null. The last two are where the call is, for messages.
-        pub fn _Mem_Alloc(
+        fn _Mem_Alloc(
             pool: *mut c_void,
             data: *mut c_void,
             size: usize,
@@ -44,7 +56,7 @@ mod engine {
             line: c_int,
         ) -> *mut c_void;
         /// Frees memory from [`_Mem_Alloc`].
-        pub fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
+        fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
         /// Reads the number at the start of a string, in the C library's way, or
@@ -53,6 +65,43 @@ mod engine {
         /// The next number of the C library's random sequence, from 0 to
         /// [`RAND_MAX`].
         pub fn rand() -> c_int;
+        /// How much to print about the entities that are sent.
+        pub static developer_networkentities: Setting;
+    }
+
+    /// Allocates cleared memory for any type. The last two are where the call is,
+    /// for messages.
+    ///
+    /// # Safety
+    ///
+    /// `pool` must be a memory pool of the engine.
+    pub unsafe fn allocate(
+        pool: *mut c_void,
+        size: usize,
+        file: &'static CStr,
+        line: u32,
+    ) -> *mut c_void {
+        // SAFETY: the caller guarantees the pool.
+        unsafe {
+            _Mem_Alloc(
+                pool,
+                ptr::null_mut(),
+                size,
+                16,
+                file.as_ptr(),
+                line as c_int,
+            )
+        }
+    }
+
+    /// Frees memory from [`allocate`].
+    ///
+    /// # Safety
+    ///
+    /// `data` must come from there, and not be used afterwards.
+    pub unsafe fn free(data: *mut c_void, file: &'static CStr, line: u32) {
+        // SAFETY: the caller guarantees this.
+        unsafe { _Mem_Free(data, file.as_ptr(), line as c_int) };
     }
 
     /// The largest number that [`rand`] returns.
