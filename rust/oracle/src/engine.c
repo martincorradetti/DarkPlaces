@@ -1040,9 +1040,10 @@ int SV_GenericHitSuperContentsMask(const prvm_edict_t *ent)
 	return 0x1000 + (int)(ent - SVVM_prog->edicts);
 }
 
-// Water is up to 40 in some cells.
+// Something liquid is up to 40 in some cells, and the sky in others.
 int SV_PointSuperContents(const vec3_t point)
 {
+	static const int liquids[] = {SUPERCONTENTS_WATER, SUPERCONTENTS_SLIME, SUPERCONTENTS_LAVA, SUPERCONTENTS_SKY};
 	double p[3];
 
 	VectorCopy(point, p);
@@ -1050,7 +1051,7 @@ int SV_PointSuperContents(const vec3_t point)
 		Con_Printf("contents %a %a %a\n", point[0], point[1], point[2]);
 	if (p[2] < landscape_height(p))
 		return landscape_cell(p) & 16 ? SUPERCONTENTS_SOLID : SUPERCONTENTS_BODY;
-	return p[2] < 40 && landscape_cell(p) & 32 ? SUPERCONTENTS_WATER : 0;
+	return p[2] < 40 && landscape_cell(p) & 32 ? liquids[landscape_cell(p) >> 6 & 3] : 0;
 }
 
 trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)

@@ -112,7 +112,7 @@ pub struct Connection {
 
 unsafe extern "C" {
     static mut sv: Server;
-    static host_client: *mut Client;
+    static mut host_client: *mut Client;
 }
 
 /// The protocol of the running server.

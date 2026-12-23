@@ -18,7 +18,7 @@ const NO_FUNCTION: &CStr = c"Null SendEntity\n";
 unsafe extern "C" {
     fn MSG_WriteByte(message: *mut Message, value: c_int);
     fn MSG_WriteShort(message: *mut Message, value: c_int);
-    static sv_sendentities_csqc_randomize_order: engine::Setting;
+    static mut sv_sendentities_csqc_randomize_order: engine::Setting;
 
     // These two are in `rust/bridge_common.c`.
     fn Bridge_Receiver(entity: *mut c_int) -> *mut Client;

@@ -60,8 +60,8 @@ unsafe extern "C" {
     fn SV_PointSuperContents(point: *const Vec3) -> c_int;
     /// Ends the engine.
     fn Sys_Error(format: *const c_char, ...) -> !;
-    static sv_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
-    static cl_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
+    static mut sv_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
+    static mut cl_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
 
     // These three are in `rust/bridge_common.c`.
     fn Bridge_ClientProgram() -> *mut Program;

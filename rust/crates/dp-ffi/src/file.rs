@@ -8,7 +8,7 @@ use crate::engine;
 
 unsafe extern "C" {
     /// The memory pool for what is only needed for a short time.
-    pub static tempmempool: *mut c_void;
+    pub static mut tempmempool: *mut c_void;
     /// Loads a file, followed by a zero byte. Prints a message if there is none and
     /// `quiet` isn't set. The size isn't always set if this returns null.
     fn FS_LoadFile(path: *const c_char, pool: *mut c_void, quiet: bool, size: *mut i64) -> *mut u8;

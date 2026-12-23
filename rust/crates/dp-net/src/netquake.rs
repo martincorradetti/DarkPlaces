@@ -388,7 +388,10 @@ pub fn forget_missing(
     is_new: impl Fn(usize) -> bool,
     mut forget: impl FnMut(usize),
 ) {
-    let count = usize::try_from(*last).map_or(0, |last| last + 1);
+    let count = match usize::try_from(*last) {
+        Ok(0) | Err(_) => return,
+        Ok(last) => last + 1,
+    };
     *last = 0;
     for (entity, known) in known.iter_mut().enumerate().take(count) {
         if *known == 0 {

@@ -15,7 +15,7 @@ Last updated: 2026-12-23
 
 33 of 118 C files have a Rust replacement: about 13,300 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. New files without such a review are listed here, so that they can be looked at later: `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c` and `cl_ents_nq.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -70,6 +70,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `-texgamma`, `-texcontrast` and `-texbrightness` without a value are ignored ([bug 30](../../KNOWN_BUGS.md#30)). Brightness that doesn't fit in an `int` counts as 0, as in C on x86.
 - WAV files that make C crash or read other memory are refused with a message ([bug 34](../../KNOWN_BUGS.md#34)).
 - Sounds with a negative speed are silent, and extremely fast ones don't hang the client ([bug 39](../../KNOWN_BUGS.md#39)). Samples that don't fit in an `int` become the loudest there are, and something that isn't a number becomes silence. In C both depend on the processor.
+- Errors about an entity or a field that a QuakeC program doesn't have name a line in `program.rs`, not the line of the caller.
 - `cl_ents_nq.c`: transparencies of the Nehahra movie that don't fit in an `int` count as the smallest one, as in C on x86.
 - `phys.c`: a client without a server of its own no longer reads the server's map, which isn't there ([bug 43](../../KNOWN_BUGS.md#43)).
 - Monsters: flags and directions that don't fit in an `int` become the smallest one, as in C on x86. If a trace hits something without saying what, the ground is the world. The counters `c_yes` and `c_no` don't exist in the Rust build. Nothing uses them.

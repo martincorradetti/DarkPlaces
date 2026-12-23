@@ -223,7 +223,7 @@ mod engine {
         /// Frees memory from [`_Mem_Alloc`].
         fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
         /// The memory pool for everything without one of its own.
-        pub static zonemempool: *mut c_void;
+        pub static mut zonemempool: *mut c_void;
         /// Makes room at the end of a message (`sizebuf_t`) and returns where it is.
         /// If there is none, either starts the message again, or abandons the
         /// frame with `longjmp` and doesn't return.
@@ -266,13 +266,13 @@ mod engine {
         /// Prepares `collision.c` or its replacement.
         pub fn Collision_Init();
         /// The smallest size of a cell of the grid for finding entities.
-        pub static sv_areagrid_mingridsize: Setting;
+        pub static mut sv_areagrid_mingridsize: Setting;
         /// The highest step that something can go up.
-        pub static sv_stepheight: Setting;
+        pub static mut sv_stepheight: Setting;
         /// Whether monsters can't walk on steep slopes.
-        pub static sv_gameplayfix_nostepmoveonsteepslopes: Setting;
+        pub static mut sv_gameplayfix_nostepmoveonsteepslopes: Setting;
         /// How much further traces of movements look than they go.
-        pub static collision_extendmovelength: Setting;
+        pub static mut collision_extendmovelength: Setting;
         /// Reads the number at the start of a string, in the C library's way, or
         /// gives 0.
         pub fn atof(text: *const c_char) -> f64;
@@ -295,21 +295,21 @@ mod engine {
         /// next call reuses it.
         pub fn Mod_Skeletal_AnimateVertices_AllocBuffers(size: usize) -> *mut c_void;
         /// The bone to change for tests, or -1.
-        pub static r_skeletal_debugbone: Setting;
+        pub static mut r_skeletal_debugbone: Setting;
         /// Which of the 12 numbers of its transform to change.
-        pub static r_skeletal_debugbonecomponent: Setting;
+        pub static mut r_skeletal_debugbonecomponent: Setting;
         /// What to add to it.
-        pub static r_skeletal_debugbonevalue: Setting;
+        pub static mut r_skeletal_debugbonevalue: Setting;
         /// Factors for the positions of all bones.
-        pub static r_skeletal_debugtranslatex: Setting;
-        pub static r_skeletal_debugtranslatey: Setting;
-        pub static r_skeletal_debugtranslatez: Setting;
+        pub static mut r_skeletal_debugtranslatex: Setting;
+        pub static mut r_skeletal_debugtranslatey: Setting;
+        pub static mut r_skeletal_debugtranslatez: Setting;
         /// Whether to check more and print the results.
-        pub static developer_extra: Setting;
+        pub static mut developer_extra: Setting;
         /// `r_refdef_t`, the state of the renderer. Only for [`count`].
         static mut r_refdef: c_void;
         /// How much to print about the entities that are sent.
-        pub static developer_networkentities: Setting;
+        pub static mut developer_networkentities: Setting;
     }
 
     /// Allocates cleared memory for any type. The last two are where the call is,

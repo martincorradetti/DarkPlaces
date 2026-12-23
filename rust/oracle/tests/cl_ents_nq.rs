@@ -197,9 +197,7 @@ fn entities_match() {
         let states: Vec<_> = (0..count)
             .map(|i| [state(&mut rng, i), state(&mut rng, i)])
             .collect();
-        let known: Vec<_> = (0..count)
-            .map(|i| u8::from(i > 0 && rng.below(3) == 0))
-            .collect();
+        let known: Vec<_> = (0..count).map(|_| u8::from(rng.below(3) == 0)).collect();
         let active: Vec<_> = (0..count).map(|_| u8::from(rng.below(4) > 0)).collect();
         // Two messages with some updates each.
         let messages = [(); 2].map(|()| {

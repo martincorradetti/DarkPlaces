@@ -54,6 +54,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [44](#44) | Lost messages about shared entities | `sv_ents_csqc.c` | Some are sent again without need | By reading | Same as C |
 | [45](#45) | Shared entity that is too large for a message | `sv_ents_csqc.c` | The rest of the message is lost | By reading | Same as C |
 | [46](#46) | Lost message about a shared entity that the game withdraws | `sv_ents_csqc.c` | The client keeps it | Reproduced | Same as C |
+| [47](#47) | Lost messages about shared entities after a new level | `sv_main.c` | Changes can be missing for a while | Partly reproduced in tests | Not migrated |
 
 ## 1
 
@@ -499,6 +500,15 @@ Servers can offer sounds for download, so anyone can send such a file.
 - **Reproduce:** in `rust/smoke/smoke.qc`, withdraw the thing 6 after the setting for packet loss. In 2 of 8 runs of the C build, the client still had it at the end.
 - **Solution:** set the changes to `0xFFFFFF`, as for other removals (line 246).
 - **In Rust:** the same as in C.
+
+## 47
+
+**After a new level, lost messages about shared entities can be ignored**
+
+- **Location:** `sv_main.c:793-805`, `SV_SendServerinfo`. For a new level, this clears what each client was told about shared entities, but not `csqcentityframe_lastreset`, the number of the message in which everything was sent. The numbers of messages start at 1 again. If the old one was high, `EntityFrameCSQC_LostFrame` (`sv_ents_csqc.c:41`) takes all losses for older ones that don't matter, until the new numbers have caught up. The old number is only high if a client lost a message that was too old to look up in the level before.
+- **Reproduce:** in a test, `EntityFrameCSQC_LostFrame` ignores the loss of message 1 if the number is 5000. That the number survives the change of the level was found by reading.
+- **Solution:** set it to -1 there.
+- **In Rust:** `sv_main.c` isn't migrated, and `EntityFrameCSQC_LostFrame` does the same as in C.
 
 ## Not a bug in the engine
 
