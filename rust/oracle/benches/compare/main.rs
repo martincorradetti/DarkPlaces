@@ -20,6 +20,7 @@ mod hmac;
 mod mathlib;
 mod matrixlib;
 mod mdfour;
+mod mod_skeletal;
 mod polygon;
 mod portals;
 mod svbsp;
@@ -78,6 +79,7 @@ fn main() {
     mathlib::run(&bench);
     matrixlib::run(&bench);
     mdfour::run(&bench);
+    mod_skeletal::run(&bench);
     polygon::run(&bench);
     portals::run(&bench);
     svbsp::run(&bench);

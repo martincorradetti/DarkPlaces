@@ -5,7 +5,7 @@ use std::mem::offset_of;
 use std::ptr;
 use std::sync::{Mutex, PoisonError};
 
-use dp_ffi::model::{Leaf, MapPlane, Mesh, Model, Node, Place, Portal, Surface};
+use dp_ffi::model::{Bone, Leaf, MapPlane, Mesh, Model, Node, Place, Portal, Surface};
 use dp_ffi::portals::Portal_Visibility;
 use dp_geometry::polygon::Plane;
 use dp_geometry::portals::Bounds;
@@ -59,6 +59,19 @@ fn layouts_match() {
         offset_of!(Model, brush.nodes),
         offset_of!(Model, brush.leaf_count),
         offset_of!(Model, brush.leafs),
+        offset_of!(Mesh, tangents),
+        offset_of!(Mesh, normals),
+        offset_of!(Mesh, blend_weights),
+        offset_of!(Mesh, blend_count),
+        offset_of!(Mesh, blends),
+        size_of::<Bone>(),
+        offset_of!(Bone, parent),
+        offset_of!(Model, bone_count),
+        offset_of!(Model, bones),
+        offset_of!(Model, pose_scale),
+        offset_of!(Model, pose_count),
+        offset_of!(Model, poses),
+        offset_of!(Model, base_pose_inverse),
     ];
     let mut c = [0; 64];
     // SAFETY: there is room for them.

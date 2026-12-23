@@ -28,10 +28,10 @@ The order comes from [migration_order.csv](analysis/data/migration_order.csv), e
 | Stage | Files | What it takes |
 |---|---|---|
 | 1. Self-contained code | `com_crc16`, `mdfour`, `polygon`, then `curves`, `svbsp`, `bih`, `mathlib`, `fractalnoise`, `hmac`, `com_infostring` | Nothing from the engine beyond logging and temporary memory |
-| 2. Engine services | `com_msg`, `matrixlib`, `filematch`, `utf8lib`, `portals`, `com_ents`, `com_ents4`, `protocol`, skeletal animation | One small Rust interface to the console, memory pools and cvars |
+| 2. Engine services | `com_msg`, `matrixlib`, `filematch`, `utf8lib`, `portals`, `com_ents`, `com_ents4`, skeletal animation | One small Rust interface to the console, memory pools and cvars |
 | 3. Collision and world | `collision`, the trace code in `model_brush`, `world` | Recorded traces and movement as the reference; the QuakeC entity layout defined once and shared |
 | 4. Files and formats | `fs`, `wad`, `image*`, `snd_wav`, `snd_ogg`, then the model and BSP loaders | Fuzzing, since these read untrusted downloads |
-| 5. Network | `lhnet`, `netconn`, the entity encoders, `crypto` | Byte-level packet tests; a Rust server with a C client and the reverse |
+| 5. Network | `lhnet`, `netconn`, `protocol`, the entity encoders, `crypto` | Byte-level packet tests; a Rust server with a C client and the reverse |
 | 6. QuakeC | `prvm_edict`, `prvm_exec`, then the builtins | Tests for all 155 opcodes; decide what to do about the 12 with wrong dispatch slots |
 | 7. Server, client, sound | `sv_*`, `cl_*`, `snd_*`, `host` | `sv`, `svs`, `cl` and `cls` owned by Rust |
 | 8. Renderer | `gl_*`, `r_*`, `vid_*` | Reference images from a machine with a GPU |

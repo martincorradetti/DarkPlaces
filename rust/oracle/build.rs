@@ -216,6 +216,10 @@ const FILES: &[(&str, &[&str])] = &[
         &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],
     ),
     (
+        "mod_skeletal_animatevertices_generic.c",
+        &["Mod_Skeletal_AnimateVertices_Generic"],
+    ),
+    (
         "polygon.c",
         &[
             "PolygonF_QuadForPlane",
@@ -271,6 +275,16 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
     ("common.c", "void SZ_Write (", "\n}\n"),
     ("common.c", "size_t\nCOM_StringLengthNoColors(", "\n}\n"),
+    (
+        "model_alias.c",
+        "cvar_t r_skeletal_debugbone =",
+        "\"r_skeletal_debugtranslatez\", \"1\", \"development cvar for testing skeletal model code\"};\n",
+    ),
+    (
+        "model_alias.c",
+        "void Mod_Skeletal_BuildTransforms(",
+        "\n}\n",
+    ),
 ];
 
 fn main() {

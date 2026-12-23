@@ -25,10 +25,13 @@ void end_sys_globals;
 .float flags;
 .vector view_ofs, v_angle;
 .float fixangle, health;
+.float frame, frame2, lerpfrac;
 void end_sys_fields;
 
 void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
+void(entity e, string m) setmodel = #3;
+string(string s) precache_model = #20;
 void(entity e, vector lo, vector hi) setsize = #4;
 entity() spawn = #14;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
@@ -172,6 +175,62 @@ void() traces =
 	}
 };
 
+entity worm;
+
+// Shoots at a model with bones that is between two of its poses.
+void(float first, float second, float part) shoot =
+{
+	local float i, hits;
+	local vector a, b;
+	worm.frame = first;
+	worm.frame2 = second;
+	worm.lerpfrac = part;
+	hits = 0;
+	for (i = 0; i < 60; i = i + 1)
+	{
+		a_x = worm.origin_x + rnd() * 160;
+		a_y = worm.origin_y + rnd() * 120 - 60;
+		a_z = worm.origin_z + 100;
+		b_x = worm.origin_x + rnd() * 160;
+		b_y = worm.origin_y + rnd() * 120 - 60;
+		b_z = worm.origin_z - 100;
+		if (i < 40)
+			traceline(a, b, 4, world); // MOVE_HITMODEL
+		else
+			tracebox(a, '-2 -2 -2', '2 2 2', b, 4, world);
+		if (trace_ent == worm)
+		{
+			hits = hits + 1;
+			print("SMOKE hit ", sprintf("%.9g %.9v %.9v\n", trace_fraction, trace_endpos, trace_plane_normal));
+		}
+	}
+	print("SMOKE hits ", ftos(hits), "\n");
+};
+
+void() worms =
+{
+	worm = spawn();
+	worm.classname = "worm";
+	precache_model("progs/worm.iqm");
+	setmodel(worm, "progs/worm.iqm");
+	worm.solid = 2; // SOLID_BBOX
+	setorigin(worm, '-480 -400 170');
+	setsize(worm, '-170 -170 -170', '170 170 170');
+	shoot(1, 0, 0);
+	shoot(2, 0, 0);
+	shoot(1, 2, 0.4);
+	cvar_set("r_skeletal_use_sse", "0");
+	shoot(1, 2, 0.4);
+	shoot(2, 1, 0.7);
+	cvar_set("r_skeletal_use_sse", "1");
+	// Out of the way of the ball, but in sight of the client.
+	worm.solid = 0;
+	worm.frame = 1;
+	worm.frame2 = 0;
+	worm.lerpfrac = 0;
+	setorigin(worm, worm.origin);
+};
+
 void() ball_touch =
 {
 	print("SMOKE touch ", sprintf("%.9v %.9v\n", self.origin, self.velocity));
@@ -199,6 +258,7 @@ void() worldspawn =
 	cvar_set("utf8_enable", "0");
 	vectors();
 	traces();
+	worms();
 	ball = spawn();
 	ball.classname = "ball";
 	ball.movetype = 10; // MOVETYPE_BOUNCE
@@ -256,7 +316,7 @@ void() PlayerPostThink =
 	if (shot == 10)
 		localcmd("screenshot smoke.tga\n");
 	if (shot == 12)
-		localcmd("r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
+		localcmd("r_skeletal_use_sse 0; r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
 	if (shot == 24)
 		localcmd("screenshot portals.tga\n");
 	if (shot == 36)

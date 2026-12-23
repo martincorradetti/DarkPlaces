@@ -6,8 +6,9 @@
 The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
-explosion and a reflecting surface the noise functions. Then the client finds
-what the lights reach a second time, through the portals between the rooms.
+explosion and a reflecting surface the noise functions. A worm with four bones
+exercises the skeletal animation. Then the client finds what the lights reach a
+second time, through the portals between the rooms.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
@@ -212,6 +213,87 @@ def build_map():
     return header.ljust(offset, b"\0") + body
 
 
+# --- model -------------------------------------------------------------------
+
+BONES, BONE_LENGTH = 4, 40.0
+
+
+def quaternion(axis, angle):
+    half = math.radians(angle) / 2
+    return [math.sin(half) * x for x in axis] + [math.cos(half)]
+
+
+def build_model():
+    """An Inter-Quake Model of a worm along the x axis: a tube with a bone in each
+    fourth of it, and one frame for each of three poses."""
+    sides, rings, radius = 8, 17, 14.0
+    positions, texcoords, normals, tangents, indexes, weights = (b"" for _ in range(6))
+    for ring in range(rings):
+        along = ring / (rings - 1) * BONES
+        bone = min(int(along), BONES - 1)
+        # Next to a joint, vertices follow the two bones there, and the first bone too.
+        part = along - bone
+        if bone > 0 and part < 0.5:
+            follow, share = (bone, bone - 1, 0, 0), (140, 85, 30, 0)
+        else:
+            follow, share = (bone, 0, 0, 0), (255, 0, 0, 0)
+        for side in range(sides):
+            angle = 2 * math.pi * side / (sides - 1)
+            y, z = math.cos(angle), math.sin(angle)
+            positions += struct.pack("<3f", along * BONE_LENGTH, radius * y, radius * z)
+            texcoords += struct.pack("<2f", along / 2, side / (sides - 1))
+            normals += struct.pack("<3f", 0, y, z)
+            tangents += struct.pack("<4f", 1, 0, 0, 1)
+            indexes += bytes(follow)
+            weights += bytes(share)
+    triangles = []
+    for ring in range(rings - 1):
+        for side in range(sides - 1):
+            a = ring * sides + side
+            triangles += [a, a + 1, a + sides, a + 1, a + sides + 1, a + sides]
+
+    text = b"\0body\0worm\0bone\0pose\0"
+    names = {name: text.index(b"\0" + name + b"\0") + 1 for name in (b"body", b"worm", b"bone", b"pose")}
+    joints, poses, frames, anims = (b"" for _ in range(4))
+    # Seven channels for each bone, position and rotation, packed into 16 bits each.
+    low = [-50.0] * 3 + [-1.0] * 4
+    step = [-2 * x / 65535 for x in low]
+    for bone in range(BONES):
+        origin = (BONE_LENGTH if bone else 0.0, 0.0, 0.0)
+        joints += struct.pack("<Ii3f4f3f", names[b"bone"], bone - 1, *origin, 0, 0, 0, 1, 1, 1, 1)
+        poses += struct.pack("<iI10f10f", bone - 1, 0x7f, *low, 1, 1, 1, *step, 0, 0, 0)
+    turns = ((0, 0, 1), 0), ((0, 0, 1), 35), ((0.6, 0.8, 0), -50)
+    for frame, turn in enumerate(turns):
+        anims += struct.pack("<3IfI", names[b"pose"], frame, 1, 10, 1)
+        for bone in range(BONES):
+            channels = [BONE_LENGTH if bone else 0.0, 0.0, 0.0] + quaternion(*turn)
+            frames += struct.pack("<7H", *(round((x - a) / b) for x, a, b in zip(channels, low, step)))
+
+    header_size, count = 16 + 27 * 4, rings * sides
+    body = b""
+
+    def add(data):
+        nonlocal body
+        offset = header_size + len(body)
+        body += data + b"\0" * (-len(data) % 4)
+        return offset
+
+    arrays = b"".join(
+        struct.pack("<5I", kind, 0, form, size, add(data)) for kind, form, size, data in (
+            (0, 7, 3, positions), (1, 7, 2, texcoords), (2, 7, 3, normals), (3, 7, 4, tangents),
+            (4, 1, 4, indexes), (5, 1, 4, weights)))  # 7 is IQM_FLOAT and 1 is IQM_UBYTE
+    fields = [
+        len(text), add(text),
+        1, add(struct.pack("<6I", names[b"body"], names[b"worm"], 0, count, 0, len(triangles) // 3)),
+        6, count, add(arrays),
+        len(triangles) // 3, add(struct.pack(f"<{len(triangles)}I", *triangles)), 0,
+        BONES, add(joints), BONES, add(poses), len(turns), add(anims),
+        len(turns), 7 * BONES, add(frames), 0,
+        0, 0, 0, 0,
+    ]
+    return struct.pack("<16s3I24I", b"INTERQUAKEMODEL\0", 2, header_size + len(body), 0, *fields) + body
+
+
 # --- rcon --------------------------------------------------------------------
 
 def md4(data):
@@ -267,6 +349,7 @@ def run(binary, gamedir, client):
     if client:
         # Nothing on screen but the world, at a size that renders quickly in software.
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
+                    "+r_glsl_skeletal", "0",  # animate models here, not in a shader
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
                     # Random textures and shapes have to come out the same each time.
                     "+sv_random_seed", "1",
@@ -363,6 +446,8 @@ def write_data(root):
     game = root / "id1"
     (game / "maps").mkdir(parents=True)
     (game / "maps" / "smoke.bsp").write_bytes(build_map())
+    (game / "progs").mkdir()
+    (game / "progs" / "worm.iqm").write_bytes(build_model())
     # Larger lights would need more nodes than the engine first allocates. It then
     # tries again without any occluders, because of a bug in gl_rsurf.c.
     # x y z radius red green blue style

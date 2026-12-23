@@ -5,10 +5,10 @@ Last updated: 2026-12-23
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2. Engine services | `com_ents.c`, `com_ents4.c`, `com_msg.c`, `matrixlib.c`, `filematch.c`, `utf8lib.c` and `portals.c` migrated |
+| 2. Engine services | `com_ents.c`, `com_ents4.c`, `com_msg.c`, `matrixlib.c`, `filematch.c`, `utf8lib.c`, `portals.c` and `mod_skeletal_animatevertices_generic.c` migrated |
 | 3 to 8 | Not started |
 
-17 of 118 C files have a Rust replacement: 8,274 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+18 of 118 C files have a Rust replacement: 8,388 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
 ## Migrated files
 
@@ -24,6 +24,7 @@ Last updated: 2026-12-23
 | `mathlib.c` | Bit-identical for 300,000 random inputs per function, 1,000,000 random numbers and all tables | Random numbers 67%, boxes around points 42% and directions 51% faster; angles equal; `BoxOnPlaneSide` about 12% slower | C |
 | `matrixlib.c` | Bit-identical for 200,000 random inputs per function, including matrices without an inverse and the uses where input and output are the same | Combining matrices and transforming points over 60% faster, inverses 16 to 20%; packing bone poses 49% slower | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
+| `mod_skeletal_animatevertices_generic.c` | Bit-identical vertices, normals and texture axes for 2,000 random models with up to 40 bones, in poses mixed from up to 8 frames or made by a game, each with all 16 choices of what to calculate | 28 to 31% faster | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
 | `portals.c` | Same leafs, surfaces, triangles and boxes in the same order for 64,000 searches in 6,400 random maps, some with rooms that lead back to themselves or too many openings for the buffer | 9 to 10% faster | C |
 | `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 45% slower; changes 53% faster | C |
@@ -67,6 +68,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - On Windows, `fromwtf8` also ends the text if it returns an error. In C the buffer then has no end, and most callers don't check for the error.
 - `u8_mbstowcs`, `u8_wcstombs`, `utf8_lengths` and `utf8_range` don't exist in the Rust build. Nothing else uses them.
 - `u8_quake2utf8map` is read-only, so writing to it crashes. No C code does.
+- `Mod_Skeletal_AnimateVertices_Generic` treats bones and frames that don't exist as having no influence, or as the pose without any movement. In C it reads whatever is there. A model with bones whose vertices don't follow any leaves the vertices as they were; C crashes. Negative values of `r_skeletal_debugbonecomponent` count from the end; C writes out of bounds.
 - `Portal_CheckPolygon` and `Portal_CheckBox` don't exist in the Rust build. Nothing calls them.
 - `Portal_Visibility` ignores the corners of an opening beyond 256, and planes beyond 1,024. In C they are written out of bounds. If the model is damaged, the engine stops with a message instead of accessing memory out of bounds.
 - `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
@@ -84,7 +86,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `protocol.c`, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next is `mod_skeletal_animatevertices_sse.c`, which completes stage 2, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 

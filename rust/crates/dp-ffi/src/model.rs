@@ -98,7 +98,10 @@ pub struct Mesh {
     pub elements: *const [c_int; 3],
     pub vertex_count: c_int,
     pub vertices: *const Vec3<f32>,
-    attributes: [*const f32; 6],
+    /// The directions of the texture's axes.
+    pub tangents: [*const Vec3<f32>; 2],
+    pub normals: *const Vec3<f32>,
+    attributes: [*const f32; 3],
     skeletal: [*const u8; 2],
     lightmap_offsets: *const c_int,
     element_buffer: Buffer,
@@ -111,9 +114,12 @@ pub struct Mesh {
     morph_frames: c_int,
     morphs: [*const c_void; 4],
     morph_scale: [Vec3<f32>; 2],
-    blend_weights: *const c_void,
-    blend_count: c_int,
-    blends: *const u16,
+    /// The combinations of bones that vertices follow (`blendweights_t`).
+    pub blend_weights: *const c_void,
+    pub blend_count: c_int,
+    /// The combination for each vertex, counted from the number of bones. Lower
+    /// numbers are bones.
+    pub blends: *const u16,
     animated: bool,
     hash_size: c_int,
     hash: *const c_int,
@@ -162,6 +168,16 @@ struct Bih {
     scratch: [*const c_int; 2],
 }
 
+/// `aliasbone_t`
+#[repr(C)]
+#[derive(Debug)]
+pub struct Bone {
+    name: [c_char; 64],
+    flags: c_int,
+    /// Negative if there is none.
+    pub parent: c_int,
+}
+
 /// The start of `model_t`.
 #[repr(C)]
 #[derive(Debug)]
@@ -191,13 +207,13 @@ pub struct Model {
     tag_count: c_int,
     tag_frames: c_int,
     tags: *const c_void,
-    bone_count: c_int,
-    bones: *const c_void,
-    pose_scale: f32,
+    pub bone_count: c_int,
+    pub bones: *const Bone,
+    pub pose_scale: f32,
     pose_scale_inverse: f32,
-    pose_count: c_int,
-    poses: *const i16,
-    base_pose_inverse: *const f32,
+    pub pose_count: c_int,
+    pub poses: *const [i16; 7],
+    pub base_pose_inverse: *const [[f32; 4]; 3],
     texture_count: c_int,
     max_textures: c_int,
     textures_per_skin: c_int,

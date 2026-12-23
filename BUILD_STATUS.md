@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `mod_skeletal_animatevertices_generic.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 17 migrated files |
-| rust | passed | no warnings, 49 unit tests |
+| lists | passed | 18 migrated files |
+| rust | passed | no warnings, 51 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 67 differential tests |
-| runtime | passed | server identical: 542 lines; client identical: 500 lines and 2 screenshots |
+| equivalence | passed | 69 differential tests |
+| runtime | passed | server identical: 560 lines; client identical: 546 lines and 2 screenshots |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 70 benchmarks, over 10% slower: InfoString_GetValue last key +15.2%, Q3PatchTesselationOnX 9x9 +20.3%, BoxOnPlaneSide, 256 +11.4%, Matrix4x4_ToBonePose7s, 64 +49.7%, SVBSP 200 queries +26.5%, u8_tolower, 31 characters +82.5% |
+| bench | passed | 73 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +18.4%, Matrix4x4_ToBonePose7s, 64 +48.1%, SVBSP 200 queries +36.5%, u8_tolower, 31 characters +79.5% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -66,8 +66,9 @@ Written by `rust/tools/verify.py --write-status`.
 | `fractalnoise.c` | 3 | 3 | The texture and shape of an explosion, and a surface with wavy reflections, client only: seen in the screenshot |
 | `hmac.c` | 2 | 2 | Signed rcon commands, checked against a separate implementation. Encrypted connections aren't reached |
 | `mathlib.c` | 10 | 10 | Angles, directions and text to vectors, from QuakeC. Errors in the other functions go unnoticed, so only the differential tests cover plane sides, boxes, normalizing, transforms, random numbers and the tables |
-| `matrixlib.c` | 3 | 9 | Where entities and the view are, client only: errors in placing entities, inverting and transforming points change the screenshot. Poses of bones aren't reached |
+| `matrixlib.c` | 3 | 9 | Where entities and the view are, client only: errors in placing entities, inverting and transforming points change the screenshot. Packing the poses of bones isn't reached |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
+| `mod_skeletal_animatevertices_generic.c` | 2 | 3 | A worm with four bones and three poses: shots at it on the server, and the second screenshot. Wrong rotations, movements, shares of bones or normals change the output. Skeletons made by QuakeC aren't reached |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `portals.c` | 4 | 2 | Two lights in a map of nine rooms, client only: ignoring openings, not cutting what is seen through them, or missing surfaces changes the second screenshot. Seeing too much doesn't, because it only costs time |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
@@ -77,11 +78,19 @@ The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a boun
 
 It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-Not covered by any test: sound, input, menus, demos, saved games, network play between two machines, real graphics drivers.
+Not covered by any automatic test: sound, input, menus, demos, saved games, network play between two machines, real graphics drivers.
+
+## Played by people
+
+| Date | Game | Build | Result |
+|---|---|---|---|
+| 2026-12-23 | Xonotic, on Martin's PC | Most likely the Windows test build of `ab4a94dd`, which has the first seven replacements, up to `com_infostring.c` | Works, and felt smoother than the original. That is an impression, not a measurement. How long it was played, and whether sound and saving were checked, isn't known |
+
+The replacements after the first seven haven't been played with.
 
 ## Unresolved issues
 
-1. C stays the default. The first seven replacements (all up to `com_infostring.c`, at `e10d4473`) were compared with C on LibreQuake 0.09 and Nexuiz 2.5.2, on Linux with software OpenGL: all 79 maps load in the dedicated server with matching output, the frames of three demos are identical, and an 80-second match between bots logs the same events. Nobody has played a game with them yet, and Windows and graphics drivers weren't part of it.
+1. C stays the default. The first seven replacements (all up to `com_infostring.c`, at `e10d4473`) were compared with C on LibreQuake 0.09 and Nexuiz 2.5.2, on Linux with software OpenGL: all 79 maps load in the dedicated server with matching output, the frames of three demos are identical, and an 80-second match between bots logs the same events. Windows and graphics drivers weren't part of that comparison, but one person has [played Xonotic](#played-by-people) with them.
 2. `BSDmakefile` can't be used: it includes `makefile.inc`, which has GNU make conditionals. This is also the case in `master`. GNU make on BSD is untested.
 3. The Visual Studio project builds C only.
 4. The Windows build has compiler warnings about unused variables from GCC 16, so only the Linux build treats warnings as errors.

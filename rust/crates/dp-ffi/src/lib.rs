@@ -30,7 +30,11 @@ pub mod mathlib;
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
-#[cfg(feature = "portals")]
+#[cfg(feature = "mod_skeletal_animatevertices_generic")]
+mod mod_skeletal;
+#[cfg(feature = "mod_skeletal_animatevertices_generic")]
+pub mod mod_skeletal_animatevertices_generic;
+#[cfg(any(feature = "mod_skeletal_animatevertices_generic", feature = "portals"))]
 pub mod model;
 #[cfg(feature = "polygon")]
 pub mod polygon;
@@ -57,7 +61,8 @@ mod engine {
         description: *const c_char,
         /// The value as a whole number.
         pub integer: c_int,
-        value: f32,
+        /// The value.
+        pub value: f32,
         vector: [f32; 3],
         default: *const c_char,
         callback: *const c_void,
@@ -167,6 +172,19 @@ mod engine {
             size: usize,
             valid: *mut bool,
         ) -> usize;
+        /// Memory for the transforms of a model's bones, aligned to 16 bytes. The
+        /// next call reuses it.
+        pub fn Mod_Skeletal_AnimateVertices_AllocBuffers(size: usize) -> *mut c_void;
+        /// The bone to change for tests, or -1.
+        pub static r_skeletal_debugbone: Setting;
+        /// Which of the 12 numbers of its transform to change.
+        pub static r_skeletal_debugbonecomponent: Setting;
+        /// What to add to it.
+        pub static r_skeletal_debugbonevalue: Setting;
+        /// Factors for the positions of all bones.
+        pub static r_skeletal_debugtranslatex: Setting;
+        pub static r_skeletal_debugtranslatey: Setting;
+        pub static r_skeletal_debugtranslatez: Setting;
         /// How much to print about the entities that are sent.
         pub static developer_networkentities: Setting;
     }

@@ -6,6 +6,7 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 
 pub mod maps;
+pub mod skeletons;
 
 /// `bih.c`
 pub mod bih {
@@ -492,6 +493,29 @@ pub mod mdfour {
         pub fn c_mdfour(out: *mut u8, input: *const u8, n: c_int);
         pub fn c_Com_BlockChecksum(buffer: *mut c_void, length: c_int) -> c_uint;
         pub fn c_Com_BlockFullChecksum(buffer: *mut c_void, len: c_int, outbuf: *mut u8);
+    }
+}
+
+/// `mod_skeletal_animatevertices_generic.c`
+pub mod mod_skeletal {
+    use super::*;
+    use dp_ffi::mod_skeletal_animatevertices_generic::{FrameBlend, Skeleton};
+    use dp_ffi::model::Model;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_Skeletal_AnimateVertices_Generic(
+            model: *const Model,
+            frameblend: *const FrameBlend,
+            skeleton: *const Skeleton,
+            vertex3f: *mut [f32; 3],
+            normal3f: *mut [f32; 3],
+            svector3f: *mut [f32; 3],
+            tvector3f: *mut [f32; 3],
+        );
+        /// Changes the settings for tests of bones, for both versions.
+        pub fn oracle_debug_bone(bone: c_int, component: c_int, value: f32, scale: *const f32);
+        /// Like `oracle_model_layout`.
+        pub fn oracle_skeletal_layout(out: *mut usize) -> usize;
     }
 }
 

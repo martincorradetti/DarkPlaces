@@ -7,6 +7,7 @@
 #include "utf8lib.h"
 #include "model_shared.h"
 #include <ctype.h>
+void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
@@ -229,6 +230,10 @@ size_t oracle_model_layout(size_t *out)
 		sizeof(surfmesh_t), offsetof(surfmesh_t, num_triangles), offsetof(surfmesh_t, data_element3i), offsetof(surfmesh_t, num_vertices), offsetof(surfmesh_t, data_vertex3f),
 		offsetof(model_t, num_surfaces), offsetof(model_t, data_surfaces), offsetof(model_t, surfmesh), offsetof(model_t, brush),
 		offsetof(model_t, brush.data_nodes), offsetof(model_t, brush.num_leafs), offsetof(model_t, brush.data_leafs),
+		offsetof(surfmesh_t, data_svector3f), offsetof(surfmesh_t, data_normal3f), offsetof(surfmesh_t, data_blendweights),
+		offsetof(surfmesh_t, num_blends), offsetof(surfmesh_t, blends),
+		sizeof(aliasbone_t), offsetof(aliasbone_t, parent), offsetof(model_t, num_bones), offsetof(model_t, data_bones),
+		offsetof(model_t, num_posescale), offsetof(model_t, num_poses), offsetof(model_t, data_poses7s), offsetof(model_t, data_baseboneposeinverse),
 	};
 
 	memcpy(out, layout, sizeof(layout));
@@ -238,4 +243,41 @@ size_t oracle_model_layout(size_t *out)
 size_t oracle_model_size(void)
 {
 	return sizeof(model_t);
+}
+
+void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes)
+{
+	static _Thread_local void *buffer;
+	static _Thread_local size_t size;
+
+	if (size < nbytes)
+	{
+		free(buffer);
+		buffer = calloc(1, nbytes); // aligned to 16 bytes, like the engine's
+		size = nbytes;
+	}
+	return buffer;
+}
+
+void oracle_debug_bone(int bone, int component, float value, const float *scale)
+{
+	r_skeletal_debugbone.integer = bone;
+	r_skeletal_debugbonecomponent.integer = component;
+	r_skeletal_debugbonevalue.value = value;
+	r_skeletal_debugtranslatex.value = scale[0];
+	r_skeletal_debugtranslatey.value = scale[1];
+	r_skeletal_debugtranslatez.value = scale[2];
+}
+
+size_t oracle_skeletal_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		MAX_FRAMEBLENDS, sizeof(frameblend_t), offsetof(frameblend_t, subframe), offsetof(frameblend_t, lerp),
+		sizeof(skeleton_t), offsetof(skeleton_t, relativetransforms),
+		sizeof(blendweights_t), offsetof(blendweights_t, index), offsetof(blendweights_t, influence),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

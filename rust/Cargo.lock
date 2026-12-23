@@ -9,6 +9,7 @@ dependencies = [
  "dp-geometry",
  "dp-hash",
  "dp-math",
+ "dp-model",
  "dp-net",
  "dp-text",
 ]
@@ -24,6 +25,13 @@ version = "0.1.0"
 [[package]]
 name = "dp-math"
 version = "0.1.0"
+
+[[package]]
+name = "dp-model"
+version = "0.1.0"
+dependencies = [
+ "dp-math",
+]
 
 [[package]]
 name = "dp-net"
