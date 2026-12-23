@@ -8,14 +8,14 @@ Last updated: 2026-12-23
 | 2. Engine services | All 9 files migrated, C is still the default |
 | 3. Collision and world | 2 of 3 parts migrated: `collision.c` and `world.c`. Missing are the traces in `model_brush.c` |
 | 4. Files and formats | 3 files migrated: `wad.c`, `palette.c`, `snd_wav.c` |
-| 5. Network | 6 files migrated: `cl_ents_nq.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
+| 5. Network | 7 files migrated: `cl_ents5.c`, `cl_ents_nq.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
 | 7. Server, client, sound | 3 files migrated: `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 1 file migrated: `meshqueue.c` |
 
-34 of 118 C files have a Rust replacement: about 13,900 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+35 of 118 C files have a Rust replacement: about 14,200 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c` and `sv_ents5.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c` and `cl_ents5.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -55,6 +55,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `sv_ents_csqc.c` | Same bytes, same calls of the game and same memory of what was sent, for 400 random connections with up to 600 messages each, with lost messages, updates that are refused or too large, and changes by the game meanwhile | A message 10 to 14% slower, dealing with a lost one 22% faster | C |
 | `cl_ents_nq.c` | Same entities, bit for bit, same errors and same space for 6,000 random clients that read two messages each, with all protocols, damaged messages and any combination of changes | 15 to 26% faster | C |
 | `sv_ents5.c` | Same bytes, same messages on the console and same memory of what was sent, for 1,200 random games of up to 90 frames, with messages that arrive, get lost or are too small, attached objects, animations and skeletons | 17 to 32% faster | C |
+| `cl_ents5.c` | Same entities, same poses of bones, same errors and same messages on the console for 2,500 random clients that read up to 6 frames each, a fifth of them damaged | 32% faster | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -75,6 +76,8 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `cl_ents_nq.c`: transparencies of the Nehahra movie that don't fit in an `int` count as the smallest one, as in C on x86.
 - `phys.c`: a client without a server of its own no longer reads the server's map, which isn't there ([bug 43](../../KNOWN_BUGS.md#43)).
 - `EntityFrame5_WriteFrame` doesn't read bones that the game has freed ([bugs 50](../../KNOWN_BUGS.md#50) and [53](../../KNOWN_BUGS.md#53)), nor states behind the last one ([bug 51](../../KNOWN_BUGS.md#51)). `EntityState5_WriteUpdate` doesn't exist in the Rust build. Nothing else calls it.
+- `cl_ents5.c`: bones that the server sends always have enough space ([bug 56](../../KNOWN_BUGS.md#56)). The names SHADOW, LIGHT and NOSELFSHADOW aren't printed for `developer_networkentities 2`, because these flags can't be sent.
+- Moving the vertices of a model: a skeleton that was made for a model with fewer bones leaves the others where they are ([bug 57](../../KNOWN_BUGS.md#57)).
 - Monsters: flags and directions that don't fit in an `int` become the smallest one, as in C on x86. If a trace hits something without saying what, the ground is the world. The counters `c_yes` and `c_no` don't exist in the Rust build. Nothing uses them.
 - `EntityFrame4_WriteFrame` doesn't read behind the list of objects ([bug 8](../../KNOWN_BUGS.md#8)).
 - `EntityFrameQuake_WriteFrame` sends positions and angles that don't fit in an `int` as 0. C leaves that undefined.

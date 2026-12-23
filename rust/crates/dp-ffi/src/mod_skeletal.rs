@@ -1,7 +1,7 @@
 //! What the two C files for models with bones have in common. They did the same in
 //! different ways, one of them with SSE instructions.
 
-use core::ffi::{c_int, c_void};
+use core::ffi::c_int;
 use core::iter;
 use core::ptr;
 
@@ -37,7 +37,7 @@ pub struct FrameBlend {
 #[derive(Debug)]
 pub struct Skeleton {
     /// The model it was made for.
-    pub model: *const c_void,
+    pub model: *const Model,
     /// The transform of each bone in relation to its parent, or null.
     pub transforms: *const Matrix,
 }
@@ -168,7 +168,7 @@ unsafe fn transform_all<const N: usize>(
 ///
 /// `model` must be completely loaded and have bones. `frames` must be
 /// [`MAX_FRAMEBLENDS`] long. `skeleton` must be null or have a transform for each
-/// bone. The rest must be null or have room for all vertices, and not overlap
+/// bone of the model that it was made for. The rest must be null or have room for all vertices, and not overlap
 /// anything else.
 pub unsafe fn animate(
     model: *const Model,
@@ -193,7 +193,9 @@ pub unsafe fn animate(
         let work = slice_mut(work.cast(), size);
 
         let parents = bones.iter().map(|bone| usize::try_from(bone.parent).ok());
-        let skeleton = skeleton.as_ref().map_or(ptr::null(), |s| s.transforms);
+        let skeleton = skeleton.as_ref();
+        let made_for = skeleton.and_then(|skeleton| skeleton.model.as_ref());
+        let skeleton = skeleton.map_or(ptr::null(), |skeleton| skeleton.transforms);
         let transforms = if skeleton.is_null() {
             let poses = slice(model.poses, length(model.pose_count) * bone_count);
             let [first, others @ ..] = &*frames.cast::<[FrameBlend; MAX_FRAMEBLENDS]>();
@@ -212,7 +214,11 @@ pub unsafe fn animate(
             });
             transforms(bones, inverses, combinations, work)
         } else {
-            let locals = slice(skeleton, bone_count).iter();
+            // A server can send a skeleton for another model. C reads behind its end then
+            // (see `KNOWN_BUGS.md`).
+            let known = made_for.map_or(0, |model| length(model.bone_count));
+            let locals = slice(skeleton, known).iter();
+            let locals = locals.chain(iter::repeat(&Matrix::IDENTITY));
             let locals = locals.map(|&Matrix([x, y, z, _])| [x, y, z]);
             transforms(iter::zip(parents, locals), inverses, combinations, work)
         };

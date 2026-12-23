@@ -6,8 +6,12 @@
 
 #[cfg(feature = "bih")]
 pub mod bih;
+#[cfg(feature = "cl_ents5")]
+pub mod cl_ents5;
 #[cfg(feature = "cl_ents_nq")]
 pub mod cl_ents_nq;
+#[cfg(any(feature = "cl_ents5", feature = "cl_ents_nq"))]
+pub mod client;
 #[cfg(feature = "collision")]
 pub mod collision;
 #[cfg(feature = "com_crc16")]
@@ -46,6 +50,7 @@ pub mod mdfour;
 #[cfg(feature = "meshqueue")]
 pub mod meshqueue;
 #[cfg(any(
+    feature = "cl_ents5",
     feature = "cl_ents_nq",
     feature = "com_msg",
     feature = "protocol",
@@ -64,6 +69,7 @@ pub mod mod_skeletal_animatevertices_generic;
 #[cfg(feature = "mod_skeletal_animatevertices_sse")]
 pub mod mod_skeletal_animatevertices_sse;
 #[cfg(any(
+    feature = "cl_ents5",
     feature = "collision",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",

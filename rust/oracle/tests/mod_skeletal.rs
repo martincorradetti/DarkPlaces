@@ -9,6 +9,7 @@ use dp_ffi::mod_skeletal::{FrameBlend, Skeleton};
 use dp_ffi::mod_skeletal_animatevertices_generic::Mod_Skeletal_AnimateVertices_Generic;
 use dp_ffi::mod_skeletal_animatevertices_sse::Mod_Skeletal_AnimateVertices_SSE;
 use dp_ffi::model::Model;
+use dp_math::matrix::Matrix;
 use dp_model::skeletal::Weights;
 use dp_oracle::skeletons::{MAX_BLENDS, Rig};
 use dp_oracle::{Rng, mod_skeletal::*};
@@ -113,7 +114,7 @@ fn vertices_match() {
         }
         let transforms = rig.skeleton(&mut rng);
         let mut skeleton = Skeleton {
-            model: ptr::null(),
+            model: rig.model(),
             transforms: transforms.as_ptr(),
         };
         let skeleton: *const Skeleton = match rng.below(3) {
@@ -124,6 +125,24 @@ fn vertices_match() {
                 &skeleton
             }
         };
+        // With a skeleton for a model with fewer bones, the others stay where they are. C
+        // reads behind its end (bug 57 in `KNOWN_BUGS.md`).
+        if round % 8 == 0 {
+            let known = rng.below(bones);
+            let small = Rig::new(&mut rng, known.max(1), 1, 0);
+            let mut padded = transforms.clone();
+            padded[known.max(1)..].fill(Matrix::IDENTITY);
+            let exact = transforms[..known.max(1)].to_vec();
+            let [short, full] = [(&small, &exact), (&rig, &padded)].map(|(made_for, bones)| {
+                let skeleton = Skeleton {
+                    model: made_for.model(),
+                    transforms: bones.as_ptr(),
+                };
+                let function = Mod_Skeletal_AnimateVertices_Generic;
+                animate(function, &rig, &frames, &skeleton, 15)
+            });
+            assert_eq!(short, full, "round {round}, {known} bones");
+        }
         for wanted in 0..16 {
             let [c, rust, c_sse, rust_sse] = [
                 c_Mod_Skeletal_AnimateVertices_Generic,

@@ -111,6 +111,8 @@ mempool_t *_Mem_AllocPool(const char *name, unsigned flags, mempool_t *parent, c
 	return (mempool_t *)&pools[1];
 }
 
+void _Mem_Free(void *data, const char *filename, int fileline);
+
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
 	void *memory = malloc(size);
@@ -118,10 +120,18 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 	if (!size)
 	{
 		free(memory);
+		_Mem_Free(data, filename, fileline);
 		return NULL;
 	}
-	if (!memory || data)
+	if (!memory)
 		abort();
+	if (data)
+	{
+		// No caller needs what was there, and nothing should depend on it.
+		_Mem_Free(data, filename, fileline);
+		allocations++;
+		return memset(memory, 0xa5, size);
+	}
 	allocations++;
 	return memset(memory, pool == tempmempool ? 0xa5 : 0, size);
 }
@@ -1473,6 +1483,47 @@ void oracle_set_skeleton(int number, const skeleton_t *skeleton)
 void oracle_players(int maxclients)
 {
 	svs.maxclients = maxclients;
+}
+
+// For cl_ents5.c: the skeletons of the client.
+
+static qbool always_a_model;
+
+// Sets the time, and whether every number has a model.
+void oracle_view_skeletons(double time, qbool always)
+{
+	cl.time = time;
+	cls.levelmempool = (mempool_t *)&pools[1];
+	always_a_model = always;
+}
+
+unsigned int oracle_move_sequence(void)
+{
+	return cls.servermovesequence;
+}
+
+// Frees the skeletons. Each entry has 16 bytes, with a pointer to the bones at `place`.
+void oracle_free_skeletons(size_t place)
+{
+	int i;
+
+	for (i = 0;i < MAX_EDICTS && cl.engineskeletonobjects;i++)
+		Mem_Free(*(void **)((char *)cl.engineskeletonobjects + i * 16 + place));
+	Mem_Free(cl.engineskeletonobjects);
+	cl.engineskeletonobjects = NULL;
+	cls.servermovesequence = 0;
+}
+
+model_t *CL_GetModelByIndex(int modelindex)
+{
+	unsigned int i = (unsigned int)modelindex % 5;
+
+	return i ? &animated_models[i - 1] : always_a_model ? &animated_models[0] : NULL;
+}
+
+void CL_NewFrameReceived(int num)
+{
+	Con_Printf("frame %i\n", num);
 }
 
 size_t oracle_database5_layout(size_t *out)

@@ -1,46 +1,52 @@
 //! How the protocols DP5 to DP8 describe an entity: what has changed since the last
 //! update, which is remembered as one bit for each group of properties.
 
-use dp_math::matrix::Matrix;
+use dp_math::matrix::{BonePose, Matrix};
 
-use crate::entity::{ACTIVE_NETWORK, EntityState};
-use crate::message::{byte_angle, eighths, short_angle};
+use crate::entity::{ACTIVE_NETWORK, EntityState, FrameBlend};
+use crate::message::{
+    Reader, byte_angle, eighths, from_byte_angle, from_eighths, from_short_angle, short_angle,
+};
 
 /// `E5_` flags: what an update has.
+#[allow(
+    missing_docs,
+    reason = "named like in protocol.h, which describes them"
+)]
 pub mod part {
     /// Everything that differs from the default state. For an entity that is gone, that.
     pub const EVERYTHING: u32 = 1 << 0;
-    pub(super) const ORIGIN: u32 = 1 << 1;
-    pub(super) const ANGLES: u32 = 1 << 2;
-    pub(super) const MODEL: u32 = 1 << 3;
-    pub(super) const FRAME: u32 = 1 << 4;
-    pub(super) const SKIN: u32 = 1 << 5;
-    pub(super) const EFFECTS: u32 = 1 << 6;
+    pub const ORIGIN: u32 = 1 << 1;
+    pub const ANGLES: u32 = 1 << 2;
+    pub const MODEL: u32 = 1 << 3;
+    pub const FRAME: u32 = 1 << 4;
+    pub const SKIN: u32 = 1 << 5;
+    pub const EFFECTS: u32 = 1 << 6;
     /// There is a second byte of flags.
-    pub(super) const EXTEND_1: u32 = 1 << 7;
-    pub(super) const FLAGS: u32 = 1 << 8;
-    pub(super) const ALPHA: u32 = 1 << 9;
-    pub(super) const SCALE: u32 = 1 << 10;
+    pub const EXTEND_1: u32 = 1 << 7;
+    pub const FLAGS: u32 = 1 << 8;
+    pub const ALPHA: u32 = 1 << 9;
+    pub const SCALE: u32 = 1 << 10;
     /// Positions are floats.
-    pub(super) const ORIGIN_32: u32 = 1 << 11;
-    pub(super) const ANGLES_16: u32 = 1 << 12;
-    pub(super) const MODEL_16: u32 = 1 << 13;
-    pub(super) const COLORMAP: u32 = 1 << 14;
+    pub const ORIGIN_32: u32 = 1 << 11;
+    pub const ANGLES_16: u32 = 1 << 12;
+    pub const MODEL_16: u32 = 1 << 13;
+    pub const COLORMAP: u32 = 1 << 14;
     /// There is a third byte of flags.
-    pub(super) const EXTEND_2: u32 = 1 << 15;
-    pub(super) const ATTACHMENT: u32 = 1 << 16;
-    pub(super) const LIGHT: u32 = 1 << 17;
-    pub(super) const GLOW: u32 = 1 << 18;
-    pub(super) const EFFECTS_16: u32 = 1 << 19;
-    pub(super) const EFFECTS_32: u32 = 1 << 20;
-    pub(super) const FRAME_16: u32 = 1 << 21;
-    pub(super) const COLOR_MOD: u32 = 1 << 22;
+    pub const EXTEND_2: u32 = 1 << 15;
+    pub const ATTACHMENT: u32 = 1 << 16;
+    pub const LIGHT: u32 = 1 << 17;
+    pub const GLOW: u32 = 1 << 18;
+    pub const EFFECTS_16: u32 = 1 << 19;
+    pub const EFFECTS_32: u32 = 1 << 20;
+    pub const FRAME_16: u32 = 1 << 21;
+    pub const COLOR_MOD: u32 = 1 << 22;
     /// There is a fourth byte of flags.
-    pub(super) const EXTEND_3: u32 = 1 << 23;
-    pub(super) const GLOW_MOD: u32 = 1 << 24;
+    pub const EXTEND_3: u32 = 1 << 23;
+    pub const GLOW_MOD: u32 = 1 << 24;
     /// Several animations, or the pose of each bone.
-    pub(super) const ANIMATION: u32 = 1 << 25;
-    pub(super) const TRAIL: u32 = 1 << 26;
+    pub const ANIMATION: u32 = 1 << 25;
+    pub const TRAIL: u32 = 1 << 26;
 
     /// Changes that are easy to notice.
     pub(crate) const NOTICEABLE: u32 = IMPORTANT | FLAGS;
@@ -373,6 +379,170 @@ fn describe_animation<Duration: Fn(u16, i32) -> f64>(
             out.push([integer(f64::from(blend.weight * 255.0)) as u8]);
         }
     }
+}
+
+/// Why an update can't be read.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Damage {
+    /// It has another number of bones than the model.
+    Bones,
+    /// It has an animation of a kind that doesn't exist.
+    Animation(i32),
+}
+
+/// Where a client keeps the skeletons that the server controls.
+pub trait Skeletons {
+    /// Takes the skeleton of the entity that is read: the number of a model, and how many
+    /// bones it has, or -1 at the end of the message. Returns what [`EntityState::skeleton`]
+    /// has to be, and a place for each bone. Nothing if the model has another number of
+    /// bones.
+    fn start(&mut self, model: i16, bones: i32) -> Option<([usize; 2], &mut [Matrix])>;
+}
+
+/// The scale of positions in poses.
+const POSE_SCALE: f32 = 1.0 / 64.0;
+
+/// Reads what [`describe`] has written behind the number of an entity that isn't gone, and
+/// applies it to its state. Returns the flags of the update. `time` is that of the client.
+pub fn read(
+    message: &mut Reader,
+    state: &mut EntityState,
+    time: f64,
+    skeletons: &mut impl Skeletons,
+) -> Result<u32, Damage> {
+    let mut bits = message.byte();
+    for (part, shift) in [
+        (part::EXTEND_1, 8),
+        (part::EXTEND_2, 16),
+        (part::EXTEND_3, 24),
+    ] {
+        if bits as u32 & part == 0 {
+            break;
+        }
+        bits |= message.byte() << shift;
+    }
+    let bits = bits as u32;
+    let has = |part: u32| bits & part != 0;
+    if has(part::EVERYTHING) {
+        *state = EntityState {
+            active: ACTIVE_NETWORK,
+            ..EntityState::DEFAULT
+        };
+    }
+    if has(part::FLAGS) {
+        state.flags = message.byte() as u8;
+    }
+    if has(part::ORIGIN_32) && has(part::ORIGIN) {
+        state.origin = [(); 3].map(|()| message.float());
+    } else if has(part::ORIGIN) {
+        state.origin = [(); 3].map(|()| from_eighths(message.short()));
+    }
+    if has(part::ANGLES_16) && has(part::ANGLES) {
+        state.angles = [(); 3].map(|()| from_short_angle(message.short()));
+    } else if has(part::ANGLES) {
+        state.angles = [(); 3].map(|()| from_byte_angle(message.byte() as i8));
+    }
+    for (part, long, number) in [
+        (part::MODEL, part::MODEL_16, &mut state.model),
+        (part::FRAME, part::FRAME_16, &mut state.frame),
+    ] {
+        if has(part) && has(long) {
+            *number = message.short() as u16;
+        } else if has(part) {
+            *number = message.byte() as u16;
+        }
+    }
+    if has(part::SKIN) {
+        state.skin = message.byte() as u8;
+    }
+    if has(part::EFFECTS) {
+        state.effects = if has(part::EFFECTS_32) {
+            message.long()
+        } else if has(part::EFFECTS_16) {
+            i32::from(message.short() as u16)
+        } else {
+            message.byte()
+        };
+    }
+    for (part, byte) in [
+        (part::ALPHA, &mut state.alpha),
+        (part::SCALE, &mut state.scale),
+        (part::COLORMAP, &mut state.colormap),
+    ] {
+        if has(part) {
+            *byte = message.byte() as u8;
+        }
+    }
+    if has(part::ATTACHMENT) {
+        state.tag_entity = message.short() as u16;
+        state.tag = message.byte() as u8;
+    }
+    if has(part::LIGHT) {
+        state.light = [(); 4].map(|()| message.short() as u16);
+        state.light_style = message.byte() as u8;
+        state.light_flags = message.byte() as u8;
+    }
+    if has(part::GLOW) {
+        state.glow_size = message.byte() as u8;
+        state.glow_color = message.byte() as u8;
+    }
+    if has(part::COLOR_MOD) {
+        state.color_mod = [(); 3].map(|()| message.byte() as u8);
+    }
+    if has(part::GLOW_MOD) {
+        state.glow_mod = [(); 3].map(|()| message.byte() as u8);
+    }
+    if has(part::ANIMATION) {
+        read_animation(message, state, time, skeletons)?;
+    }
+    if has(part::TRAIL) {
+        state.trail = message.short() as u16;
+    }
+    Ok(bits)
+}
+
+fn read_animation(
+    message: &mut Reader,
+    state: &mut EntityState,
+    time: f64,
+    skeletons: &mut impl Skeletons,
+) -> Result<(), Damage> {
+    let kind = message.byte();
+    match kind {
+        0..=3 => {
+            let count = kind as usize + 1;
+            state.blend = [FrameBlend::default(); 4];
+            let blends = &mut state.blend[..count];
+            for blend in &mut *blends {
+                blend.frame = message.short().into();
+            }
+            for blend in &mut *blends {
+                let playing = f32::from(message.short() as u16) * (1.0 / 1000.0);
+                blend.start = time - f64::from(playing);
+            }
+            for blend in blends {
+                // One animation alone counts fully.
+                blend.weight = if count == 1 {
+                    1.0
+                } else {
+                    message.byte() as f32 * (1.0 / 255.0)
+                };
+            }
+        }
+        4 => {
+            let model = message.short();
+            let (skeleton, bones) = skeletons
+                .start(model, message.byte())
+                .ok_or(Damage::Bones)?;
+            for bone in bones {
+                let pose: BonePose = [(); 7].map(|()| message.short());
+                *bone = Matrix::from_bone_pose(pose, POSE_SCALE);
+            }
+            state.skeleton = skeleton;
+        }
+        _ => return Err(Damage::Animation(kind)),
+    }
+    Ok(())
 }
 
 #[cfg(test)]

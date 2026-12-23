@@ -6,6 +6,7 @@ use std::path::Path;
 /// Each migrated C file with the symbols it exports.
 const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
+    ("cl_ents5.c", &["EntityFrame5_CL_ReadFrame"]),
     (
         "cl_ents_nq.c",
         &[

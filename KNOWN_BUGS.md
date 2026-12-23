@@ -63,6 +63,9 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [53](#53) | Bones that the game has just freed | `sv_ents5.c` | Reads freed memory | By reading | Not in Rust |
 | [54](#54) | A new level with another protocol | `sv_main.c` | Uses and frees freed memory | By reading | Not migrated |
 | [55](#55) | A list for lost messages can be too short | `sv_ents5.c` | Reads out of bounds | By reading | Not in Rust |
+| [56](#56) | More bones than before, without a model | `cl_ents5.c` | A server can overwrite the client's memory | By reading | Not in Rust |
+| [57](#57) | A skeleton for another model | `cl_main.c`, `model_alias.c` | Reads out of bounds, possible crash | By reading | Partly avoided |
+| [58](#58) | A skeleton that the server doesn't use any more | `cl_ents5.c` | The last pose stays | Reproduced | Same as C |
 
 ## 1
 
@@ -589,6 +592,33 @@ Servers can offer sounds for download, so anyone can send such a file.
 - **Reproduce:** by reading. It needs a wrong number in `tag_entity` of the player or of something held by the player, because others are left out earlier.
 - **Solution:** refuse such numbers.
 - **In Rust:** the list is as long as the database.
+
+## 56
+
+**A server can overwrite memory of the client**
+
+- **Location:** `cl_ents5.c:188-214`, `EntityState5_ReadUpdate`. For an entity whose bones the server controls, the message has the number of a model and a number of bones. The client only makes new space if the model is another one than before. If the client has no model with this number, the number of bones isn't checked, and the next message can have more of them, with the same missing model. They are written behind the end of the space: up to 254 matrices of 64 bytes, with contents that the server chooses. The same happens if a model is loaded again and has more bones then. If the message ends before the number of bones, that is -1, and the size of the new space overflows (`zone.c:400`), so memory is damaged, too.
+- **Reproduce:** a demo or a server that sends an update with animation type 4 for a model number without a model, first with 1 bone and then with 255. The test `bones_without_a_model_have_space` in `rust/oracle/tests/cl_ents5.rs` has such messages for the Rust version. Not tried with C.
+- **Solution:** remember how many bones there is space for, and refuse a negative number.
+- **In Rust:** the number of bones is remembered, and there is always enough space. A missing number counts as 0.
+
+## 57
+
+**A skeleton is used with a model that it wasn't made for**
+
+- **Location:** `cl_main.c:1252`. The model of the skeleton comes with the bones, separately from the entity's own model. If the entity's model has more bones, `Mod_Skeletal_BuildTransforms` (`model_alias.c:79`), both versions of `Mod_Skeletal_AnimateVertices` and `Mod_Alias_GetTagMatrix` (`model_alias.c:477`) read behind the end of the skeleton. A server can do this on purpose. Together with [bug 58](#58) it can also happen in an honest game, when an entity gets another model.
+- **Reproduce:** by reading. Send animation type 4 with a model with few bones, for an entity that has a model with many, and use AddressSanitizer.
+- **Solution:** in `cl_main.c`, only use the skeleton if its model is the one that is drawn.
+- **In Rust:** `Mod_Skeletal_AnimateVertices` treats the missing bones as if they hadn't moved. `cl_main.c` and `model_alias.c` aren't migrated, so models that are moved by a shader, and tags, still have this.
+
+## 58
+
+**The last pose of a skeleton stays**
+
+- **Location:** `cl_ents5.c:131-186`, `EntityState5_ReadUpdate`. When the server goes back from a skeleton to normal animations, the client reads them, but keeps the skeleton, and `cl_main.c:1252` prefers it. The entity stays in its last pose until it goes out of sight and comes back.
+- **Reproduce:** set `skeletonindex` of an entity to 0 while `sendcomplexanimation` stays 1. In a test, both versions still have the skeleton after such a message.
+- **Solution:** clear `s->skeletonobject` for types 0 to 3.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

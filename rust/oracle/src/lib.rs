@@ -1545,6 +1545,24 @@ pub mod sv_ents5 {
     }
 }
 
+/// `cl_ents5.c`
+pub mod cl_ents5 {
+    use super::*;
+    use dp_ffi::model::Model;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame5_CL_ReadFrame();
+        /// Sets the time of the client, and whether it has a model for every number instead
+        /// of four out of five.
+        pub fn oracle_view_skeletons(time: f64, always: bool);
+        pub fn oracle_move_sequence() -> u32;
+        /// Frees the skeletons of the client. Each has 16 bytes, with the address of the
+        /// bones at `place`.
+        pub fn oracle_free_skeletons(place: usize);
+        pub fn CL_GetModelByIndex(index: c_int) -> *const Model;
+    }
+}
+
 /// `cl_ents_nq.c`
 pub mod cl_ents_nq {
     use super::*;

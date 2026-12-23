@@ -149,6 +149,11 @@ impl Reader<'_> {
     }
 
     /// The next four bytes.
+    pub fn long(&mut self) -> i32 {
+        self.read().map_or(-1, i32::from_le_bytes)
+    }
+
+    /// The next four bytes.
     pub fn float(&mut self) -> f32 {
         self.read().map_or(-1.0, f32::from_le_bytes)
     }

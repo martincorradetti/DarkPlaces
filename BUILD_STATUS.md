@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents5.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 34 migrated files |
+| lists | passed | 35 migrated files |
 | rust | passed | no warnings, 111 unit tests |
 | compile | passed | 225 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 119 differential tests |
+| equivalence | passed | 121 differential tests |
 | runtime | passed | server identical: 1656 lines; client identical: 1733 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 223 objects compared, none stale |
-| bench | passed | 126 benchmarks, over 10% slower: InfoString_GetValue last key +18.1%, AnglesFromVectors, 256 +22.1%, Matrix4x4_ToBonePose7s, 64 +48.1%, AnimateVertices_SSE, positions +20.8%, S_MixToBuffer, mono +15.9%, S_MixToBuffer, mono, 8 speakers +12.7%, S_MixToBuffer, no sounds, 16 bits +41.0%, S_MixToBuffer, no sounds, 8 speakers C +48.3%, S_MixToBuffer, no sounds, effects +13.8%, getsamplesfloat, 8 bits, 1000 +15.6%, getsamplesfloat, 16 bits, 1000 +17.4%, EntityFrameCSQC_WriteFrame +16.9%, SV_movestep +12.8%, SVBSP 200 queries +25.1%, u8_tolower, 31 characters +77.1%, World_EntitiesInBox, small, 64 +21.7% |
+| bench | passed | 127 benchmarks, over 10% slower: TraceLineTriangleMesh +11.8%, InfoString_GetValue last key +14.2%, MSG_Write, 32 entities, Quake +10.8%, AnglesFromVectors, 256 +20.7%, Matrix4x4_ToBonePose7s, 64 +47.6%, AnimateVertices_SSE, positions +20.6%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, mono, 8 speakers +12.4%, S_MixToBuffer, no sounds, 16 bits +40.3%, S_MixToBuffer, no sounds, 8 speakers C +47.7%, S_MixToBuffer, no sounds, effects +13.7%, getsamplesfloat, 8 bits, 1000 +15.6%, getsamplesfloat, 16 bits, 1000 +17.3%, EntityFrameCSQC_WriteFrame +14.6%, SV_movestep +11.9%, SVBSP 200 queries +24.8%, u8_tolower, 31 characters +76.4%, World_EntitiesInBox, small, 64 +21.0%, World_EntitiesInBox, large, 64 +31.3% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -58,6 +58,7 @@ Written by `rust/tools/verify.py --write-status`.
 | C file | Differential tests | Benchmarks | Reached by the runtime test |
 |---|---|---|---|
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
+| `cl_ents5.c` | 2 | 1 | Everything that a player sees with protocol DP7, the default, in the runtime test and in most demos. Skeletons that the server controls aren't reached |
 | `cl_ents_nq.c` | 1 | 2 | What a client sees with QUAKEDP, NEHAHRAMOVIE and NEHAHRABJP3: thirteen things that move, change in all ways or disappear. Wrong positions, or things that don't disappear, change the screenshots |
 | `collision.c` | 9 | 9 | Everything that moves or is traced, against brushes, curves, a box, a model and a turned copy of the map; the cache for traces through light that bounces, client only. Wrong distances, a box that isn't turned with the model, or wrong results from the cache change the output |
 | `com_crc16.c` | 4 | 7 | Hashes from QuakeC, checked against published values |
@@ -95,7 +96,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 23 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 24 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -116,6 +117,8 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `cl_ents_nq.c` | Things that are gone stay marked as visible | No, the client's next step corrects this. When their data stays too, the runtime test notices it |
 | `sv_ents5.c` | What got lost isn't sent again | Yes, in all four simulations. The runtime test loses too little that matters for this |
 | `sv_ents5.c` | Changed angles aren't sent | Yes, and the runtime test notices it, too |
+| `cl_ents5.c` | Positions off by 1/8 unit | Yes, in four of five playbacks, and the runtime test notices it, too |
+| `cl_ents5.c` | Things that are gone stay | Yes, in the same playbacks. The runtime test doesn't notice it |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

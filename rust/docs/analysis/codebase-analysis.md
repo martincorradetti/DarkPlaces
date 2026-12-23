@@ -98,6 +98,7 @@ What the first candidates own and touch:
 | `sv_ents_csqc` | What each client was told, a part of `client_t` | Migrated. The game writes the updates itself, so its code runs in between. `rust/bridge_common.c` tells it the client and the number of players |
 | `cl_ents_nq` | None; changes the entities in `cl`, which move in memory when there are more | Migrated. `rust/bridge_common.c` tells it where they are |
 | `sv_ents5` | One block per client and one for its entities, which grows, from the memory pool of the server. `sv_main.c` and `sv_ents.c` read the number of the last frame | Migrated. The bones of skeletons belong to the game, which can free them |
+| `cl_ents5` | Skeletons for the level, in its memory pool; `cl` has the pointer. Changes the entities in `cl` | Migrated. Reads what servers send, which can be harmful. `rust/bridge_common.c` tells it where everything is |
 
 ## How a frame runs
 
