@@ -1,35 +1,48 @@
 //! How numbers are stored in network messages.
 
 /// A version of the network protocol (`protocolversion_t`), by its number inside
-/// the engine. Only the ones that store positions or angles in their own way have
-/// a name.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// the engine. The numbers that are sent are in [`crate::protocol`].
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub struct Protocol(pub i32);
 
+#[allow(missing_docs, reason = "named like in common.h, which describes them")]
 impl Protocol {
-    const DARKPLACES4: i32 = 5;
-    const DARKPLACES2: i32 = 7;
-    const DARKPLACES1: i32 = 8;
+    pub const UNKNOWN: Self = Self(0);
+    pub const DARKPLACES8: Self = Self(1);
+    pub const DARKPLACES7: Self = Self(2);
+    pub const DARKPLACES6: Self = Self(3);
+    pub const DARKPLACES5: Self = Self(4);
+    pub const DARKPLACES4: Self = Self(5);
+    pub const DARKPLACES3: Self = Self(6);
+    pub const DARKPLACES2: Self = Self(7);
+    pub const DARKPLACES1: Self = Self(8);
     /// This and all later ones are other versions of Quake's protocol.
-    const QUAKEDP: i32 = 9;
-    const LAST: i32 = 15;
+    pub const QUAKEDP: Self = Self(9);
+    pub const NEHAHRAMOVIE: Self = Self(10);
+    pub const QUAKE: Self = Self(11);
+    pub const QUAKEWORLD: Self = Self(12);
+    pub const NEHAHRABJP: Self = Self(13);
+    pub const NEHAHRABJP2: Self = Self(14);
+    pub const NEHAHRABJP3: Self = Self(15);
+}
 
+impl Protocol {
     /// How it stores positions.
     pub fn coordinates(self) -> Coordinates {
-        match self.0 {
-            Self::QUAKEDP..=Self::LAST => Coordinates::Eighths,
-            Self::DARKPLACES4..=Self::DARKPLACES2 => Coordinates::Whole,
-            _ => Coordinates::Float,
+        if self >= Self::QUAKEDP && self <= Self::NEHAHRABJP3 {
+            Coordinates::Eighths
+        } else if self >= Self::DARKPLACES4 && self <= Self::DARKPLACES2 {
+            Coordinates::Whole
+        } else {
+            Coordinates::Float
         }
     }
 
     /// Whether it stores angles in one byte instead of two.
     pub fn has_byte_angles(self) -> bool {
-        (Self::DARKPLACES4..=Self::LAST).contains(&self.0)
+        self >= Self::DARKPLACES4 && self <= Self::NEHAHRABJP3
     }
 }
-
-const _: () = assert!(Protocol::DARKPLACES1 + 1 == Protocol::QUAKEDP);
 
 /// How positions are stored.
 #[derive(Clone, Copy, Debug, PartialEq)]

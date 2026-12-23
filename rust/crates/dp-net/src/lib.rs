@@ -5,3 +5,5 @@
 pub mod entity;
 pub mod history;
 pub mod message;
+pub mod protocol;
+pub mod stats;

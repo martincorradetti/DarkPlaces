@@ -5,6 +5,7 @@
 entity self, other, world;
 float time, frametime;
 string mapname;
+float total_monsters;
 float trace_allsolid, trace_startsolid, trace_fraction;
 vector trace_endpos, trace_plane_normal;
 float trace_plane_dist;
@@ -42,7 +43,7 @@ void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
 string(vector v) vtos = #27;
-void(string command) localcmd = #46;
+void(string command, ...) localcmd = #46;
 vector(vector direction) vectoangles = #51;
 vector(string s) stov = #117;
 void(vector direction) vectorvectors = #432;
@@ -59,6 +60,7 @@ string(float search, float index) search_getfilename = #447;
 float(string s, string pattern, float rule) matchpattern = #538;
 string(string format, ...) sprintf = #627;
 void(string name, string value) cvar_set = #72;
+float(string name) cvar = #45;
 void(entity client, string s, ...) centerprint = #73;
 float(string s) strlen = #114;
 string(string s, float start, float length) substring = #116;
@@ -336,9 +338,39 @@ void() ball_think =
 		print("SMOKE done\n");
 };
 
+// The client joins once more for each of these. Only it reaches the code that sends
+// entities and stats. The first name is wrong, which makes the server list the right
+// ones and use QUAKE.
+string(float round) protocol_name =
+{
+	if (round == 1)
+		return "nonsense";
+	if (round == 2)
+		return "QUAKEDP";
+	if (round == 3)
+		return "NEHAHRAMOVIE";
+	if (round == 4)
+		return "NEHAHRABJP3";
+	return "";
+};
+
+float round; // 0 for the first time
+
+void(float next) begin_round =
+{
+	localcmd("scratch1 ", ftos(next), "; sv_protocolname ", protocol_name(next), "; map smoke\n");
+};
+
 void() worldspawn =
 {
 	entity ball;
+	round = cvar("scratch1");
+	if (round)
+	{
+		print("SMOKE round ", ftos(round), "\n");
+		total_monsters = 300;
+		return;
+	}
 	print("SMOKE map ", mapname, "\n");
 	hashes();
 	infostrings();
@@ -390,8 +422,34 @@ void() PutClientInServer =
 	self.fixangle = 1;
 };
 
+// What the player does in the later rounds.
+void() later_round =
+{
+	shot = shot + 1;
+	if (shot == 3)
+	{
+		total_monsters = 300 + round; // the client gets this as a stat
+		localcmd("status\n");
+	}
+	// There are several of these for each picture that the client draws.
+	if (shot == 35)
+		localcmd("screenshot ", protocol_name(round), ".tga\n");
+	if (shot == 50)
+	{
+		if (protocol_name(round + 1) != "")
+			begin_round(round + 1);
+		else
+			localcmd("quit\n");
+	}
+};
+
 void() PlayerPostThink =
 {
+	if (round)
+	{
+		later_round();
+		return;
+	}
 	if (frames >= 10 && !exploded)
 	{
 		exploded = 1;
@@ -413,5 +471,5 @@ void() PlayerPostThink =
 	if (shot == 24)
 		localcmd("screenshot portals.tga\n");
 	if (shot == 36)
-		localcmd("quit\n");
+		begin_round(1);
 };

@@ -24,6 +24,7 @@ mod mdfour;
 mod mod_skeletal;
 mod polygon;
 mod portals;
+mod protocol;
 mod svbsp;
 mod utf8lib;
 mod world;
@@ -85,6 +86,7 @@ fn main() {
     mod_skeletal::run(&bench);
     polygon::run(&bench);
     portals::run(&bench);
+    protocol::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);
     world::run(&bench);

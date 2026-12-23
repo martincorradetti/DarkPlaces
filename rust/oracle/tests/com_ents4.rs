@@ -20,7 +20,7 @@ fn random_state(rng: &mut Rng, number: usize) -> EntityState {
 #[test]
 fn layout_and_default_match() {
     // SAFETY: a constant, and a function without arguments.
-    let (default, size) = unsafe { (defaultstate, oracle_database4_size()) };
+    let (default, size) = unsafe { (c_defaultstate, oracle_database4_size()) };
     assert_eq!(EntityState::DEFAULT, default);
     assert_eq!(size_of::<Database>(), size);
 }

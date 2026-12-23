@@ -359,7 +359,7 @@ pub mod com_ents4 {
         pub fn c_EntityFrame4_AddCommitEntity(d: *mut Database, s: *const EntityState);
         pub fn c_EntityFrame4_AckFrame(d: *mut Database, frame: c_int, server: c_int) -> c_int;
         /// The original table in `protocol.c`.
-        pub static defaultstate: EntityState;
+        pub static c_defaultstate: EntityState;
         /// Sets `developer_networkentities`, for all threads.
         pub fn oracle_set_verbosity(value: c_int);
         /// Makes a commit the current one, as the engine does before adding to it.
@@ -918,6 +918,34 @@ pub mod portals {
         pub fn oracle_model_layout(out: *mut usize) -> usize;
         /// `sizeof(model_t)`, which is more than the Rust structure has.
         pub fn oracle_model_size() -> usize;
+    }
+}
+
+/// `protocol.c`
+pub mod protocol {
+    use super::*;
+    use dp_ffi::server::Client;
+    use dp_net::stats::COUNT;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Protocol_EnumForName(s: *const c_char) -> c_int;
+        pub fn c_Protocol_NameForEnum(p: c_int) -> *const c_char;
+        pub fn c_Protocol_EnumForNumber(n: c_int) -> c_int;
+        pub fn c_Protocol_NumberForEnum(p: c_int) -> c_int;
+        pub fn c_Protocol_Names(buffer: *mut c_char, buffersize: usize);
+        pub fn c_Protocol_UpdateClientStats(stats: *const [c_int; COUNT]);
+        pub fn c_Protocol_WriteStatsReliable();
+
+        /// Sets the protocol of the server, for all threads.
+        pub fn oracle_set_protocol(protocol: c_int);
+        /// A client with a connection, whose message has some space.
+        pub fn oracle_client(message_size: c_int, overflow: bool) -> *mut Client;
+        pub fn oracle_free_client(client: *mut Client);
+        /// Sets the client that the server is working on, for all threads.
+        pub fn oracle_use_client(client: *mut Client);
+        /// The sizes and offsets of the parts that Rust knows, and the numbers of the
+        /// stats that are sent reliably. Returns how many.
+        pub fn oracle_server_layout(out: *mut usize) -> usize;
     }
 }
 

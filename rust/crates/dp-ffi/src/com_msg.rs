@@ -10,19 +10,8 @@ use core::{ptr, slice};
 use dp_net::message::{self, Coordinates, Protocol};
 
 use crate::engine;
+pub use crate::message::Message;
 use crate::raw::text;
-
-/// `sizebuf_t`, a message.
-#[repr(C)]
-pub struct Message {
-    may_overflow: bool,
-    overflowed: bool,
-    data: *mut u8,
-    capacity: c_int,
-    size: c_int,
-    position: c_int,
-    bad_read: bool,
-}
 
 /// Appends bytes.
 ///

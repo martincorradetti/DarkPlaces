@@ -282,6 +282,20 @@ const FILES: &[(&str, &[&str])] = &[
             "Portal_Visibility",
         ],
     ),
+    (
+        "protocol.c",
+        &[
+            "defaultstate",
+            "protocolversioninfo",
+            "Protocol_EnumForName",
+            "Protocol_NameForEnum",
+            "Protocol_EnumForNumber",
+            "Protocol_NumberForEnum",
+            "Protocol_Names",
+            "Protocol_UpdateClientStats",
+            "Protocol_WriteStatsReliable",
+        ],
+    ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
         "utf8lib.c",
@@ -332,7 +346,6 @@ const FILES: &[(&str, &[&str])] = &[
 /// Parts of files that the C code needs, when the rest of the file would need half
 /// of the engine: from the first text up to the next occurrence of the second.
 const PARTS: &[(&str, &str, &str)] = &[
-    ("protocol.c", "entity_state_t defaultstate", "\n};\n"),
     ("common.c", "void SZ_Clear (sizebuf_t *buf)\n", "\n}\n"),
     ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
     ("common.c", "void SZ_Write (", "\n}\n"),

@@ -37,6 +37,8 @@ pub mod mathlib;
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
+#[cfg(any(feature = "com_msg", feature = "protocol"))]
+pub mod message;
 #[cfg(any(
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse"
@@ -59,6 +61,10 @@ pub mod polygon;
 pub mod portals;
 #[cfg(feature = "world")]
 pub mod program;
+#[cfg(feature = "protocol")]
+pub mod protocol;
+#[cfg(feature = "protocol")]
+pub mod server;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]
@@ -188,6 +194,14 @@ mod engine {
         /// Copies a string. Prints a warning if it has to cut it off. The last two are
         /// where the call is.
         pub fn dp__strlcpy(
+            to: *mut c_char,
+            from: *const c_char,
+            size: usize,
+            function: *const c_char,
+            line: c_uint,
+        ) -> usize;
+        /// Appends to a string, in the same way.
+        pub fn dp__strlcat(
             to: *mut c_char,
             from: *const c_char,
             size: usize,

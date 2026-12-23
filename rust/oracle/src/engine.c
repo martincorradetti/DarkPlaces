@@ -421,3 +421,50 @@ size_t oracle_world_layout(size_t *out)
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
 }
+
+// For protocol.c: a server and its clients.
+
+server_t sv;
+client_t *host_client;
+
+void oracle_set_protocol(int protocol)
+{
+	sv.protocol = (protocolversion_t)protocol;
+}
+
+client_t *oracle_client(int message_size, qbool overflow)
+{
+	client_t *client = calloc(1, sizeof(*client));
+
+	client->netconnection = calloc(1, sizeof(*client->netconnection));
+	client->netconnection->message.data = client->netconnection->messagedata;
+	client->netconnection->message.maxsize = message_size;
+	client->netconnection->message.allowoverflow = overflow;
+	return client;
+}
+
+void oracle_free_client(client_t *client)
+{
+	free(client->netconnection);
+	free(client);
+}
+
+void oracle_use_client(client_t *client)
+{
+	host_client = client;
+}
+
+size_t oracle_server_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(server_t, protocol), offsetof(client_t, netconnection), offsetof(client_t, statsdeltabits),
+		offsetof(client_t, stats), sizeof(((client_t *)0)->statsdeltabits), sizeof(((client_t *)0)->stats),
+		offsetof(netconn_t, message), sizeof(sizebuf_t), offsetof(sizebuf_t, overflowed), offsetof(sizebuf_t, data),
+		offsetof(sizebuf_t, maxsize), offsetof(sizebuf_t, cursize), offsetof(sizebuf_t, readcount), offsetof(sizebuf_t, badread),
+		STAT_TOTALSECRETS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_MONSTERS, STAT_VIEWHEIGHT, STAT_VIEWZOOM,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
