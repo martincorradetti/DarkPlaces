@@ -87,8 +87,9 @@ fix that first.
 6. Update the tables in `BUILD_STATUS.md` and `docs/PROGRESS.md`.
 7. Don't fix bugs of the C code, neither there nor in Rust. Add each one to
    `KNOWN_BUGS.md` with its location, steps to reproduce and a proposed solution.
-   Keep what can be observed, unless C's behaviour is undefined or accesses
-   memory that it shouldn't.
+   Report anything that concerns security privately instead: keep it out of this
+   repository, its comments, tests and commit messages.
+   Keep all defined behaviour that can be observed.
 8. Commit the file on its own, push, and wait until GitHub's checks pass before
    starting the next one.
 

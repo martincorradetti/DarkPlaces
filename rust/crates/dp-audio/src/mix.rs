@@ -65,7 +65,7 @@ impl Voice {
         mut fetch: impl FnMut(i32, &mut [f32]),
     ) -> (f64, bool) {
         let channels = usize::from(self.channels);
-        // Sounds aren't played backwards. In C, that writes out of bounds.
+        // Sounds aren't played backwards.
         let audible = self.audible && (1..=2).contains(&channels) && self.speed >= 0.0;
         let mut wanted = i32::try_from(frames.len()).unwrap_or(i32::MAX);
         let mut painted = 0;
@@ -476,8 +476,7 @@ mod tests {
         assert_eq!(play(slow, 2.0).0[..4], [3.0, 3.5, 4.0, 4.5]);
     }
 
-    /// Damaged sounds can have any speed. In C, some of these never return, and others
-    /// write out of bounds.
+    /// Nothing depends on a sensible speed.
     #[test]
     fn any_speed_returns() {
         for speed in [

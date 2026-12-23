@@ -214,8 +214,7 @@ pub unsafe fn animate(
             });
             transforms(bones, inverses, combinations, work)
         } else {
-            // A server can send a skeleton for another model. C reads behind its end then
-            // (see `KNOWN_BUGS.md`).
+            // Bones that the skeleton doesn't have stay where they are.
             let known = made_for.map_or(0, |model| length(model.bone_count));
             let locals = slice(skeleton, known).iter();
             let locals = locals.chain(iter::repeat(&Matrix::IDENTITY));

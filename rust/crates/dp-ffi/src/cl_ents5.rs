@@ -68,8 +68,6 @@ impl Skeletons for Bones<'_> {
             }
             let count = raw::length(count);
             let skeleton = &mut *(*all).add(self.entity);
-            // C keeps memory that is too small if there is no model, or if the same model has
-            // more bones than before (see `KNOWN_BUGS.md`).
             if skeleton.count != count {
                 if !skeleton.bones.is_null() {
                     engine::free(skeleton.bones.cast(), FILE, line!());

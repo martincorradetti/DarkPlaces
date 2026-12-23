@@ -107,8 +107,7 @@ fn commits(d: *const Database) -> Vec<(c_int, Vec<EntityState>)> {
 #[test]
 fn frames_match() {
     let mut rng = Rng(4);
-    // C reads the state behind the last one (bug 8 in `KNOWN_BUGS.md`). It gets this one,
-    // which isn't any that it looks for. Rust gets a null pointer there.
+    // Not one of the game's entities.
     let nobody = EntityState::DEFAULT;
     let (mut frames, mut refused, mut partial) = (0, 0, 0);
     let (mut aborted, mut restarted, mut bytes, mut printed) = (0, 0, 0, 0);

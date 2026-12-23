@@ -107,7 +107,6 @@ pub unsafe extern "C" fn EntityFrame4_WriteFrame(
                 .next_if(|state| c_int::from((***state).number) < number)
                 .is_some()
             {}
-            // C looks behind the end of the list here (bug 8 in `KNOWN_BUGS.md`).
             let state: *const EntityState = match visible.peek() {
                 Some(&&state) if c_int::from((*state).number) == number => {
                     EntityState_WriteUpdate(state, &mut update, old);

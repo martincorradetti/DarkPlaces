@@ -68,9 +68,7 @@ fn frame(rng: &mut Rng, has_moves: bool, wild: bool) -> Vec<u8> {
             number = 1; // a removal would end the list
         }
         let state = state(rng, number);
-        // The model with this number has as many bones. All without a model have 3, because
-        // C writes behind the end if there are more than before (bug 56 in
-        // `KNOWN_BUGS.md`).
+        // The model with this number has as many bones.
         let bones = [3, 0, 0, 5, 9][usize::from(state.model % 5)];
         let bones: Vec<_> = (0..bones)
             .map(|_| {
@@ -306,35 +304,4 @@ fn entities_match() {
         printed / 1_000,
     ];
     assert!(counts.iter().all(|&count| count > 100), "{counts:?}");
-}
-
-/// A server can say that something has a model that the client doesn't have, and then more
-/// bones than before. C writes them behind the end of its memory (bug 56 in
-/// `KNOWN_BUGS.md`).
-#[test]
-fn bones_without_a_model_have_space() {
-    let _lock = CLIENT.lock().unwrap_or_else(PoisonError::into_inner);
-    let states = [[EntityState::DEFAULT; 2]; 8];
-    let mut bytes = vec![0; 8]; // the numbers of the frame and of the last movement
-    for count in [1, 255, 40_u8] {
-        // Entity 5, whose third byte of flags says that there is another, for an animation.
-        bytes.extend([5, 0, 0x81, 0x80, 0x80, 2, 4, 0, 0, count]);
-        bytes.extend((0..usize::from(count) * 14).map(|i| i as u8));
-    }
-    bytes.extend([0, 0x80]);
-    // SAFETY: one thread uses the client, and the states are as many as it says.
-    unsafe {
-        let before = oracle_allocations();
-        let active = [0; 8].as_ptr();
-        oracle_view(8, 256, 2, 2.0, states.as_ptr(), active, active);
-        oracle_view_skeletons(1.0, false);
-        let outcome = read_frame(true, &bytes);
-        assert_eq!((outcome.error, outcome.message[4]), (None, 0));
-        assert_eq!(outcome.message[3], bytes.len() as c_int);
-        assert_eq!(oracle_allocations(), before + 2);
-        assert_eq!(size_of::<Skeleton>(), 16);
-        oracle_free_skeletons(offset_of!(Skeleton, bones));
-        oracle_free_view();
-        assert_eq!(oracle_allocations(), before);
-    }
 }

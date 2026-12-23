@@ -282,8 +282,6 @@ fn frames_match() {
                         visible[i] = !visible[i];
                     }
                     if rng.below(60) == 0 {
-                        // C reads behind the last entity if this is their number (bug 51 in
-                        // `KNOWN_BUGS.md`).
                         let other = [0, rng.below(entities), rng.below(900)][rng.below(3)];
                         let is_number = other == entities || other % 256 == 0;
                         state.tag_entity = (other + usize::from(is_number && other != 0)) as u16;
@@ -407,49 +405,4 @@ fn frames_match() {
         wild_cases * 3,
     ];
     assert!(counts.iter().all(|&count| count > 200), "{counts:?}");
-}
-
-/// Code of the game can free the bones of an entity after its state was made. Then Rust
-/// sends the animation as if there weren't any, while C reads them.
-#[test]
-fn freed_bones_are_not_read() {
-    let _lock = SERVER.lock().unwrap_or_else(PoisonError::into_inner);
-    // SAFETY: everything is made and freed here, and only this thread uses the server.
-    unsafe {
-        let program = oracle_program(4);
-        oracle_use_program(program);
-        oracle_players(1);
-        oracle_animated_models(0, 4, 1.0);
-        oracle_set_protocol(2);
-        let client = oracle_client(100, false);
-        oracle_use_client(client);
-        let messages = [true, false].map(|has_bones| {
-            let d = EntityFrame5_AllocDatabase(oracle_pool());
-            let mut state = EntityState {
-                number: 2,
-                active: 1,
-                model: 4,
-                flags: 128,
-                ..EntityState::DEFAULT
-            };
-            oracle_set_skeleton(2, &[0; 2]);
-            state.blend[0].frame = 7;
-            if has_bones {
-                // Nothing can be read there.
-                state.skeleton = [SV_GetModelByIndex(4) as usize, 64];
-            }
-            let mut data = [0; 100];
-            let mut message = std::mem::zeroed();
-            oracle_message(&mut message, data.as_mut_ptr(), 100, false);
-            let list = [&raw const state];
-            let sent = EntityFrame5_WriteFrame(&mut message, 100, d, 1, list.as_ptr(), 1, 0, false);
-            assert!(sent && message.size > 15);
-            EntityFrame5_FreeDatabase(d);
-            data
-        });
-        assert_eq!(messages[0], messages[1]);
-        oracle_use_client(null_mut());
-        oracle_free_client(client);
-        oracle_free_program(program);
-    }
 }

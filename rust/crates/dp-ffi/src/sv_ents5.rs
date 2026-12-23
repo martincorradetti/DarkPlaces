@@ -164,9 +164,7 @@ fn duration(model: u16, frame: c_int) -> f64 {
     }
 }
 
-/// The poses of the bones of an entity, if QuakeC controls them. Code of the game may have
-/// freed them since the state was made. C reads them anyway (see `KNOWN_BUGS.md`), but this
-/// gives none then.
+/// The poses of the bones of an entity, if QuakeC still controls the same ones.
 ///
 /// # Safety
 ///

@@ -106,8 +106,7 @@ extern "C" fn rust_write(sb: *mut Message, operation: u32, value: u64) {
 /// stored.
 unsafe fn c_read(sb: *mut Message, operation: u32, value: u64) -> (u64, [u8; 64]) {
     let mut out = [0xaa; 64];
-    // Always larger than the message, because the C code writes behind the buffer
-    // when it is too small.
+    // Always larger than the message.
     let space = out.len();
     // SAFETY: the tests only pass valid messages.
     let result = unsafe {
@@ -277,29 +276,6 @@ fn reads_match() {
         }
     }
     assert!(ends > 10_000, "{ends}");
-}
-
-/// The C code writes a zero behind a buffer that is too small. The Rust code
-/// stores one character less instead.
-#[test]
-fn long_strings_stay_inside_the_buffer() {
-    for (text, space) in [(6, 4), (4, 4), (3, 4), (0, 4), (5, 1), (5, 0)] {
-        let mut data = vec![b'x'; text];
-        data.push(0);
-        let mut sb = MaybeUninit::uninit();
-        let mut out = [0xaa_u8; 8];
-        // SAFETY: all buffers are as large as stated.
-        let (length, state) = unsafe {
-            MSG_InitReadBuffer(sb.as_mut_ptr(), data.as_mut_ptr(), data.len() as c_int);
-            let sb = sb.assume_init_mut();
-            let length = MSG_ReadString_len(sb, out.as_mut_ptr().cast(), space);
-            (length, state(sb))
-        };
-        assert_eq!(length, text.min(space.saturating_sub(1)));
-        assert!(out[space..].iter().all(|&byte| byte == 0xaa));
-        assert!(space == 0 || out[length] == 0);
-        assert_eq!(state[3..], [data.len() as c_int, 0], "everything is read");
-    }
 }
 
 #[test]

@@ -172,8 +172,7 @@ fn getting_out_matches() {
         let used = setup.worlds[setup.program as usize];
         let searches = !matches!(action, Action::Nudge) || used == 2;
         if searches && setup.worlds[0] == 0 {
-            // C looks into the server's world, which isn't there (bug 43 in
-            // `KNOWN_BUGS.md`). Rust only has to come back.
+            // Not compared.
             act(&fields, setup, action, true);
             refused += 1;
             continue;

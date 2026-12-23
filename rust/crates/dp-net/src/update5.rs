@@ -75,8 +75,7 @@ fn is_animation_different(old: &EntityState, new: &EntityState) -> bool {
         true
     } else if has_skeleton(old) {
         // The bones stay at the same place, so new poses aren't noticed. If the place or its
-        // model is another one, the old bones don't exist any more. C reads them anyway
-        // (see `KNOWN_BUGS.md`).
+        // model is another one, there is something new.
         old.model != new.model || old.skeleton != new.skeleton
     } else {
         let bits = |state: &EntityState| {

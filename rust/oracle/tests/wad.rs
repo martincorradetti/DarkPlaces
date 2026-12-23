@@ -1,6 +1,6 @@
 //! `wad.c` against its Rust replacement, with complete and damaged files.
 
-use std::ffi::{CStr, CString, c_int};
+use std::ffi::{CStr, c_int};
 use std::ptr::null_mut;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -253,7 +253,6 @@ fn textures_match() {
                     6 => entry.stored = 0,
                     _ => {}
                 }
-                // C would write out of bounds otherwise.
                 entry.size = entry.size.min(entry.stored);
                 data.extend(texture);
                 entries.push(entry);
@@ -373,107 +372,4 @@ fn converted_textures_match() {
         images += usize::from(c.0.0.is_some());
     }
     assert!(images > 8_000, "{images}");
-}
-
-/// Files that C would read or write out of bounds for. Nothing here may do that, and
-/// everything that is returned has to be readable.
-#[test]
-fn damaged_files_are_safe() {
-    let _lock = lock();
-    unload();
-    let mut rng = Rng(54);
-    let mut found = 0;
-    let mut check = |rng: &mut Rng, pictures: &[u8], textures: &[u8]| {
-        let files = [(c"gfx.wad", Some(pictures)), (c"smoke.wad", Some(textures))];
-        with_files(&files, || {
-            // SAFETY: C strings, and everything is unloaded before the files are gone.
-            unsafe {
-                W_LoadTextureWadFile(c"smoke.wad".as_ptr().cast_mut(), 1);
-                for _ in 0..4 {
-                    let name = CString::new(random_name(rng)).unwrap();
-                    let mut size = 0;
-                    let data = W_GetLumpName(name.as_ptr(), &mut size);
-                    if !data.is_null() {
-                        let size = usize::try_from(size).unwrap_or(0);
-                        let data = std::slice::from_raw_parts(data, size);
-                        assert!(size == 0 || pictures.windows(size).any(|part| part == data));
-                        found += 1;
-                    }
-                    let image = W_GetTextureBGRA(name.as_ptr().cast_mut());
-                    found += usize::from(take(image).0.is_some());
-                }
-                W_UnloadAll();
-                assert_eq!(oracle_open_files(), 0);
-            }
-        });
-        console();
-    };
-    for _ in 0..20_000 {
-        let mut entries = Vec::new();
-        let mut data = Vec::new();
-        for _ in 0..3 {
-            let name = random_name(&mut rng);
-            let texture = texture(&mut rng, name, 8, 8);
-            entries.push(Entry::new(name, 12 + data.len(), texture.len()));
-            data.extend(texture);
-        }
-        let mut files = [b"WAD2", b"WAD3"].map(|id| build(id, &data, &entries));
-        for file in &mut files {
-            let table = file.len() - 3 * 32;
-            for _ in 0..rng.below(4) {
-                // In the header, the list or one of the textures.
-                let place = match rng.below(3) {
-                    0 => 4 + 4 * rng.below(2),
-                    1 => table + 4 * rng.below(3 * 8),
-                    _ => 12 + 850 * rng.below(3) + 4 * rng.below(12),
-                };
-                let value = match rng.below(4) {
-                    0 => rng.bits() as i32,
-                    1 => rng.below(file.len() + 40) as i32,
-                    2 => [i32::MIN, -1, 0, 1, i32::MAX][rng.below(5)],
-                    _ => {
-                        i32::from_le_bytes(*file[place..].first_chunk().unwrap())
-                            ^ (1 << rng.below(32))
-                    }
-                };
-                file[place..place + 4].copy_from_slice(&value.to_le_bytes());
-            }
-            if rng.below(4) == 0 {
-                file.truncate(rng.below(file.len()));
-            }
-        }
-        check(&mut rng, &files[0], &files[1]);
-    }
-    assert!(found > 20_000, "{found}");
-}
-
-/// In C it depends on what is in memory after them.
-#[test]
-fn names_without_an_end_are_not_found() {
-    let _lock = lock();
-    unload();
-    let mut rng = Rng(55);
-    let name = b"sixteen_letters_";
-    let data = texture(&mut rng, name, 8, 8);
-    let entry = Entry::new(name, 12, data.len());
-    let [pictures, textures] = [b"WAD2", b"WAD3"].map(|id| build(id, &data, &[entry]));
-    let files = [
-        (c"gfx.wad", Some(&pictures[..])),
-        (c"smoke.wad", Some(&textures[..])),
-    ];
-    with_files(&files, || {
-        // SAFETY: C strings, and everything is unloaded before the files are gone.
-        unsafe {
-            W_LoadTextureWadFile(c"smoke.wad".as_ptr().cast_mut(), 1);
-            for name in [
-                c"sixteen_letters_",
-                c"sixteen_letters_and",
-                c"sixteen_letters",
-            ] {
-                assert!(W_GetLumpName(name.as_ptr(), null_mut()).is_null());
-                assert!(W_GetTextureBGRA(name.as_ptr().cast_mut()).is_null());
-            }
-        }
-        unload();
-    });
 }

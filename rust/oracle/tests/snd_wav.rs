@@ -344,39 +344,3 @@ fn noise_matches() {
         assert_eq!(console(), printed);
     }
 }
-
-/// Damaged files that stop the C version or make it read other memory.
-#[test]
-fn dangerous_files_are_refused() {
-    let _guard = ENGINE.lock().unwrap_or_else(PoisonError::into_inner);
-    let format = |channels: u16, bits: u16| {
-        let mut contents = vec![1, 0];
-        contents.extend(channels.to_le_bytes());
-        contents.extend([0; 10]);
-        contents.extend(bits.to_le_bytes());
-        chunk(b"fmt ", &contents)
-    };
-    let cue = chunk(b"cue ", &[0; 28]);
-    let mark = chunk(
-        b"LIST",
-        &[&[0; 16][..], &5000_u32.to_le_bytes(), b"mark"].concat(),
-    );
-    let data = chunk(b"data", &[0; 40]);
-    for chunks in [
-        // Samples without a size: a division by zero.
-        vec![format(1, 0), data.clone()],
-        // Samples with a negative one: more memory than there is.
-        vec![format(1, 0xff00), data.clone()],
-        // A length that comes only from the mark, because there is no data.
-        vec![format(1, 16), cue.clone(), mark.clone()],
-        // The same with samples that have no size, which the mixer would then read.
-        vec![format(1, 0), cue.clone(), mark.clone()],
-    ] {
-        let file = chunk(b"RIFF", &[&b"WAVE"[..], &chunks.concat()].concat());
-        assert!(compare(&file, &[]).is_none());
-    }
-    // The same without a mark is an empty sound for both.
-    let file = chunk(b"RIFF", &[&b"WAVE"[..], &format(1, 16)].concat());
-    let outcome = compare(&file, &[]).unwrap();
-    assert!(outcome.loaded && outcome.lengths == [0, 0]);
-}
