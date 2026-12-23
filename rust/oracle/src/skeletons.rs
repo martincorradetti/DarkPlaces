@@ -2,7 +2,7 @@
 
 use core::ffi::c_int;
 
-use dp_ffi::mod_skeletal_animatevertices_generic::FrameBlend;
+use dp_ffi::mod_skeletal::FrameBlend;
 use dp_ffi::model::{Bone, Model};
 use dp_math::matrix::Matrix;
 use dp_model::skeletal::Weights;

@@ -220,6 +220,10 @@ const FILES: &[(&str, &[&str])] = &[
         &["Mod_Skeletal_AnimateVertices_Generic"],
     ),
     (
+        "mod_skeletal_animatevertices_sse.c",
+        &["Mod_Skeletal_AnimateVertices_SSE"],
+    ),
+    (
         "polygon.c",
         &[
             "PolygonF_QuadForPlane",

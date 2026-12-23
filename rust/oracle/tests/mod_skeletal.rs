@@ -1,12 +1,13 @@
-//! `mod_skeletal_animatevertices_generic.c` against its Rust replacement.
+//! `mod_skeletal_animatevertices_generic.c` and
+//! `mod_skeletal_animatevertices_sse.c` against their Rust replacements.
 
 use std::ffi::c_int;
 use std::mem::offset_of;
 use std::ptr;
 
-use dp_ffi::mod_skeletal_animatevertices_generic::{
-    FrameBlend, Mod_Skeletal_AnimateVertices_Generic, Skeleton,
-};
+use dp_ffi::mod_skeletal::{FrameBlend, Skeleton};
+use dp_ffi::mod_skeletal_animatevertices_generic::Mod_Skeletal_AnimateVertices_Generic;
+use dp_ffi::mod_skeletal_animatevertices_sse::Mod_Skeletal_AnimateVertices_SSE;
 use dp_ffi::model::Model;
 use dp_model::skeletal::Weights;
 use dp_oracle::skeletons::{MAX_BLENDS, Rig};
@@ -124,12 +125,15 @@ fn vertices_match() {
             }
         };
         for wanted in 0..16 {
-            let [c, rust] = [
+            let [c, rust, c_sse, rust_sse] = [
                 c_Mod_Skeletal_AnimateVertices_Generic,
                 Mod_Skeletal_AnimateVertices_Generic,
+                c_Mod_Skeletal_AnimateVertices_SSE,
+                Mod_Skeletal_AnimateVertices_SSE,
             ]
             .map(|function: Function| animate(function, &rig, &frames, skeleton, wanted));
             assert_eq!(c, rust, "round {round}, {wanted}");
+            assert_eq!(c_sse, rust_sse, "SSE, round {round}, {wanted}");
         }
     }
 }

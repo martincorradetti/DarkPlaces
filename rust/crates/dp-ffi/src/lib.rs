@@ -24,17 +24,31 @@ pub mod filematch;
 pub mod fractalnoise;
 #[cfg(feature = "hmac")]
 pub mod hmac;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse"
+))]
+mod lanes;
 #[cfg(feature = "mathlib")]
 pub mod mathlib;
 #[cfg(feature = "matrixlib")]
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
-#[cfg(feature = "mod_skeletal_animatevertices_generic")]
-mod mod_skeletal;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse"
+))]
+pub mod mod_skeletal;
 #[cfg(feature = "mod_skeletal_animatevertices_generic")]
 pub mod mod_skeletal_animatevertices_generic;
-#[cfg(any(feature = "mod_skeletal_animatevertices_generic", feature = "portals"))]
+#[cfg(feature = "mod_skeletal_animatevertices_sse")]
+pub mod mod_skeletal_animatevertices_sse;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse",
+    feature = "portals"
+))]
 pub mod model;
 #[cfg(feature = "polygon")]
 pub mod polygon;

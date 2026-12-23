@@ -3,7 +3,7 @@
 
 use dp_math::vector::Vec3;
 
-pub use crate::mod_skeletal::{FrameBlend, Skeleton};
+use crate::mod_skeletal::{FrameBlend, Skeleton};
 use crate::model::Model;
 
 /// Moves the vertices of a model with its bones, as `skeleton` or the mixture of

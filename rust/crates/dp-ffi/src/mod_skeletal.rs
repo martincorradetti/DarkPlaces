@@ -3,20 +3,18 @@
 
 use core::ffi::{c_int, c_void};
 use core::iter;
-use core::mem::MaybeUninit;
 use core::ptr;
 
 use dp_math::matrix::Matrix;
 use dp_math::vector::Vec3;
-use dp_model::skeletal::{
-    Columns, REST, Weights, blend, move_points, transforms, turn_vectors, work_size,
-};
+use dp_model::skeletal::{Columns, REST, Weights, blend, transforms, work_size};
 
 use crate::engine::{
     Mod_Skeletal_AnimateVertices_AllocBuffers, r_skeletal_debugbone, r_skeletal_debugbonecomponent,
     r_skeletal_debugbonevalue, r_skeletal_debugtranslatex, r_skeletal_debugtranslatey,
     r_skeletal_debugtranslatez,
 };
+use crate::lanes::Lanes;
 use crate::model::Model;
 use crate::raw::{length, slice, slice_mut};
 
@@ -79,18 +77,87 @@ impl Debug {
     }
 }
 
-/// Writes up to `count` values.
+/// Something about each vertex, before and after the animation.
+type Attribute = (*const Vec3, *mut Vec3);
+
+/// Transforms the attributes of vertex `i`: a position, if there is one, and `N`
+/// directions. To do several at once is faster than one after the other.
+///
+/// This reads and stores a fourth number too, and the next vertex goes over it. The
+/// last one has no room for that and needs `LAST`.
 ///
 /// # Safety
 ///
-/// There must be room for them, which nothing else uses. It doesn't need to be
-/// initialized.
-unsafe fn write(to: *mut Vec3, count: usize, values: impl Iterator<Item = Vec3>) {
-    // SAFETY: the caller guarantees this.
-    let to: &mut [MaybeUninit<Vec3>] = unsafe { slice_mut(to.cast(), count) };
-    for (to, value) in iter::zip(to, values) {
-        to.write(value);
+/// Each attribute must have this vertex, and room for it, which nothing else uses
+/// and which doesn't need to be initialized. Unless it is `LAST`, another vertex
+/// must follow.
+#[inline(always)]
+unsafe fn transform<const N: usize, const LAST: bool>(
+    transform: &Columns,
+    i: usize,
+    point: Option<Attribute>,
+    vectors: [Attribute; N],
+) {
+    // SAFETY: the caller guarantees that there are three numbers for the last vertex,
+    // and four for the others.
+    unsafe {
+        let [x_axis, y_axis, z_axis, origin] = &transform.0;
+        let turn = |from: *const Vec3| {
+            let mut from = from.add(i).cast::<f32>();
+            let buffer;
+            if LAST {
+                let [x, y, z] = from.cast::<Vec3>().read();
+                buffer = [x, y, z, 0.0];
+                from = buffer.as_ptr();
+            }
+            let [x, y, z] = Lanes::load(from).spread();
+            x * Lanes::load(x_axis.as_ptr())
+                + y * Lanes::load(y_axis.as_ptr())
+                + z * Lanes::load(z_axis.as_ptr())
+        };
+        let store = |to: *mut Vec3, v: Lanes| {
+            let to = to.add(i);
+            if LAST {
+                let mut buffer = [0.0; 4];
+                v.store(buffer.as_mut_ptr());
+                let [x, y, z, _] = buffer;
+                to.write([x, y, z]);
+            } else {
+                v.store(to.cast());
+            }
+        };
+        if let Some((from, to)) = point {
+            store(to, turn(from) + Lanes::load(origin.as_ptr()));
+        }
+        for (from, to) in vectors {
+            store(to, turn(from));
+        }
     }
+}
+
+/// Does this for all vertices, each with the one of the transforms that `which`
+/// names.
+///
+/// # Safety
+///
+/// Each attribute must have as many vertices as `which`, and room for as many, which
+/// nothing else uses and which doesn't need to be initialized.
+unsafe fn transform_all<const N: usize>(
+    transforms: &[Columns],
+    which: &[u16],
+    points: Option<Attribute>,
+    vectors: [Attribute; N],
+) {
+    let Some((&last, others)) = which.split_last() else {
+        return;
+    };
+    for (i, &which) in others.iter().enumerate() {
+        // SAFETY: the caller guarantees all vertices, and another one follows.
+        unsafe { transform::<N, false>(&transforms[usize::from(which)], i, points, vectors) };
+    }
+    let last = &transforms[usize::from(last)];
+    // SAFETY: as above, and this is the last one.
+    unsafe { transform::<N, true>(last, others.len(), points, vectors) };
 }
 
 /// Moves the vertices of a model, and turns their normals and the directions of
@@ -152,16 +219,26 @@ pub unsafe fn animate(
 
         let count = length(mesh.vertex_count);
         let which = slice(mesh.blends, count);
-        if !positions.is_null() {
-            let from = slice(mesh.vertices.cast(), count);
-            write(positions, count, move_points(transforms, which, from));
-        }
+        let points = (mesh.vertices.cast(), positions);
+        let normals = (mesh.normals.cast(), normals);
         let [s_from, t_from] = mesh.tangents;
-        for (from, to) in [(mesh.normals, normals), (s_from, s_axes), (t_from, t_axes)] {
-            if !to.is_null() {
-                let from = slice(from.cast(), count);
-                write(to, count, turn_vectors(transforms, which, from));
-            }
+        let axes = [(s_from.cast(), s_axes), (t_from.cast(), t_axes)];
+        let wanted = |attribute: &Attribute| !attribute.1.is_null();
+
+        // The common combinations at once, and the rest one by one.
+        if wanted(&points) && wanted(&normals) && axes.iter().all(wanted) {
+            transform_all(transforms, which, Some(points), [normals, axes[0], axes[1]]);
+            return;
+        }
+        if wanted(&points) && wanted(&normals) {
+            transform_all(transforms, which, Some(points), [normals]);
+        } else if wanted(&points) {
+            transform_all(transforms, which, Some(points), []);
+        } else if wanted(&normals) {
+            transform_all(transforms, which, None, [normals]);
+        }
+        for axis in axes.into_iter().filter(wanted) {
+            transform_all(transforms, which, None, [axis]);
         }
     }
 }

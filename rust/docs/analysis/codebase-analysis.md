@@ -75,7 +75,7 @@ What the first candidates own and touch:
 | `matrixlib` | None; callers own the matrices, and sometimes pass the same one as input and output | Migrated. Used by 29 files. More than half of the C file is a variant for another memory layout that no build uses |
 | `filematch` | Lists of strings from the zone memory pool, which C code reads directly | Migrated. Its own listing of directories for Windows and Unix, now from Rust's standard library |
 | `portals` | Reads the loaded map; callers own the lists and bit sets for the results | Migrated. Only used if `mod_bsp_portalize` is on (off by default). The first file that needs the layout of `model_t`, which is in `dp-ffi/src/model.rs` and compared with the C headers by the oracle |
-| `mod_skeletal_animatevertices_generic` | One buffer for all models, which belongs to `model_alias.c` | Migrated. Calculates the poses of bones itself instead of calling `model_alias.c`, to share the code with the SSE version |
+| `mod_skeletal_animatevertices_generic`, `mod_skeletal_animatevertices_sse` | One buffer for all models, which belongs to `model_alias.c` | Migrated. Calculates the poses of bones itself instead of calling `model_alias.c`. Both files share one Rust version, since they gave the same results already |
 | `utf8lib` | None; callers own the text. The setting `utf8_enable` belongs to this file, and C code reads and changes it | Migrated. Reading characters without UTF-8 is a macro in `utf8lib.h`, which stays in C |
 | `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
 | `fractalnoise` | A table of random values, made on first use | Migrated. Draws from the C library's `rand`, whose sequence the whole engine shares |

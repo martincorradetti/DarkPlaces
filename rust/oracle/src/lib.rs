@@ -496,14 +496,24 @@ pub mod mdfour {
     }
 }
 
-/// `mod_skeletal_animatevertices_generic.c`
+/// `mod_skeletal_animatevertices_generic.c` and
+/// `mod_skeletal_animatevertices_sse.c`
 pub mod mod_skeletal {
     use super::*;
-    use dp_ffi::mod_skeletal_animatevertices_generic::{FrameBlend, Skeleton};
+    use dp_ffi::mod_skeletal::{FrameBlend, Skeleton};
     use dp_ffi::model::Model;
     #[allow(missing_docs)]
     unsafe extern "C" {
         pub fn c_Mod_Skeletal_AnimateVertices_Generic(
+            model: *const Model,
+            frameblend: *const FrameBlend,
+            skeleton: *const Skeleton,
+            vertex3f: *mut [f32; 3],
+            normal3f: *mut [f32; 3],
+            svector3f: *mut [f32; 3],
+            tvector3f: *mut [f32; 3],
+        );
+        pub fn c_Mod_Skeletal_AnimateVertices_SSE(
             model: *const Model,
             frameblend: *const FrameBlend,
             skeleton: *const Skeleton,

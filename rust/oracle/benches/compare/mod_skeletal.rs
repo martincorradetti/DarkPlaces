@@ -1,8 +1,8 @@
 use std::ptr;
 
-use dp_ffi::mod_skeletal_animatevertices_generic::{
-    FrameBlend, Mod_Skeletal_AnimateVertices_Generic, Skeleton,
-};
+use dp_ffi::mod_skeletal::{FrameBlend, Skeleton};
+use dp_ffi::mod_skeletal_animatevertices_generic::Mod_Skeletal_AnimateVertices_Generic;
+use dp_ffi::mod_skeletal_animatevertices_sse::Mod_Skeletal_AnimateVertices_SSE;
 use dp_ffi::model::Model;
 use dp_oracle::skeletons::Rig;
 use dp_oracle::{Rng, mod_skeletal::*};
@@ -26,12 +26,20 @@ pub fn run(bench: &Bench) {
     let frames = rig.mixture(&mut rng, 2);
     // SAFETY: these are the defaults.
     unsafe { oracle_debug_bone(-1, 3, 100.0, [1.0; 3].as_ptr()) };
-    for (name, wanted) in [("positions", 1), ("with normals", 2), ("everything", 4)] {
-        let mut calls = [
-            c_Mod_Skeletal_AnimateVertices_Generic,
-            Mod_Skeletal_AnimateVertices_Generic,
-        ]
-        .map(|function: Function| {
+    let generic: [Function; 2] = [
+        c_Mod_Skeletal_AnimateVertices_Generic,
+        Mod_Skeletal_AnimateVertices_Generic,
+    ];
+    let sse: [Function; 2] = [
+        c_Mod_Skeletal_AnimateVertices_SSE,
+        Mod_Skeletal_AnimateVertices_SSE,
+    ];
+    let wanted = [("positions", 1), ("with normals", 2), ("everything", 4)];
+    let cases = [("Generic", generic), ("SSE", sse)]
+        .into_iter()
+        .flat_map(|version| wanted.map(|wanted| (version, wanted)));
+    for ((version, functions), (name, wanted)) in cases {
+        let mut calls = functions.map(|function: Function| {
             let mut out = [(); 4].map(|()| vec![[0.0_f32; 3]; rig.vertices]);
             let (rig, frames) = (&rig, &frames);
             move || {
@@ -59,6 +67,6 @@ pub fn run(bench: &Bench) {
             }
         });
         let [c, rust] = &mut calls;
-        bench.compare(&format!("AnimateVertices_Generic, {name}"), c, rust);
+        bench.compare(&format!("AnimateVertices_{version}, {name}"), c, rust);
     }
 }

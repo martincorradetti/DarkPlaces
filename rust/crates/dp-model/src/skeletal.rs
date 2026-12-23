@@ -5,8 +5,6 @@
 //! combinations exist in a model, so each gets a transform of its own first, and
 //! then each vertex needs only one.
 
-use std::iter;
-
 use dp_math::matrix::{BonePose, Vec4};
 use dp_math::vector::{Transform, Vec3};
 
@@ -15,7 +13,7 @@ use dp_math::vector::{Transform, Vec3};
 /// processor.
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug)]
-pub struct Columns([Vec4; 4]);
+pub struct Columns(pub [Vec4; 4]);
 
 /// `a * x + b * y + c * z`
 #[inline(always)]
@@ -46,8 +44,10 @@ impl Columns {
         Self(self.0.map(|column| column.map(|x| x * scale)))
     }
 
-    fn plus(&self, other: &Self) -> Self {
-        Self(std::array::from_fn(|i| add(self.0[i], &other.0[i])))
+    fn add_scaled(&mut self, other: &Self, scale: f32) {
+        for (column, other) in self.0.iter_mut().zip(&other.0) {
+            *column = std::array::from_fn(|i| column[i] + other[i] * scale);
+        }
     }
 
     /// Transforms a direction.
@@ -55,12 +55,6 @@ impl Columns {
     fn turn(&self, v: Vec3) -> Vec4 {
         let [x, y, z, _] = &self.0;
         combine([x, y, z], v)
-    }
-
-    /// Transforms a position.
-    #[inline(always)]
-    fn displace(&self, v: Vec3) -> Vec4 {
-        add(self.turn(v), &self.0[3])
     }
 }
 
@@ -172,37 +166,19 @@ pub fn transforms<'a>(
             let share = f32::from(weights.influences[i]) * (1.0 / 255.0);
             // Files can name bones that don't exist. Those have no influence.
             let bone = moves_of_bones.get(usize::from(weights.bones[i]));
-            bone.unwrap_or(&NOTHING).scaled(share)
+            (bone.unwrap_or(&NOTHING), share)
         };
-        *out = (1..4)
-            .take_while(|&i| weights.influences[i] != 0)
-            .fold(part(0), |sum, i| part(i).plus(&sum));
+        let (bone, share) = part(0);
+        *out = bone.scaled(share);
+        for i in 1..4 {
+            if weights.influences[i] == 0 {
+                break;
+            }
+            let (bone, share) = part(i);
+            out.add_scaled(bone, share);
+        }
     }
     moves
-}
-
-/// Transforms positions, each by the one of the [`transforms`] that `which` names.
-pub fn move_points(
-    transforms: &[Columns],
-    which: &[u16],
-    points: &[Vec3],
-) -> impl Iterator<Item = Vec3> {
-    iter::zip(points, which).map(|(&point, &which)| {
-        let [x, y, z, _] = transforms[usize::from(which)].displace(point);
-        [x, y, z]
-    })
-}
-
-/// The same for directions.
-pub fn turn_vectors(
-    transforms: &[Columns],
-    which: &[u16],
-    vectors: &[Vec3],
-) -> impl Iterator<Item = Vec3> {
-    iter::zip(vectors, which).map(|(&vector, &which)| {
-        let [x, y, z, _] = transforms[usize::from(which)].turn(vector);
-        [x, y, z]
-    })
 }
 
 #[cfg(test)]
@@ -212,7 +188,7 @@ mod tests {
     /// A quarter turn around the vertical axis.
     const TURNED: BonePose = [0, 0, 0, 0, 0, -23170, -23170];
 
-    fn near(a: Vec3, b: Vec3) -> bool {
+    fn near(a: Vec4, b: Vec3) -> bool {
         a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3)
     }
 
@@ -245,13 +221,15 @@ mod tests {
         };
         let mut work = [NOTHING; 5];
         let transforms = transforms(bones, &inverses, &[both], &mut work);
-        let from = [[20.0, 0.0, 0.0]; 3];
-        let to: Vec<Vec3> = move_points(transforms, &[0, 1, 2], &from).collect();
-        assert!(near(to[0], [20.0, 0.0, 0.0]), "{to:?}");
-        assert!(near(to[1], [10.0, 10.0, 0.0]), "{to:?}");
-        assert!(near(to[2], [12.0, 8.0, 0.0]), "{to:?}");
-        let to: Vec<Vec3> = turn_vectors(transforms, &[0, 1, 1], &from).collect();
-        assert!(near(to[1], [0.0, 20.0, 0.0]), "{to:?}");
+        let hand = transforms
+            .iter()
+            .map(|t| add(t.turn([20.0, 0.0, 0.0]), &t.0[3]));
+        let expected = [[20.0, 0.0, 0.0], [10.0, 10.0, 0.0], [12.0, 8.0, 0.0]];
+        for (hand, expected) in hand.zip(expected) {
+            assert!(near(hand, expected), "{hand:?}");
+        }
+        let direction = transforms[1].turn([20.0, 0.0, 0.0]);
+        assert!(near(direction, [0.0, 20.0, 0.0]), "{direction:?}");
     }
 
     #[test]
@@ -260,8 +238,8 @@ mod tests {
         for other in [TURNED, opposite] {
             let [x, y, _] = blend((&REST, 0.5), [(&other, 0.5)], 1.0);
             let half = 0.5_f32.sqrt();
-            assert!(near([x[0], x[1], x[2]], [half, -half, 0.0]), "{x:?}");
-            assert!(near([y[0], y[1], y[2]], [half, half, 0.0]), "{y:?}");
+            assert!(near(x, [half, -half, 0.0]), "{x:?}");
+            assert!(near(y, [half, half, 0.0]), "{y:?}");
         }
     }
 }

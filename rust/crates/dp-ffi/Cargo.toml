@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "polygon", "portals", "svbsp", "utf8lib"]
+default = ["bih", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "polygon", "portals", "svbsp", "utf8lib"]
 bih = ["dep:dp-geometry"]
 com_crc16 = ["dep:dp-hash"]
 com_ents = ["dep:dp-net"]
@@ -33,6 +33,7 @@ mathlib = ["dep:dp-math"]
 matrixlib = ["dep:dp-math"]
 mdfour = ["dep:dp-hash"]
 mod_skeletal_animatevertices_generic = ["dep:dp-geometry", "dep:dp-math", "dep:dp-model"]
+mod_skeletal_animatevertices_sse = ["dep:dp-geometry", "dep:dp-math", "dep:dp-model"]
 polygon = ["dep:dp-geometry"]
 portals = ["dep:dp-geometry"]
 svbsp = ["dep:dp-geometry"]

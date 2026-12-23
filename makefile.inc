@@ -60,7 +60,6 @@ OBJ_COMMON= \
 	lhnet.o \
 	libcurl.o \
 	meshqueue.o \
-	mod_skeletal_animatevertices_sse.o \
 	model_alias.o \
 	model_brush.o \
 	model_shared.o \

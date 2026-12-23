@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `mod_skeletal_animatevertices_generic.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 18 migrated files |
+| lists | passed | 19 migrated files |
 | rust | passed | no warnings, 51 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
 | equivalence | passed | 69 differential tests |
 | runtime | passed | server identical: 560 lines; client identical: 546 lines and 2 screenshots |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 73 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +18.4%, Matrix4x4_ToBonePose7s, 64 +48.1%, SVBSP 200 queries +36.5%, u8_tolower, 31 characters +79.5% |
+| bench | passed | 76 benchmarks, over 10% slower: InfoString_GetValue last key +15.2%, MSG_Write, 32 entities, Quake +15.8%, Q3PatchTesselationOnX 9x9 +13.6%, Matrix4x4_ToBonePose7s, 64 +48.3%, AnimateVertices_SSE, positions +17.5%, SVBSP 200 queries +27.4%, u8_strlen, mixed +16.2%, u8_tolower, 31 characters +76.2% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -68,7 +68,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `mathlib.c` | 10 | 10 | Angles, directions and text to vectors, from QuakeC. Errors in the other functions go unnoticed, so only the differential tests cover plane sides, boxes, normalizing, transforms, random numbers and the tables |
 | `matrixlib.c` | 3 | 9 | Where entities and the view are, client only: errors in placing entities, inverting and transforming points change the screenshot. Packing the poses of bones isn't reached |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
-| `mod_skeletal_animatevertices_generic.c` | 2 | 3 | A worm with four bones and three poses: shots at it on the server, and the second screenshot. Wrong rotations, movements, shares of bones or normals change the output. Skeletons made by QuakeC aren't reached |
+| `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c` | 2 together | 6 | A worm with four bones and three poses: shots at it, and the screenshots, one for each file. A dedicated server only uses the first file. Wrong rotations, movements, shares of bones or normals change the output. Swapping the texture's axes doesn't, because the worm's surface is smooth. Skeletons made by QuakeC aren't reached |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `portals.c` | 4 | 2 | Two lights in a map of nine rooms, client only: ignoring openings, not cutting what is seen through them, or missing surfaces changes the second screenshot. Seeing too much doesn't, because it only costs time |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
