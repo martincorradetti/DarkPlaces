@@ -241,7 +241,7 @@ fn os_path(path: &[u8]) -> PathBuf {
 fn os_path(path: &[u8]) -> PathBuf {
     use std::os::windows::ffi::OsStringExt;
     let path = if path.is_empty() { b"." } else { path };
-    let units: Vec<u16> = dp_text::wide::decode(path).collect();
+    let units: Vec<u16> = dp_text::wide::decode(path).flatten().collect();
     std::ffi::OsString::from_wide(&units).into()
 }
 

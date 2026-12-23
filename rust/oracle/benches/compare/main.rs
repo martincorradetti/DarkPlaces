@@ -22,6 +22,7 @@ mod matrixlib;
 mod mdfour;
 mod polygon;
 mod svbsp;
+mod utf8lib;
 
 const SAMPLES: usize = 200;
 const SAMPLE_TIME: Duration = Duration::from_micros(500);
@@ -78,4 +79,5 @@ fn main() {
     mdfour::run(&bench);
     polygon::run(&bench);
     svbsp::run(&bench);
+    utf8lib::run(&bench);
 }

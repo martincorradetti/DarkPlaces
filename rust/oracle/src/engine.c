@@ -5,6 +5,7 @@
 #include "protocol.h"
 #include <setjmp.h>
 #include "utf8lib.h"
+#include <ctype.h>
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
@@ -63,9 +64,7 @@ int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 	va_start(args, format);
 	length = vsnprintf(buffer, buffersize, format, args);
 	va_end(args);
-	if (length < 0 || (size_t)length >= buffersize)
-		abort();
-	return length;
+	return length < 0 || (size_t)length >= buffersize ? -1 : length; // the engine also prints a warning
 }
 
 // The engine clears all memory. Fill what comes from the temporary pool, because
@@ -187,4 +186,30 @@ int oracle_list_length(const stringlist_t *list)
 const char *oracle_list_string(const stringlist_t *list, int index)
 {
 	return list->strings[index];
+}
+
+void Cvar_RegisterVariable(cvar_t *variable)
+{
+	variable->integer = atoi(variable->string);
+	variable->defstring = variable->string;
+}
+
+void oracle_change_setting(cvar_t *variable, int value)
+{
+	variable->integer = value;
+}
+
+// Whether two settings are the same in each field that is set before the engine
+// registers them.
+qbool oracle_same_setting(const cvar_t *a, const cvar_t *b)
+{
+	return a->flags == b->flags && !strcmp(a->name, b->name) && !strcmp(a->string, b->string)
+		&& !strcmp(a->description, b->description) && a->integer == b->integer
+		&& !strcmp(a->defstring, b->defstring) && !a->callback && !a->aliases && !a->aliases_size
+		&& !a->initstring && !a->next;
+}
+
+size_t oracle_setting_size(void)
+{
+	return sizeof(cvar_t);
 }

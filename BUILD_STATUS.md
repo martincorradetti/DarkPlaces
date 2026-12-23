@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`, `utf8lib.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 15 migrated files |
-| rust | passed | no warnings, 42 unit tests |
+| lists | passed | 16 migrated files |
+| rust | passed | no warnings, 48 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 57 differential tests |
-| runtime | passed | server identical: 480 lines; client identical: 438 lines and the screenshot |
+| equivalence | passed | 63 differential tests |
+| runtime | passed | server identical: 542 lines; client identical: 500 lines and the screenshot |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 59 benchmarks, over 10% slower: MSG_Write, 32 entities, Quake +32.1%, Q3PatchTesselationOnX 9x9 +20.1%, BoxOnPlaneSide, 256 +13.4%, Matrix4x4_ToBonePose7s, 64 +49.6%, SVBSP 200 queries +25.6% |
+| bench | passed | 68 benchmarks, over 10% slower: InfoString_GetValue last key +29.3%, Q3PatchTesselationOnX 9x9 +21.0%, Matrix4x4_ToBonePose7s, 64 +49.4%, SVBSP 200 queries +28.4%, u8_tolower, 31 characters +79.8% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -70,6 +70,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
+| `utf8lib.c` | 6, and 1 more on Windows | 9 | Measuring, padding, cutting and changing the case of text from QuakeC, with UTF-8 on and off, and text on the screen with UTF-8 off. Wrong lengths, color codes, letters or characters on the screen change the output. Typing and drawing with UTF-8 on aren't reached |
 
 The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
 

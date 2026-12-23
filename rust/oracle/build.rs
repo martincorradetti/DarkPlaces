@@ -227,6 +227,32 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
+    (
+        "utf8lib.c",
+        &[
+            "utf8_enable",
+            "u8_quake2utf8map",
+            "u8_Init",
+            "u8_strlen",
+            "u8_strnlen",
+            "u8_bytelen",
+            "u8_byteofs",
+            "u8_charidx",
+            "u8_prevbyte",
+            "u8_getchar_utf8_enabled",
+            "u8_getnchar_utf8_enabled",
+            "u8_fromchar",
+            "u8_encodech",
+            "u8_COM_StringLengthNoColors",
+            "u8_strpad",
+            "u8_strpad_colorcodes",
+            "u8_toupper",
+            "u8_tolower",
+            "towtf8",
+            "fromwtf8",
+            "wstrlen",
+        ],
+    ),
 ];
 
 /// Parts of files that the C code needs, when the rest of the file would need half
@@ -236,12 +262,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "void SZ_Clear (sizebuf_t *buf)\n", "\n}\n"),
     ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
     ("common.c", "void SZ_Write (", "\n}\n"),
-];
-
-/// The same for Windows.
-const WINDOWS_PARTS: &[(&str, &str, &str)] = &[
-    ("utf8lib.c", "int towtf8(", "\n}\n"),
-    ("utf8lib.c", "int fromwtf8(", "\n}\n"),
+    ("common.c", "size_t\nCOM_StringLengthNoColors(", "\n}\n"),
 ];
 
 fn main() {
@@ -273,9 +294,7 @@ fn main() {
     // `engine.c` includes these. In a file of their own, the linker wouldn't find
     // them either.
     let mut parts = String::new();
-    let windows = std::env::var("CARGO_CFG_WINDOWS").is_ok();
-    let windows_parts = if windows { WINDOWS_PARTS } else { &[] };
-    for (file, start, end) in PARTS.iter().chain(windows_parts) {
+    for (file, start, end) in PARTS {
         let path = engine.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
         let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");

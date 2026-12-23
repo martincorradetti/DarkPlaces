@@ -592,6 +592,88 @@ pub mod svbsp {
     }
 }
 
+/// `utf8lib.c`
+pub mod utf8lib {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// The setting, as a `cvar_t`.
+        pub static c_utf8_enable: u8;
+        pub static c_u8_quake2utf8map: [c_int; 256];
+        pub fn c_u8_Init();
+        pub fn c_u8_strlen(text: *const c_char) -> usize;
+        pub fn c_u8_strnlen(text: *const c_char, n: usize) -> usize;
+        pub fn c_u8_bytelen(text: *const c_char, n: usize) -> usize;
+        pub fn c_u8_byteofs(text: *const c_char, i: usize, len: *mut usize) -> c_int;
+        pub fn c_u8_charidx(text: *const c_char, i: usize, len: *mut usize) -> c_int;
+        pub fn c_u8_prevbyte(text: *const c_char, i: usize) -> usize;
+        pub fn c_u8_getchar_utf8_enabled(text: *const c_char, end: *mut *const c_char) -> c_int;
+        pub fn c_u8_getnchar_utf8_enabled(
+            text: *const c_char,
+            end: *mut *const c_char,
+            maxlen: usize,
+        ) -> c_int;
+        pub fn c_u8_fromchar(w: c_int, to: *mut c_char, maxlen: usize) -> c_int;
+        pub fn c_u8_encodech(ch: c_int, l: *mut usize, buf16: *mut c_char) -> *mut c_char;
+        pub fn c_u8_COM_StringLengthNoColors(
+            text: *const c_char,
+            size: usize,
+            valid: *mut bool,
+        ) -> usize;
+        pub fn c_u8_strpad(
+            out: *mut c_char,
+            outsize: usize,
+            text: *const c_char,
+            leftalign: bool,
+            minwidth: usize,
+            maxwidth: usize,
+        ) -> usize;
+        pub fn c_u8_strpad_colorcodes(
+            out: *mut c_char,
+            outsize: usize,
+            text: *const c_char,
+            leftalign: bool,
+            minwidth: usize,
+            maxwidth: usize,
+        ) -> usize;
+        pub fn c_u8_toupper(ch: c_int) -> c_int;
+        pub fn c_u8_tolower(ch: c_int) -> c_int;
+        #[cfg(windows)]
+        pub fn c_towtf8(wstr: *const u16, wlen: c_int, str: *mut c_char, maxlen: c_int) -> c_int;
+        #[cfg(windows)]
+        pub fn c_fromwtf8(str: *const c_char, len: c_int, wstr: *mut u16, maxwlen: c_int) -> c_int;
+        #[cfg(windows)]
+        pub fn c_wstrlen(wstr: *const u16) -> c_int;
+        /// Changes a `cvar_t`.
+        pub fn oracle_change_setting(setting: *mut c_void, value: c_int);
+        /// Compares two of them.
+        pub fn oracle_same_setting(a: *const c_void, b: *const c_void) -> bool;
+        /// `sizeof(cvar_t)`.
+        pub fn oracle_setting_size() -> usize;
+    }
+
+    /// Turns UTF-8 on or off for both versions.
+    ///
+    /// # Safety
+    ///
+    /// No other thread may use either of them.
+    pub unsafe fn enable_utf8(on: bool) {
+        for setting in settings() {
+            // SAFETY: both can be changed, and the caller guarantees that nothing
+            // reads them.
+            unsafe { oracle_change_setting(setting, on.into()) };
+        }
+    }
+
+    /// The setting `utf8_enable` of the C and the Rust version.
+    pub fn settings() -> [*mut c_void; 2] {
+        [
+            (&raw const c_utf8_enable).cast_mut().cast(),
+            (&raw const dp_ffi::utf8lib::utf8_enable).cast_mut().cast(),
+        ]
+    }
+}
+
 /// What the code under test printed on the console of `engine.c` since the last
 /// call.
 pub fn console() -> Vec<u8> {

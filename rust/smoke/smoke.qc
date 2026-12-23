@@ -51,6 +51,17 @@ float(float search) search_getsize = #446;
 string(float search, float index) search_getfilename = #447;
 float(string s, string pattern, float rule) matchpattern = #538;
 string(string format, ...) sprintf = #627;
+void(string name, string value) cvar_set = #72;
+void(entity client, string s, ...) centerprint = #73;
+float(string s) strlen = #114;
+string(string s, float start, float length) substring = #116;
+float(string s, float index) str2chr = #222;
+string(float c, ...) chr2str = #223;
+string(float chars, string s) strpad = #225;
+string(string s, ...) strcat = #115;
+float(string s) strlennocol = #476;
+string(string s) strtolower = #480;
+string(string s) strtoupper = #481;
 void(float to, float value) WriteByte = #52;
 void(float to, float value) WriteCoord = #56;
 
@@ -108,6 +119,27 @@ void() files =
 	print("SMOKE match ", ftos(matchpattern("a/smoke.bsp", "?/*KE.b*", 5)), " ", ftos(matchpattern("a/smoke.bsp", "*.bsp", 5)), "\n");
 };
 
+// Takes text apart and changes it. The second one has a cut off character.
+void(string s) text =
+{
+	local float i;
+	print("SMOKE text ", ftos(strlen(s)), " ", ftos(strlennocol(s)), " [", strpad(24, s));
+	print("] [", strpad(-24, s), "] ", strtoupper(s), " ", strtolower(s), "\n");
+	i = 0;
+	while (i < strlen(s))
+	{
+		print("SMOKE character ", ftos(str2chr(s, i)), " ", chr2str(str2chr(s, i)), " ", substring(s, i, 2), "\n");
+		i = i + 1;
+	}
+	print("SMOKE end ", substring(s, -3, 2), "\n");
+};
+
+void() texts =
+{
+	text("^1Größe ^x0F8大^7");
+	text(strcat("Жи ^z", substring("Ж", 0, 1), "zn"));
+};
+
 void() vectors =
 {
 	float i;
@@ -161,6 +193,10 @@ void() worldspawn =
 	hashes();
 	infostrings();
 	files();
+	texts();
+	cvar_set("utf8_enable", "1");
+	texts();
+	cvar_set("utf8_enable", "0");
 	vectors();
 	traces();
 	ball = spawn();
@@ -216,7 +252,9 @@ void() PlayerPostThink =
 		return;
 	shot = shot + 1;
 	if (shot == 1)
+		centerprint(self, "^1Text ^x0F8on^7 screen");
+	if (shot == 10)
 		localcmd("screenshot smoke.tga\n");
-	if (shot == 20)
+	if (shot == 30)
 		localcmd("quit\n");
 };

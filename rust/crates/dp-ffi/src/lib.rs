@@ -34,20 +34,90 @@ pub mod mdfour;
 pub mod polygon;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
+#[cfg(feature = "utf8lib")]
+pub mod utf8lib;
 
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod engine {
+    use core::cell::UnsafeCell;
     use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
     use core::ptr;
 
-    /// The start of `cvar_t`, a setting. C code changes it when the user does.
+    /// `cvar_t`, a setting. C code changes it when the user does.
     #[repr(C)]
     pub struct Setting {
         flags: c_uint,
-        texts: [*const c_char; 3],
+        name: *const c_char,
+        string: *const c_char,
+        description: *const c_char,
         /// The value as a whole number.
         pub integer: c_int,
+        value: f32,
+        vector: [f32; 3],
+        default: *const c_char,
+        callback: *const c_void,
+        aliases: *const c_void,
+        aliases_size: c_int,
+        initial: *const c_char,
+        program_fields: [[c_int; 3]; 2],
+        next: *const c_void,
+    }
+
+    impl Setting {
+        /// For the client.
+        pub const CLIENT: c_uint = 1 << 0;
+        /// For the server.
+        pub const SERVER: c_uint = 1 << 1;
+        /// Saved to the configuration file.
+        pub const ARCHIVE: c_uint = 1 << 5;
+    }
+
+    /// A setting that belongs to a Rust module.
+    #[repr(transparent)]
+    pub struct OwnSetting(UnsafeCell<Setting>);
+
+    // SAFETY: the engine only changes settings while nothing else uses them.
+    unsafe impl Sync for OwnSetting {}
+
+    impl OwnSetting {
+        /// A setting with its default value. It does nothing until it is
+        /// registered.
+        pub const fn new(
+            flags: c_uint,
+            name: &'static CStr,
+            value: &'static CStr,
+            description: &'static CStr,
+        ) -> Self {
+            Self(UnsafeCell::new(Setting {
+                flags,
+                name: name.as_ptr(),
+                string: value.as_ptr(),
+                description: description.as_ptr(),
+                integer: 0,
+                value: 0.0,
+                vector: [0.0; 3],
+                default: ptr::null(),
+                callback: ptr::null(),
+                aliases: ptr::null(),
+                aliases_size: 0,
+                initial: ptr::null(),
+                program_fields: [[0; 3]; 2],
+                next: ptr::null(),
+            }))
+        }
+
+        /// The value as a whole number.
+        pub fn integer(&self) -> c_int {
+            // SAFETY: always valid, and see above.
+            unsafe { (*self.0.get()).integer }
+        }
+
+        /// Adds it to the engine's list, which sets the value.
+        pub fn register(&'static self) {
+            // SAFETY: a complete setting that stays where it is.
+            unsafe { Cvar_RegisterVariable(self.0.get()) };
+        }
     }
 
     unsafe extern "C" {
@@ -79,6 +149,18 @@ mod engine {
         /// The next number of the C library's random sequence, from 0 to
         /// [`RAND_MAX`].
         pub fn rand() -> c_int;
+        /// Adds a setting to the list of all settings.
+        fn Cvar_RegisterVariable(setting: *mut Setting);
+        /// Like `snprintf`, but returns -1 and prints a warning if the text is too
+        /// long.
+        pub fn dpsnprintf(buffer: *mut c_char, size: usize, format: *const c_char, ...) -> c_int;
+        /// The visible length of a text with color codes where each byte is a
+        /// character. If `size` isn't 0, only that many bytes count.
+        pub fn COM_StringLengthNoColors(
+            text: *const c_char,
+            size: usize,
+            valid: *mut bool,
+        ) -> usize;
         /// How much to print about the entities that are sent.
         pub static developer_networkentities: Setting;
     }
@@ -128,6 +210,45 @@ mod engine {
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod raw {
     use core::ffi::{CStr, c_char, c_int};
+    use core::marker::PhantomData;
+
+    /// The bytes of a C string up to its terminator. Unlike [`text`], this doesn't
+    /// look for the terminator first.
+    #[derive(Clone)]
+    pub struct Bytes<'a> {
+        next: *const u8,
+        string: PhantomData<&'a [u8]>,
+    }
+
+    impl Bytes<'_> {
+        /// # Safety
+        ///
+        /// `text` must be terminated, or never be read further than it goes, and
+        /// nothing may write to it while this is in use.
+        pub unsafe fn new(text: *const c_char) -> Self {
+            Self {
+                next: text.cast(),
+                string: PhantomData,
+            }
+        }
+    }
+
+    impl Iterator for Bytes<'_> {
+        type Item = u8;
+
+        #[inline(always)]
+        fn next(&mut self) -> Option<u8> {
+            // SAFETY: this never goes past the terminator, and the caller of `new`
+            // guarantees the rest.
+            unsafe {
+                let byte = *self.next;
+                (byte != 0).then(|| {
+                    self.next = self.next.add(1);
+                    byte
+                })
+            }
+        }
+    }
 
     /// Borrows `len` values from C. A null pointer or zero length gives an empty
     /// slice, which C callers may pass but [`core::slice::from_raw_parts`]

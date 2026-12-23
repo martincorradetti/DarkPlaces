@@ -74,6 +74,7 @@ What the first candidates own and touch:
 | `mathlib` | Constant tables; callers own the random seed | Migrated. Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
 | `matrixlib` | None; callers own the matrices, and sometimes pass the same one as input and output | Migrated. Used by 29 files. More than half of the C file is a variant for another memory layout that no build uses |
 | `filematch` | Lists of strings from the zone memory pool, which C code reads directly | Migrated. Its own listing of directories for Windows and Unix, now from Rust's standard library |
+| `utf8lib` | None; callers own the text. The setting `utf8_enable` belongs to this file, and C code reads and changes it | Migrated. Reading characters without UTF-8 is a macro in `utf8lib.h`, which stays in C |
 | `hmac` | A temporary buffer, no longer from `tempmempool` | Migrated |
 | `fractalnoise` | A table of random values, made on first use | Migrated. Draws from the C library's `rand`, whose sequence the whole engine shares |
 | `com_infostring` | Edits caller buffers in place | Migrated |
@@ -175,7 +176,7 @@ The progs loader also carries upstream TODO notes about unchecked header fields 
 
 - `COPYING` is GPL version 2, and file headers that name a licence say "version 2 of the License, or (at your option) any later version".
 - 112 files have no licence notice of their own. They are treated as GPL under the repository's `COPYING`.
-- Exceptions to carry forward: `convex` (MIT-style, notice must be kept), the Unicode tables in `utf8lib.c` (Unicode licence, notice must be kept), and `bih`, `curves`, `lhnet`, `polygon`, `svbsp` (public domain).
+- Exceptions to carry forward: `convex` (MIT-style, notice must be kept), the Unicode tables in `utf8lib.c` (Unicode licence, notice must be kept; it is in `dp-text/src/case.rs` too), and `bih`, `curves`, `lhnet`, `polygon`, `svbsp` (public domain).
 - A port that follows this source closely is a derived work, so **the Rust code has to be GPL-2.0-or-later**, with the id Software and DarkPlaces copyright lines kept in ported files.
 - Each Rust dependency needs a GPL-compatible licence. Apache-2.0-only crates are compatible with GPL version 3 but not version 2, so they would restrict the "or later" choice.
 
