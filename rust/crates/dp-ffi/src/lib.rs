@@ -57,10 +57,14 @@ pub mod model;
 pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
+#[cfg(feature = "world")]
+pub mod program;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]
 pub mod utf8lib;
+#[cfg(feature = "world")]
+pub mod world;
 
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
@@ -179,6 +183,29 @@ mod engine {
         pub fn Con_Printf(format: *const c_char, ...);
         /// Prints to the console if the user wants messages for developers.
         pub fn Con_DPrint(text: *const c_char);
+        /// The same, in the manner of `printf`.
+        pub fn Con_DPrintf(format: *const c_char, ...);
+        /// Copies a string. Prints a warning if it has to cut it off. The last two are
+        /// where the call is.
+        pub fn dp__strlcpy(
+            to: *mut c_char,
+            from: *const c_char,
+            size: usize,
+            function: *const c_char,
+            line: c_uint,
+        ) -> usize;
+        /// Ends the QuakeC program because of an entity that it doesn't have, with
+        /// `longjmp`. The last two are where the call is.
+        pub fn PRVM_EDICT_NUM_ERROR(
+            program: *mut c_void,
+            entity: c_uint,
+            file: *const c_char,
+            line: c_int,
+        ) -> c_uint;
+        /// Prepares `collision.c` or its replacement.
+        pub fn Collision_Init();
+        /// The smallest size of a cell of the grid for finding entities.
+        pub static sv_areagrid_mingridsize: Setting;
         /// Reads the number at the start of a string, in the C library's way, or
         /// gives 0.
         pub fn atof(text: *const c_char) -> f64;

@@ -89,13 +89,17 @@ endif
 #   DP_RUST=enabled           use every Rust replacement
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
-MIGRATED=bih collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse polygon portals svbsp utf8lib
+MIGRATED=bih collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse polygon portals svbsp utf8lib world
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
 else ifeq ($(DP_RUST), enabled)
 	RUST_MODULES=$(MIGRATED)
 else
 	RUST_MODULES=$(filter $(DP_RUST),$(MIGRATED))
+endif
+# The Rust version of world.c doesn't support the physics engine.
+ifneq ($(DP_LINK_ODE),)
+	RUST_MODULES:=$(filter-out world,$(RUST_MODULES))
 endif
 ifneq ($(filter-out disabled enabled $(MIGRATED),$(DP_RUST)),)
 $(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED),$(DP_RUST))', choose from: $(MIGRATED))

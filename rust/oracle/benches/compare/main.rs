@@ -26,6 +26,7 @@ mod polygon;
 mod portals;
 mod svbsp;
 mod utf8lib;
+mod world;
 
 const SAMPLES: usize = 200;
 const SAMPLE_TIME: Duration = Duration::from_micros(500);
@@ -86,4 +87,5 @@ fn main() {
     portals::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);
+    world::run(&bench);
 }

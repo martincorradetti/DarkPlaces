@@ -53,6 +53,7 @@ NOT_REPLACED = {
     "mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"},
     "portals": {"Portal_CheckBox", "Portal_CheckPolygon"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
+    "world": {"World_ClearLink", "World_InsertLinkBefore", "World_RemoveLink"},
 }
 SLOWER = 10  # percent
 

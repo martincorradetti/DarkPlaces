@@ -407,11 +407,11 @@ def run(binary, gamedir, client):
     if any(line.strip() == "SMOKE-BADAUTH" for line in text.splitlines()):
         fail("accepted an rcon command signed with the wrong password")
     lines = [line for line in text.splitlines()
-             if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ")) or "Collision_NewBrush" in line]
+             if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ")) or "Collision_NewBrush" in line]
     # How many frames run before the engine quits varies, so stop at "done".
     lines = lines[:lines.index("SMOKE done") + 1]
     if client:
-        lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch"))]
+        lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch", "server areagrid "))]
     return lines
 
 

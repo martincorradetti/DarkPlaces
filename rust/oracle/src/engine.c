@@ -346,3 +346,78 @@ size_t oracle_collision_layout(size_t *out)
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
 }
+
+// For world.c: a program with entities and a world, which belong together.
+
+cvar_t sv_areagrid_mingridsize;
+prvm_eval_t prvm_badvalue;
+
+void oracle_set_cell_size(float value)
+{
+	sv_areagrid_mingridsize.value = value;
+}
+
+unsigned int PRVM_EDICT_NUM_ERROR(prvm_prog_t *prog, unsigned int n, const char *filename, int fileline)
+{
+	Con_Printf("bad entity %u\n", n); // the engine leaves with longjmp
+	return 0;
+}
+
+#define FIELDS 4 // of each entity, the last one is solid
+
+prvm_prog_t *oracle_program(int count)
+{
+	prvm_prog_t *prog = calloc(1, sizeof(*prog));
+	edict_engineprivate_t *priv = calloc(count, sizeof(*priv));
+	int i;
+
+	prog->num_edicts = prog->max_edicts = count;
+	prog->edicts = calloc(count, sizeof(*prog->edicts));
+	prog->edictprivate = priv;
+	prog->edictsfields.fp = calloc(count * FIELDS, sizeof(prvm_vec_t));
+	memset(&prog->fieldoffsets, 0xff, sizeof(prog->fieldoffsets));
+	prog->fieldoffsets.solid = FIELDS - 1;
+	for (i = 0; i < count; i++)
+	{
+		prog->edicts[i].priv.server = priv + i;
+		prog->edicts[i].fields.fp = prog->edictsfields.fp + i * FIELDS;
+	}
+	return prog;
+}
+
+void oracle_free_program(prvm_prog_t *prog)
+{
+	free(prog->edictprivate);
+	free(prog->edictsfields.fp);
+	free(prog->edicts);
+	free(prog);
+}
+
+world_t *oracle_world(void)
+{
+	return calloc(1, sizeof(world_t));
+}
+
+void oracle_free_world(world_t *world)
+{
+	free(world);
+}
+
+size_t oracle_world_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(world_t, mins), offsetof(world_t, maxs), offsetof(world_t, prog), offsetof(world_t, areagrid_stats_calls),
+		offsetof(world_t, areagrid_stats_nodechecks), offsetof(world_t, areagrid_stats_entitychecks), offsetof(world_t, areagrid),
+		offsetof(world_t, areagrid_outside), offsetof(world_t, areagrid_bias), offsetof(world_t, areagrid_size),
+		offsetof(world_t, areagrid_marknumber), sizeof(link_t), offsetof(link_t, list.next), offsetof(link_t, entitynumber),
+		sizeof(prvm_edict_t), offsetof(prvm_edict_t, priv), offsetof(prvm_edict_t, fields),
+		offsetof(edict_engineprivate_t, areagrid), offsetof(edict_engineprivate_t, areagridmarknumber),
+		offsetof(edict_engineprivate_t, areamins), offsetof(edict_engineprivate_t, areamaxs),
+		offsetof(prvm_prog_t, num_edicts), offsetof(prvm_prog_t, max_edicts), offsetof(prvm_prog_t, edicts),
+		offsetof(prvm_prog_t, fieldoffsets.solid),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}

@@ -309,6 +309,24 @@ const FILES: &[(&str, &[&str])] = &[
             "wstrlen",
         ],
     ),
+    (
+        "world.c",
+        &[
+            "World_Init",
+            "World_Shutdown",
+            "World_Start",
+            "World_End",
+            "World_ClearLink",
+            "World_RemoveLink",
+            "World_InsertLinkBefore",
+            "World_PrintAreaStats",
+            "World_SetSize",
+            "World_UnlinkAll",
+            "World_UnlinkEdict",
+            "World_EntitiesInBox",
+            "World_LinkEdict",
+        ],
+    ),
 ];
 
 /// Parts of files that the C code needs, when the rest of the file would need half

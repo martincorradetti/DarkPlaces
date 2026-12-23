@@ -1036,6 +1036,52 @@ pub fn console() -> Vec<u8> {
     unsafe { std::slice::from_raw_parts(oracle_console(&mut length), length) }.to_vec()
 }
 
+/// `world.c`, and helpers to make programs with entities.
+pub mod world {
+    use super::*;
+    use dp_ffi::program::{Entity, Program};
+    use dp_ffi::world::World;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_World_PrintAreaStats(world: *mut World, worldname: *const c_char);
+        pub fn c_World_SetSize(
+            world: *mut World,
+            filename: *const c_char,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            prog: *mut Program,
+        );
+        pub fn c_World_UnlinkAll(world: *mut World);
+        pub fn c_World_UnlinkEdict(ent: *mut Entity);
+        pub fn c_World_EntitiesInBox(
+            world: *mut World,
+            requestmins: *const Vec3,
+            requestmaxs: *const Vec3,
+            maxlist: c_int,
+            list: *mut *mut Entity,
+        ) -> c_int;
+        pub fn c_World_LinkEdict(
+            world: *mut World,
+            ent: *mut Entity,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            link_solid_not: bool,
+        );
+
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_world_layout(out: *mut usize) -> usize;
+        /// The setting `sv_areagrid_mingridsize`, for both versions.
+        pub fn oracle_set_cell_size(value: f32);
+        /// A program with some entities that have four fields, the last is `solid`.
+        pub fn oracle_program(count: c_int) -> *mut Program;
+        pub fn oracle_free_program(program: *mut Program);
+        /// A world that isn't ready yet.
+        pub fn oracle_world() -> *mut World;
+        pub fn oracle_free_world(world: *mut World);
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

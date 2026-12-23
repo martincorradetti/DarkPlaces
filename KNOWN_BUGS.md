@@ -28,6 +28,8 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [18](#18) | `allsolid` is the wrong way round | `collision.c` | Mods can take a stuck object for a free one | Reproduced | Same as C |
 | [19](#19) | `collision_debug_tracelineasbox` | `collision.c` | Lines miss objects | Reproduced | Same as C |
 | [20](#20) | Cache for traces after it grows | `collision.c` | Some traces are done twice | Reproduced | Same as C |
+| [21](#21) | Extremely large boxes | `world.c` | Mods don't find objects | Reproduced | Same as C |
+| [22](#22) | `sv_areastats` and `cl_areastats` | `world.c` | Always show 0 nodes | Reproduced | Same as C |
 
 ## 1
 
@@ -188,6 +190,7 @@ The C code accesses memory that isn't its own, never ends or crashes in these ca
 | The same | `r_skeletal_debugbonecomponent -1` with `r_skeletal_debugbone` set to a bone | Writes before the matrix | Counts from the end | Limit the setting to 0 to 11 |
 | `collision.c`, `Collision_NewBrushFromPlanes` | Planes that don't enclose anything and don't start with those of a box | Reads the box around the brush from whatever is behind it | The box is around the origin | Return early if there are no corners |
 | The same | A face with more than 64 corners | Reads a few numbers beyond its buffer before giving up | Gives up | Check the number first |
+| `world.c`, `World_UnlinkAll`, `World_LinkEdict` | A world without a map yet | Follows a null pointer | Nothing to remove; starts a new list | Check for null |
 | `mathlib.c`, `LoopingFrameNumberFromDouble`, `noise4f`; `com_msg.c`, positions and angles | Numbers that don't fit in an `int` | Undefined | The nearest number that fits, some value, and what C does on x86 | Limit the number before converting |
 
 What the Rust versions do differently is also listed in [PROGRESS.md](rust/docs/PROGRESS.md#intended-differences-from-c), together with differences that don't come from bugs.
@@ -226,6 +229,23 @@ What the Rust versions do differently is also listed in [PROGRESS.md](rust/docs/
 - **Reproduce:** look up 128 different traces in one frame, then the last one again. The 128th makes the table grow from 128 to 256 places. Out of 1,000 attempts with different coordinates, the second search missed it 477 times. It misses if the place differs between the two sizes, which is about half of the time. Reproduced with a small program.
 - **Effect:** only a little time.
 - **Solution:** calculate `hashindex` again after `Collision_Cache_Reset(false)`.
+
+## 21
+
+**Searching an extremely large box doesn't find anything in the grid**
+
+- **Location:** `world.c:213-219`, `World_EntitiesInBox`, and `world.c:292-296`, `World_LinkEdict_AreaGrid`. The number of a grid cell is converted to `int` before it is limited to the grid. A number beyond 2^31 becomes the lowest one on x86. In C this is undefined.
+- **Reproduce:** three objects in a small map, one of them 10^12 units long. A search of 10^9 units around them finds all three. A search of 10^12 units finds two: only those that are too large for the grid. Reproduced with a small program. With the default setting, the limit is about 2.7 * 10^11 units.
+- **Effect:** a mod that calls `findradius` with such a number, to get everything, gets almost nothing. The other way round, an object that begins inside of the grid and ends that far away can be left out of all lists, so nothing finds or hits it.
+- **Solution:** limit the numbers to the range from -1 to `AREA_GRID` before converting them.
+
+## 22
+
+**`sv_areastats` and `cl_areastats` always show 0 nodes**
+
+- **Location:** `world.c:104`, `World_PrintAreaStats`. It prints `areagrid_stats_nodechecks`, but nothing counts there.
+- **Reproduce:** `sv_areastats` on a running server: `1670 calls 0 nodes (0.000000 per call)`. If there were no calls yet, it divides by zero and prints `-nan`.
+- **Solution:** add the number of cells in `World_EntitiesInBox`, or remove it from the message.
 
 ## Not a bug in the engine
 

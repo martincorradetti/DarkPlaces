@@ -41,7 +41,7 @@ DP_VIDEO_CAPTURE?=enabled
 .endif
 
 # The Rust replacements for these can only be selected in the GNU makefile
-OBJ_MIGRATED=bih.o collision.o com_crc16.o com_ents.o com_ents4.o com_infostring.o com_msg.o curves.o filematch.o fractalnoise.o hmac.o mathlib.o matrixlib.o mdfour.o mod_skeletal_animatevertices_generic.o mod_skeletal_animatevertices_sse.o polygon.o portals.o svbsp.o utf8lib.o
+OBJ_MIGRATED=bih.o collision.o com_crc16.o com_ents.o com_ents4.o com_infostring.o com_msg.o curves.o filematch.o fractalnoise.o hmac.o mathlib.o matrixlib.o mdfour.o mod_skeletal_animatevertices_generic.o mod_skeletal_animatevertices_sse.o polygon.o portals.o svbsp.o utf8lib.o world.o
 
 # X11 libs
 UNIX_X11LIBPATH=/usr/X11R6/lib
