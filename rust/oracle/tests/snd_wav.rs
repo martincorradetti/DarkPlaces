@@ -9,7 +9,8 @@ use dp_ffi::snd_wav::{S_LoadWavFile, wav_fetcher};
 use dp_ffi::sound::{Channel, Fetcher, Format, Sfx};
 use dp_oracle::{Rng, console, sound::*};
 
-/// A setting is the same for all threads, so only one test uses it at a time.
+/// A setting, and where the original code is in a file, are the same for all threads, so
+/// only one test uses them at a time.
 static ENGINE: Mutex<()> = Mutex::new(());
 
 #[test]
@@ -347,6 +348,7 @@ fn noise_matches() {
 /// Damaged files that stop the C version or make it read other memory.
 #[test]
 fn dangerous_files_are_refused() {
+    let _guard = ENGINE.lock().unwrap_or_else(PoisonError::into_inner);
     let format = |channels: u16, bits: u16| {
         let mut contents = vec![1, 0];
         contents.extend(channels.to_le_bytes());
