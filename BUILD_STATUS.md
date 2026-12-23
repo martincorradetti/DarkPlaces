@@ -42,12 +42,13 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 |---|---|---|
 | lists | passed | 7 migrated files |
 | rust | passed | no warnings, 22 unit tests |
-| compile | passed | 218 objects, no warnings, and the Rust library |
+| compile | passed | 220 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
 | equivalence | passed | 25 differential tests |
 | runtime | passed | server identical: 457 lines; client identical: 415 lines and the screenshot |
-| clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 26 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +20.8%, PolygonF brush faces +15.4%, SVBSP 200 occluders +23.5%, SVBSP 200 queries +25.6% |
+| demos | passed | identical: 4 simulations and 5 playbacks |
+| clean | passed | built from tracked files; 220 objects compared, none stale |
+| bench | passed | 26 benchmarks, over 10% slower: Q3PatchTesselationOnX 9x9 +19.3%, SVBSP 200 queries +30.0% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
