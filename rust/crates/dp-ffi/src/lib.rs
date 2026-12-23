@@ -30,8 +30,12 @@ pub mod mathlib;
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
+#[cfg(feature = "portals")]
+pub mod model;
 #[cfg(feature = "polygon")]
 pub mod polygon;
+#[cfg(feature = "portals")]
+pub mod portals;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]
@@ -141,6 +145,8 @@ mod engine {
         pub fn SZ_GetSpace(message: *mut c_void, length: c_int) -> *mut u8;
         /// Appends bytes to a message, in the same way.
         pub fn SZ_Write(message: *mut c_void, data: *const u8, length: c_int);
+        /// Prints to the console.
+        pub fn Con_Print(text: *const c_char);
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
         /// Reads the number at the start of a string, in the C library's way, or

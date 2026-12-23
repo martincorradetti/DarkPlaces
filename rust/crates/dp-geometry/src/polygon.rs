@@ -53,6 +53,7 @@ pub type Vec3<T> = [T; 3];
 
 /// The points where `dot(point, normal) == dist`. The front is the side that
 /// `normal` points to.
+#[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Plane<T> {
     /// Unit length normal.

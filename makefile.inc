@@ -69,7 +69,6 @@ OBJ_COMMON= \
 	netconn.o \
 	palette.o \
 	phys.o \
-	portals.o \
 	protocol.o \
 	prvm_cmds.o \
 	prvm_edict.o \

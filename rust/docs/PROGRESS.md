@@ -5,10 +5,10 @@ Last updated: 2026-12-23
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2. Engine services | `com_ents.c`, `com_ents4.c`, `com_msg.c`, `matrixlib.c`, `filematch.c` and `utf8lib.c` migrated |
+| 2. Engine services | `com_ents.c`, `com_ents4.c`, `com_msg.c`, `matrixlib.c`, `filematch.c`, `utf8lib.c` and `portals.c` migrated |
 | 3 to 8 | Not started |
 
-16 of 118 C files have a Rust replacement: 7,861 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+17 of 118 C files have a Rust replacement: 8,274 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
 
 ## Migrated files
 
@@ -25,6 +25,7 @@ Last updated: 2026-12-23
 | `matrixlib.c` | Bit-identical for 200,000 random inputs per function, including matrices without an inverse and the uses where input and output are the same | Combining matrices and transforming points over 60% faster, inverses 16 to 20%; packing bone poses 49% slower | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
+| `portals.c` | Same leafs, surfaces, triangles and boxes in the same order for 64,000 searches in 6,400 random maps, some with rooms that lead back to themselves or too many openings for the buffer | 9 to 10% faster | C |
 | `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 45% slower; changes 53% faster | C |
 | `com_msg.c` | Same bytes, results and errors for 1,200,000 random writes and as many reads, over all protocols, with full and damaged messages | Writing over 40% faster with DP7, up to 30% slower with Quake's protocol; reading about 45%, strings 75% faster | C |
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
@@ -66,6 +67,8 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - On Windows, `fromwtf8` also ends the text if it returns an error. In C the buffer then has no end, and most callers don't check for the error.
 - `u8_mbstowcs`, `u8_wcstombs`, `utf8_lengths` and `utf8_range` don't exist in the Rust build. Nothing else uses them.
 - `u8_quake2utf8map` is read-only, so writing to it crashes. No C code does.
+- `Portal_CheckPolygon` and `Portal_CheckBox` don't exist in the Rust build. Nothing calls them.
+- `Portal_Visibility` ignores the corners of an opening beyond 256, and planes beyond 1,024. In C they are written out of bounds. If the model is damaged, the engine stops with a message instead of accessing memory out of bounds.
 - `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
 - `SVBSP_Init` with space for fewer than three nodes reports that it ran out, and polygons are ignored. In C it writes out of bounds.
 
@@ -81,7 +84,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `portals.c`, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stage 1 is complete. Next in stage 2 is `protocol.c`, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 

@@ -6,14 +6,15 @@
 The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
-explosion and a reflecting surface the noise functions.
+explosion and a reflecting surface the noise functions. Then the client finds
+what the lights reach a second time, through the portals between the rooms.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
 over the network with an HMAC-MD4 signed rcon command and a wrongly signed one.
 With --client they are SDL clients, which host the map, join it and render it.
 The ball is left out of that comparison because its path depends on the frame
-rate, and a screenshot is compared instead, pixel for pixel. The client needs a
+rate, and two screenshots are compared instead, pixel for pixel. The client needs a
 display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
@@ -100,8 +101,9 @@ def pack_vertex(point, normal):
 
 
 def build_surfaces(brushes):
-    """The vertex, triangle and face lumps: every brush side, and a curved sheet."""
-    vertices, triangles, faces = [], [], []
+    """The vertex, triangle and face lumps: every brush side, and a curved sheet. Also
+    the space that each face takes."""
+    vertices, triangles, faces, bounds = [], [], [], []
     for brush in brushes:
         for index, plane in enumerate(brush):
             points = brush_face(brush, index)
@@ -112,15 +114,43 @@ def build_surfaces(brushes):
                                      -1, 0, 0, 0, 0, *[0] * 14))
             vertices += [pack_vertex(point, plane[:3]) for point in points]
             triangles += fan
+            bounds.append(([min(axis) for axis in zip(*points)], [max(axis) for axis in zip(*points)]))
     size = 5
     lo, hi = (-500.0, -500.0, -260.0), (500.0, 500.0, 260.0)
     faces.append(struct.pack("<12i3i6f3i2i", 1, -1, 2, len(vertices), size * size, 0, 0,
                              -1, 0, 0, 0, 0, 0, 0, 0, *lo, *hi, 0, 0, 0, size, size))
+    bounds.append((lo, hi))
     for row in range(size):
         for column in range(size):
             height = (-250.0, 250.0)[(row + column) % 2] * (1 + row) / size
             vertices.append(pack_vertex([-500.0 + 250 * column, -500.0 + 250 * row, height], [0.0, 0.0, 1.0]))
-    return b"".join(vertices), struct.pack(f"<{len(triangles)}i", *triangles), b"".join(faces), len(faces)
+    return b"".join(vertices), struct.pack(f"<{len(triangles)}i", *triangles), b"".join(faces), bounds
+
+
+CUTS = -400.0, 200.0  # between the rooms of the map, along both axes; the first is in sight of a light
+CLOSED = 2, 0  # the room that doesn't count as part of the map, so that nothing is seen through it
+
+
+def build_tree(first_plane):
+    """Planes and nodes that divide the map into 3x3 rooms, and the column and row
+    of each room."""
+    planes = [(float(axis == 0), float(axis == 1), 0.0, dist) for axis in range(2) for dist in CUTS]
+    nodes, rooms = [], []
+
+    def divide(axis, child):
+        """Cuts off the last third, and then the second one."""
+        index = len(nodes)
+        nodes.extend([None, None])
+        nodes[index] = (first_plane + 2 * axis + 1, child(2), index + 1)
+        nodes[index + 1] = (first_plane + 2 * axis, child(1), child(0))
+        return index
+
+    def room(column, row):
+        rooms.append((column, row))
+        return -len(rooms)
+
+    divide(0, lambda column: divide(1, lambda row: room(column, row)))
+    return planes, nodes, rooms
 
 
 def build_map():
@@ -145,16 +175,29 @@ def build_map():
 
     lo, hi = (-size, -size, -height), (size, size, height)
     leaf_brushes = struct.pack(f"<{len(brushes)}i", *range(len(brushes)))
-    vertices, triangles, faces, nfaces = build_surfaces(brushes)
-    leaf = struct.pack("<12i", 0, 0, *lo, *hi, 0, nfaces, 0, len(brushes))
+    vertices, triangles, faces, bounds = build_surfaces(brushes)
+    nfaces = len(bounds)
+    cuts, nodes, rooms = build_tree(nplanes)
+    planes += b"".join(struct.pack("<4f", *plane) for plane in cuts)
+    edges = -size, *CUTS, size
+    leafs, leaf_faces = b"", []
+    for column, row in rooms:
+        # What is in the closed room is only drawn because its neighbour has it too.
+        last = 2 if (column + 1, row) == CLOSED else column
+        room_lo, room_hi = (edges[column], edges[row]), (edges[last + 1], edges[row + 1])
+        inside = [face for face, (face_lo, face_hi) in enumerate(bounds)
+                  if all(face_lo[i] <= room_hi[i] and face_hi[i] >= room_lo[i] for i in range(2))]
+        leafs += struct.pack("<12i", -1 if (column, row) == CLOSED else 0, 0, *lo, *hi,
+                             len(leaf_faces), len(inside), 0, len(brushes))
+        leaf_faces += inside
     lumps = [
         b'{\n"classname" "worldspawn"\n}\n\0',
         struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
         + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1),
         planes,
-        struct.pack("<9i", 0, -1, -2, *lo, *hi),
-        leaf + leaf,
-        struct.pack(f"<{nfaces}i", *range(nfaces)),
+        b"".join(struct.pack("<9i", *node, *lo, *hi) for node in nodes),
+        leafs,
+        struct.pack(f"<{len(leaf_faces)}i", *leaf_faces),
         leaf_brushes,
         struct.pack("<6f4i", *lo, *hi, 0, nfaces, 0, len(brushes)),
         brush_lump,
@@ -234,7 +277,9 @@ def run(binary, gamedir, client):
                     "+cl_explosions_lifetime", "1000", "+cl_explosions_alpha_start", "1", "+cl_explosions_alpha_end", "1",
                     "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
                     # Light the world with shadows, and report how they were found.
-                    "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1"]
+                    # smoke.qc switches from the shadow volume tree to portals for the second screenshot.
+                    "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1",
+                    "+mod_bsp_portalize", "1", "+r_shadow_realtime_world_compileportalculling", "0"]
     else:
         command += ["+host_maxwait", "0"]
     command += ["+map", "smoke"]
@@ -285,9 +330,12 @@ def run(binary, gamedir, client):
     return lines
 
 
-def read_screenshot(gamedir):
+SCREENSHOTS = "smoke", "portals"
+
+
+def read_screenshot(gamedir, name):
     """Width, height and pixels of the uncompressed TGA that the client wrote."""
-    files = list(gamedir.rglob("smoke.tga"))
+    files = list(gamedir.rglob(name + ".tga"))
     if len(files) != 1:
         raise SystemExit(f"expected one screenshot, found {files}")
     data = files[0].read_bytes()
@@ -365,29 +413,29 @@ def main():
             print(f"{binary}: ok, {len(lines)} lines, traces hit {hits['wall']} brushes and {hits['curve']} curves")
             if not all(hits.values()):
                 raise SystemExit(f"{binary}: the traces missed a kind of surface")
-            image = None
-            if args.client:
-                image = read_screenshot(root)
+            images = [read_screenshot(root, name) for name in SCREENSHOTS] if args.client else []
+            for name, image in zip(SCREENSHOTS, images):
                 colours = len(set(image[2]))
                 print(f"{binary}: rendered {image[0]}x{image[1]} pixels in {colours} colours")
                 if colours < 50:
                     raise SystemExit(f"{binary}: the screenshot is nearly blank")
                 if args.screenshots:
                     args.screenshots.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(next(root.rglob("smoke.tga")), args.screenshots / f"{index}.tga")
-            results.append((lines, image))
+                    shutil.copy(next(root.rglob(name + ".tga")), args.screenshots / f"{name}-{index}.tga")
+            results.append((lines, images))
 
     if len(results) == 2:
-        (a, image_a), (b, image_b) = results
+        (a, images_a), (b, images_b) = results
         for x, y in zip(a, b):
             if x != y:
                 raise SystemExit(f"first difference:\n  reference: {x}\n  candidate: {y}")
         if len(a) != len(b):
             raise SystemExit(f"different line counts: {len(a)} and {len(b)}")
-        if image_a != image_b:
-            different = sum(x != y for x, y in zip(image_a[2], image_b[2]))
-            raise SystemExit(f"the screenshots differ in {different} pixels")
-        print(f"identical: {len(a)} lines" + (" and the screenshot" if args.client else ""))
+        for name, image_a, image_b in zip(SCREENSHOTS, images_a, images_b):
+            if image_a != image_b:
+                different = sum(x != y for x, y in zip(image_a[2], image_b[2]))
+                raise SystemExit(f"the screenshots {name}.tga differ in {different} pixels")
+        print(f"identical: {len(a)} lines" + (f" and {len(images_a)} screenshots" if args.client else ""))
 
 
 if __name__ == "__main__":

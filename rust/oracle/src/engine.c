@@ -5,6 +5,7 @@
 #include "protocol.h"
 #include <setjmp.h>
 #include "utf8lib.h"
+#include "model_shared.h"
 #include <ctype.h>
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
@@ -212,4 +213,29 @@ qbool oracle_same_setting(const cvar_t *a, const cvar_t *b)
 size_t oracle_setting_size(void)
 {
 	return sizeof(cvar_t);
+}
+
+size_t oracle_model_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(mplane_t), offsetof(mplane_t, normal), offsetof(mplane_t, dist), offsetof(mplane_t, type),
+		sizeof(mnode_t), offsetof(mnode_t, plane), offsetof(mnode_t, portals), offsetof(mnode_t, mins), offsetof(mnode_t, children),
+		sizeof(mleaf_t), offsetof(mleaf_t, plane), offsetof(mleaf_t, portals), offsetof(mleaf_t, mins), offsetof(mleaf_t, clusterindex),
+		offsetof(mleaf_t, numleafsurfaces), offsetof(mleaf_t, firstleafsurface), offsetof(mleaf_t, portalmarkid),
+		sizeof(mportal_t), offsetof(mportal_t, next), offsetof(mportal_t, past), offsetof(mportal_t, numpoints),
+		offsetof(mportal_t, points), offsetof(mportal_t, plane), sizeof(mvertex_t),
+		sizeof(msurface_t), offsetof(msurface_t, num_triangles), offsetof(msurface_t, num_firsttriangle), offsetof(msurface_t, mins), offsetof(msurface_t, maxs),
+		sizeof(surfmesh_t), offsetof(surfmesh_t, num_triangles), offsetof(surfmesh_t, data_element3i), offsetof(surfmesh_t, num_vertices), offsetof(surfmesh_t, data_vertex3f),
+		offsetof(model_t, num_surfaces), offsetof(model_t, data_surfaces), offsetof(model_t, surfmesh), offsetof(model_t, brush),
+		offsetof(model_t, brush.data_nodes), offsetof(model_t, brush.num_leafs), offsetof(model_t, brush.data_leafs),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+size_t oracle_model_size(void)
+{
+	return sizeof(model_t);
 }

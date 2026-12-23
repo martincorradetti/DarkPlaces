@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `svbsp.c`, `utf8lib.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `polygon.c`, `portals.c`, `svbsp.c`, `utf8lib.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -21,9 +21,9 @@ Results for each push are on the [Actions page](https://github.com/martincorrade
 | Platform | `DP_RUST` | Compiled | Linked | Equivalent | Server run | Client run |
 |---|---|---|---|---|---|---|
 | Linux x86-64, GCC 13 | disabled | yes | yes | reference | yes | yes, software OpenGL |
-| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshots |
 | Windows x86-64, MSYS2 UCRT64, GCC 16 | disabled | yes | yes | reference | yes | yes, software OpenGL |
-| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshot |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshots |
 | Windows x86-64, cross-compiled on Linux with MinGW | both | yes | yes | not run | not run | not run |
 | Windows, Visual Studio project | disabled | not tried | | | | |
 | | enabled | not supported | | | | |
@@ -39,14 +39,14 @@ Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 16 migrated files |
-| rust | passed | no warnings, 48 unit tests |
+| lists | passed | 17 migrated files |
+| rust | passed | no warnings, 49 unit tests |
 | compile | passed | 218 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 63 differential tests |
-| runtime | passed | server identical: 542 lines; client identical: 500 lines and the screenshot |
+| equivalence | passed | 67 differential tests |
+| runtime | passed | server identical: 542 lines; client identical: 500 lines and 2 screenshots |
 | clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 68 benchmarks, over 10% slower: InfoString_GetValue last key +29.3%, Q3PatchTesselationOnX 9x9 +21.0%, Matrix4x4_ToBonePose7s, 64 +49.4%, SVBSP 200 queries +28.4%, u8_tolower, 31 characters +79.8% |
+| bench | passed | 70 benchmarks, over 10% slower: InfoString_GetValue last key +15.2%, Q3PatchTesselationOnX 9x9 +20.3%, BoxOnPlaneSide, 256 +11.4%, Matrix4x4_ToBonePose7s, 64 +49.7%, SVBSP 200 queries +26.5%, u8_tolower, 31 characters +82.5% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -69,10 +69,11 @@ Written by `rust/tools/verify.py --write-status`.
 | `matrixlib.c` | 3 | 9 | Where entities and the view are, client only: errors in placing entities, inverting and transforming points change the screenshot. Poses of bones aren't reached |
 | `mdfour.c` | 4 | 3 | Hashes from QuakeC and signed rcon commands, checked against published values |
 | `polygon.c` | 6 | 5 | Collision brushes with up to 12 sides |
+| `portals.c` | 4 | 2 | Two lights in a map of nine rooms, client only: ignoring openings, not cutting what is seen through them, or missing surfaces changes the second screenshot. Seeing too much doesn't, because it only costs time |
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
 | `utf8lib.c` | 6, and 1 more on Windows | 9 | Measuring, padding, cutting and changing the case of text from QuakeC, with UTF-8 on and off, and text on the screen with UTF-8 off. Wrong lengths, color codes, letters or characters on the screen change the output. Typing and drawing with UTF-8 on aren't reached |
 
-The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view. It compares two builds with each other, so it can't notice what is wrong in both.
+The runtime test (`rust/smoke`) also covers a curved surface, 400 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view twice. It compares two builds with each other, so it can't notice what is wrong in both.
 
 It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 

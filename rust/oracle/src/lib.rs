@@ -5,6 +5,8 @@
 
 use core::ffi::{c_char, c_int, c_uint, c_void};
 
+pub mod maps;
+
 /// `bih.c`
 pub mod bih {
     use super::*;
@@ -568,6 +570,40 @@ pub mod polygon {
             back_count: *mut c_int,
             on_count: *mut c_int,
         );
+    }
+}
+
+/// `portals.c`
+pub mod portals {
+    use super::*;
+    use dp_ffi::model::{MapPlane, Model};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Portal_Visibility(
+            model: *const Model,
+            eye: *const [f32; 3],
+            leaflist: *mut c_int,
+            leafpvs: *mut u8,
+            numleafs: *mut c_int,
+            surfacelist: *mut c_int,
+            surfacepvs: *mut u8,
+            numsurfaces: *mut c_int,
+            frustumplanes: *const MapPlane,
+            numfrustumplanes: c_int,
+            exact: c_int,
+            boxmins: *const [f32; 3],
+            boxmaxs: *const [f32; 3],
+            updateleafsmins: *mut [f32; 3],
+            updateleafsmaxs: *mut [f32; 3],
+            shadowtrispvs: *mut u8,
+            lighttrispvs: *mut u8,
+            visitingleafpvs: *mut u8,
+        );
+        /// `sizeof` and `offsetof` values from the C headers, in the order that the
+        /// test lists them. Returns how many there are.
+        pub fn oracle_model_layout(out: *mut usize) -> usize;
+        /// `sizeof(model_t)`, which is more than the Rust structure has.
+        pub fn oracle_model_size() -> usize;
     }
 }
 

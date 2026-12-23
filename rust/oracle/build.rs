@@ -226,6 +226,14 @@ const FILES: &[(&str, &[&str])] = &[
             "PolygonD_Divide",
         ],
     ),
+    (
+        "portals.c",
+        &[
+            "Portal_CheckPolygon",
+            "Portal_CheckBox",
+            "Portal_Visibility",
+        ],
+    ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
         "utf8lib.c",

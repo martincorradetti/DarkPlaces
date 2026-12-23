@@ -255,6 +255,10 @@ void() PlayerPostThink =
 		centerprint(self, "^1Text ^x0F8on^7 screen");
 	if (shot == 10)
 		localcmd("screenshot smoke.tga\n");
-	if (shot == 30)
+	if (shot == 12)
+		localcmd("r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
+	if (shot == 24)
+		localcmd("screenshot portals.tga\n");
+	if (shot == 36)
 		localcmd("quit\n");
 };

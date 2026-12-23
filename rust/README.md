@@ -20,7 +20,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | Path | Contents |
 | --- | --- |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
-| `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree. No `unsafe`, no dependencies. |
+| `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, and the characters of Windows. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers. No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
@@ -59,6 +59,8 @@ fix that first.
    `BSDmakefile`, and out of `OBJ_COMMON` in `makefile.inc`.
 3. Add the C file to `oracle/build.rs`, with comparison tests that demand
    identical results, bit for bit for floating point, and benchmarks.
+   Random input can miss the interesting code and still match, so break that
+   code on purpose and see the comparison fail.
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice.
 5. `git add` new files, then run `rust/tools/verify.py --write-status`. Every

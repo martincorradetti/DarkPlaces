@@ -21,6 +21,7 @@ mod mathlib;
 mod matrixlib;
 mod mdfour;
 mod polygon;
+mod portals;
 mod svbsp;
 mod utf8lib;
 
@@ -78,6 +79,7 @@ fn main() {
     matrixlib::run(&bench);
     mdfour::run(&bench);
     polygon::run(&bench);
+    portals::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);
 }
