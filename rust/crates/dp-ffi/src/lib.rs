@@ -8,6 +8,8 @@
 pub mod bih;
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
+#[cfg(feature = "com_infostring")]
+pub mod com_infostring;
 #[cfg(feature = "curves")]
 pub mod curves;
 #[cfg(feature = "mdfour")]
@@ -17,9 +19,23 @@ pub mod polygon;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 
+/// Functions of the C code that the replacements call.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+mod engine {
+    use core::ffi::{c_char, c_int};
+
+    unsafe extern "C" {
+        /// Prints to the console, in the manner of `printf`.
+        pub fn Con_Printf(format: *const c_char, ...);
+    }
+
+    /// The most text that is handled in one piece, including a terminator.
+    pub const MAX_INPUTLINE: c_int = 16384;
+}
+
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod raw {
-    use core::ffi::c_int;
+    use core::ffi::{CStr, c_char, c_int};
 
     /// Borrows `len` values from C. A null pointer or zero length gives an empty
     /// slice, which C callers may pass but [`core::slice::from_raw_parts`]
@@ -49,6 +65,21 @@ mod raw {
         }
         // SAFETY: not null, and the caller guarantees the rest.
         unsafe { core::slice::from_raw_parts_mut(data, len) }
+    }
+
+    /// Borrows a C string without its terminator. A null pointer gives an empty
+    /// one.
+    ///
+    /// # Safety
+    ///
+    /// Unless `text` is null, it must be terminated, and nothing may write to it
+    /// while the slice is alive.
+    pub unsafe fn text<'a>(text: *const c_char) -> &'a [u8] {
+        if text.is_null() {
+            return &[];
+        }
+        // SAFETY: not null, and the caller guarantees the rest.
+        unsafe { CStr::from_ptr(text) }.to_bytes()
     }
 
     /// A C `int` length, with negative values read as zero.

@@ -43,6 +43,27 @@ pub mod com_crc16 {
     }
 }
 
+/// `com_infostring.c`
+pub mod com_infostring {
+    use std::ffi::c_char;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_InfoString_GetValue(
+            buffer: *const c_char,
+            key: *const c_char,
+            value: *mut c_char,
+            size: usize,
+        ) -> usize;
+        pub fn c_InfoString_SetValue(
+            buffer: *mut c_char,
+            size: usize,
+            key: *const c_char,
+            value: *const c_char,
+        );
+        pub fn c_InfoString_Print(buffer: *mut c_char);
+    }
+}
+
 /// `curves.c`
 pub mod curves {
     use super::*;
@@ -199,6 +220,18 @@ pub mod svbsp {
             number: c_int,
         ) -> c_int;
     }
+}
+
+/// What the code under test printed on the console of `engine.c` since the last
+/// call.
+pub fn console() -> Vec<u8> {
+    unsafe extern "C" {
+        fn oracle_console(length: *mut usize) -> *const u8;
+    }
+    let mut length = 0;
+    // SAFETY: returns `length` bytes that stay valid until the next print, and
+    // each thread has its own.
+    unsafe { std::slice::from_raw_parts(oracle_console(&mut length), length) }.to_vec()
 }
 
 /// SplitMix64: small, seedable, and good enough to generate test input.

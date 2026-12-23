@@ -36,6 +36,8 @@ string(vector v) vtos = #27;
 void(string command) localcmd = #46;
 void(vector a, vector lo, vector hi, vector b, float nomonsters, entity ignore) tracebox = #90;
 void(string s, ...) print = #339;
+string(string info, string key, string value, ...) infoadd = #226;
+string(string info, string key) infoget = #227;
 float(float ignorecase, string s, ...) crc16 = #494;
 string(string digest, string s, ...) digest_hex = #639;
 string(string format, ...) sprintf = #627;
@@ -67,6 +69,16 @@ void() hashes =
 	print("SMOKE md4 ", digest_hex("MD4", "abc"), "\n");
 	print("SMOKE md4 ", digest_hex("MD4", ""), "\n");
 	print("SMOKE md4 ", digest_hex("MD4", "12345678901234567890123456789012345678901234567890123456789012345678901234567890"), "\n");
+};
+
+void() infostrings =
+{
+	string info;
+	info = infoadd("", "name", "smoke");
+	info = infoadd(info, "team", "red");
+	info = infoadd(info, "name", "tester");
+	print("SMOKE info ", info, " ", infoget(info, "name"), " ", infoget(info, "team"), "\n");
+	print("SMOKE info ", infoadd(info, "team", ""), " ", infoget(info, "missing"), "\n");
 };
 
 void() traces =
@@ -105,6 +117,7 @@ void() worldspawn =
 	entity ball;
 	print("SMOKE map ", mapname, "\n");
 	hashes();
+	infostrings();
 	traces();
 	ball = spawn();
 	ball.classname = "ball";

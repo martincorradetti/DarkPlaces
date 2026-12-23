@@ -15,6 +15,14 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "com_infostring.c",
+        &[
+            "InfoString_GetValue",
+            "InfoString_SetValue",
+            "InfoString_Print",
+        ],
+    ),
+    (
         "curves.c",
         &[
             "Q3PatchDimForTess",
@@ -69,5 +77,8 @@ fn main() {
             build.define(symbol, format!("c_{symbol}").as_str());
         }
     }
+    let services = "src/engine.c";
+    println!("cargo::rerun-if-changed={services}");
+    build.file(services);
     build.compile("dp_original_c");
 }

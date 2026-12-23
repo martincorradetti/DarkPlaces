@@ -73,7 +73,7 @@ What the first candidates own and touch:
 | `svbsp` | Caller allocates the node array | Migrated. Has its own polygon splitter, which rounds differently from the one in `polygon` |
 | `mathlib` | Constant tables, the random seed | Used by 30 files; many functions are inline macros in `mathlib.h`, which stay in C |
 | `hmac` | Temporary buffers from `tempmempool` | Takes the hash as a C function pointer |
-| `com_infostring` | Edits caller buffers in place | String sizes and the characters it rejects are part of the protocol |
+| `com_infostring` | Edits caller buffers in place | Migrated |
 
 ## How a frame runs
 

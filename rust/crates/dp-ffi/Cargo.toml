@@ -10,13 +10,18 @@ publish.workspace = true
 [lib]
 # staticlib is what the engine links; rlib lets dp-oracle call the exports.
 crate-type = ["staticlib", "rlib"]
+# A test program of its own couldn't link: the engine is missing. The tests are in
+# the oracle.
+test = false
+doctest = false
 
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "com_crc16", "curves", "mdfour", "polygon", "svbsp"]
+default = ["bih", "com_crc16", "com_infostring", "curves", "mdfour", "polygon", "svbsp"]
 bih = ["dep:dp-geometry"]
 com_crc16 = ["dep:dp-hash"]
+com_infostring = ["dep:dp-text"]
 curves = ["dep:dp-geometry"]
 mdfour = ["dep:dp-hash"]
 polygon = ["dep:dp-geometry"]
@@ -25,6 +30,7 @@ svbsp = ["dep:dp-geometry"]
 [dependencies]
 dp-geometry = { path = "../dp-geometry", optional = true }
 dp-hash = { path = "../dp-hash", optional = true }
+dp-text = { path = "../dp-text", optional = true }
 
 [lints]
 workspace = true

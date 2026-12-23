@@ -1,0 +1,7 @@
+//! Text formats of the engine. Strings are bytes, because games use characters
+//! that aren't valid UTF-8.
+
+#![no_std]
+#![forbid(unsafe_code)]
+
+pub mod infostring;

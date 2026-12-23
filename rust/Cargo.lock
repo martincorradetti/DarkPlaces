@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "dp-geometry",
  "dp-hash",
+ "dp-text",
 ]
 
 [[package]]
@@ -16,4 +17,8 @@ version = "0.1.0"
 
 [[package]]
 name = "dp-hash"
+version = "0.1.0"
+
+[[package]]
+name = "dp-text"
 version = "0.1.0"

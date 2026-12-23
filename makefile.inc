@@ -42,7 +42,6 @@ OBJ_COMMON= \
 	com_ents.o \
 	com_ents4.o \
 	com_game.o \
-	com_infostring.o \
 	com_msg.o \
 	common.o \
 	console.o \

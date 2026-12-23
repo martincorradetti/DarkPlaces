@@ -4,10 +4,10 @@ Last updated: 2026-12-23
 
 | Stage | State |
 |---|---|
-| 1. Self-contained code | 6 of 10 files migrated |
+| 1. Self-contained code | 7 of 10 files migrated |
 | 2 to 8 | Not started |
 
-6 of 118 C files have a Rust replacement: 1,331 of 138,471 code lines. All are off by default and none is validated in a real game yet.
+7 of 118 C files have a Rust replacement: 1,466 of 138,471 code lines. All are off by default and none is validated in a real game yet.
 
 ## Migrated files
 
@@ -17,6 +17,7 @@ Last updated: 2026-12-23
 | `com_crc16.c` | Equal for all two-byte inputs, lengths to 1 MiB, 170,000 packet sequence numbers | 22% faster from 1 KiB; 3% slower for case-insensitive 16-byte names | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
+| `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups equal; changes 55% faster | C |
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 
@@ -35,6 +36,8 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - Curved surfaces with an even number of columns or rows are ignored. The map loader rejects them first; in C the functions would read past the end of the grid.
 - `BIH_GetTriangleListForBox` stops at a child that doesn't come after its parent. That only happens in a tree that ran out of nodes, where C never returns.
 - `BIH_Build` without leafs makes an empty root node. In C it reads out of bounds. The engine never does this.
+- Info strings with an empty last key or value: the C functions can step past the end of the string and go on in whatever follows it. The Rust ones stop.
+- `InfoString_SetValue` no longer cuts off text after the changed key beyond 16 KiB. No caller has a buffer that large.
 - `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
 - `SVBSP_Init` with space for fewer than three nodes reports that it ran out, and polygons are ignored. In C it writes out of bounds.
 
@@ -45,7 +48,7 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `com_infostring.c`, `hmac.c`, `fractalnoise.c` and `mathlib.c`.
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `hmac.c`, `fractalnoise.c` and `mathlib.c`.
 
 ## Reproducing the analysis
 
