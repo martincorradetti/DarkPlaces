@@ -6,7 +6,7 @@
 
 #![allow(missing_docs, reason = "see progsvm.h and progs.h")]
 
-use core::ffi::{c_char, c_int, c_ushort, c_void};
+use core::ffi::{c_char, c_int, c_uint, c_ushort, c_void};
 
 use dp_net::entity::EntityState;
 
@@ -20,6 +20,10 @@ const OPEN_FILES: usize = 256;
 const OPEN_SEARCHES: usize = 128;
 const MAX_ENTITIES: usize = 32768;
 const MAX_PATH: usize = 128;
+/// How many fields, global variables and functions of programs the engine knows.
+const FIELDS: usize = 195;
+const GLOBALS: usize = 138;
+const FUNCTIONS: usize = 47;
 
 /// `memexpandablearray_t`
 #[repr(C)]
@@ -49,8 +53,7 @@ struct Buffer {
     bad_read: bool,
 }
 
-/// `prvm_prog_t`, up to the places of the fields that the engine knows. C code
-/// allocates it.
+/// `prvm_prog_t`, up to the function for errors. C code allocates it.
 #[repr(C)]
 #[derive(Debug)]
 pub struct Program {
@@ -66,7 +69,8 @@ pub struct Program {
     statements_covered: c_int,
     explicit_profile: *mut f64,
     explicit_covered: [c_int; 2],
-    globals: *mut f32,
+    /// The global variables, with arguments and results of functions at the start.
+    pub globals: *mut f32,
     known_string_counts: [c_int; 3],
     known_strings: [*mut c_void; 4],
     string_buffers: ExpandableArray,
@@ -74,7 +78,8 @@ pub struct Program {
     pool: *mut c_void,
     builtins: *mut c_void,
     builtin_count: c_int,
-    argument_count: c_int,
+    /// How many arguments the program gave to a function of the engine.
+    pub argument_count: c_int,
     debugging: [c_int; 5],
     watched_global: [f32; 3],
     watched: [c_int; 3],
@@ -106,7 +111,24 @@ pub struct Program {
     entity_private: *mut c_void,
     entity_private_size: c_int,
     /// Where each field that the engine knows is in an entity, or -1.
-    pub fields: [c_int; Field::COUNT],
+    pub fields: [c_int; FIELDS],
+    /// The same for the global variables.
+    pub global_places: [c_int; GLOBALS],
+    functions_of_game: [c_int; FUNCTIONS],
+    allows_world_writes: bool,
+    name: *const c_char,
+    flag: c_uint,
+    extensions: *mut c_void,
+    loads_into_world: bool,
+    loaded: bool,
+    tests_leaks: bool,
+    translation: *mut c_void,
+    state: *const c_char,
+    model_cache: *mut c_void,
+    self_definition: *mut c_void,
+    hooks: [*mut c_void; 8],
+    /// Stops the program with a message, and leaves with `longjmp`.
+    pub error: unsafe extern "C" fn(*const c_char, ...) -> !,
 }
 
 /// The place of a field in [`Program::fields`], which is in the order of
@@ -115,16 +137,36 @@ pub struct Program {
 pub enum Field {
     /// The function that sends the entity, for clients with a program of their own.
     SendEntity = 0,
+    Angles = 18,
     /// What kind of entity it is.
     ClassName = 46,
+    /// The entity that it fights.
+    Enemy = 78,
+    /// Bits such as whether it stands on the ground.
+    Flags = 82,
+    /// The entity that it walks to.
+    Goal = 97,
+    /// The entity that it stands on.
+    Ground = 99,
+    /// The direction that it turns to.
+    IdealYaw = 101,
+    Maxs = 120,
+    Mins = 122,
+    Origin = 139,
     /// How others collide with the entity.
     Solid = 162,
 }
 
-impl Field {
-    /// Up to the last one that is used here.
-    const COUNT: usize = Self::Solid as usize + 1;
+/// The place of a global variable in [`Program::global_places`], in the same way.
+#[derive(Clone, Copy, Debug)]
+pub enum Global {
+    /// The entity that the program is working on.
+    Current = 104,
 }
+
+/// Where the program stores what a function of the engine returns, and its first argument.
+pub const RETURN: usize = 1;
+pub const ARGUMENT: usize = 4;
 
 /// `prvm_edict_t`
 #[repr(C)]
@@ -189,22 +231,112 @@ pub(crate) fn server_program() -> *mut Program {
 
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 impl Program {
-    /// The number in a field of an entity that has a type other than `float`. If the
-    /// program doesn't have the field, prints a message and gives 0, but the engine adds
-    /// all fields it knows.
+    /// Where a field of an entity is. If the program doesn't have the field, prints a
+    /// message and gives none, but the engine adds all fields it knows.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded, and `entity` one of its entities.
+    unsafe fn place(program: *mut Self, entity: *mut Entity, field: Field) -> Option<*mut f32> {
+        // SAFETY: the caller guarantees this, and the engine sets the places of all fields.
+        unsafe {
+            let place = usize::try_from((*program).fields[field as usize]);
+            if place.is_err() {
+                engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!());
+            }
+            Some((*entity).fields.add(place.ok()?))
+        }
+    }
+
+    /// The number in a field of an entity that has a type other than `float`, or 0 if
+    /// there is no such field.
     ///
     /// # Safety
     ///
     /// `program` must be loaded, and `entity` one of its entities.
     pub(crate) unsafe fn integer(program: *mut Self, entity: *mut Entity, field: Field) -> c_int {
-        // SAFETY: the caller guarantees this, and the engine sets the places of all fields.
+        // SAFETY: the caller guarantees this.
         unsafe {
-            let place = (*program).fields[field as usize];
-            if place < 0 {
-                engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!());
-                return 0;
+            Self::place(program, entity, field).map_or(0, |place| place.cast::<c_int>().read())
+        }
+    }
+
+    /// Changes such a field.
+    ///
+    /// # Safety
+    ///
+    /// As for [`integer`](Self::integer).
+    pub(crate) unsafe fn set_integer(
+        program: *mut Self,
+        entity: *mut Entity,
+        field: Field,
+        value: c_int,
+    ) {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            if let Some(place) = Self::place(program, entity, field) {
+                place.cast::<c_int>().write(value);
             }
-            (*entity).fields.cast::<c_int>().add(place as usize).read()
+        }
+    }
+
+    /// The `N` numbers in a field: 1 for `float` and 3 for `vector`.
+    ///
+    /// # Safety
+    ///
+    /// As for [`integer`](Self::integer), and the field must have that type.
+    pub(crate) unsafe fn floats<const N: usize>(
+        program: *mut Self,
+        entity: *mut Entity,
+        field: Field,
+    ) -> [f32; N] {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            Self::place(program, entity, field)
+                .map_or([0.0; N], |place| place.cast::<[f32; N]>().read())
+        }
+    }
+
+    /// Changes such a field.
+    ///
+    /// # Safety
+    ///
+    /// As for [`floats`](Self::floats).
+    pub(crate) unsafe fn set_floats<const N: usize>(
+        program: *mut Self,
+        entity: *mut Entity,
+        field: Field,
+        value: [f32; N],
+    ) {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            if let Some(place) = Self::place(program, entity, field) {
+                place.cast::<[f32; N]>().write(value);
+            }
+        }
+    }
+
+    /// The entity with this number. If there is none, this stops the program and leaves
+    /// with `longjmp`.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded.
+    pub(crate) unsafe fn entity(program: *mut Self, number: c_int) -> *mut Entity {
+        // SAFETY: the caller guarantees this, and the engine checks the other numbers.
+        unsafe {
+            let number = if (0..(*program).max_entities).contains(&number) {
+                number as c_uint
+            } else {
+                let file = c"program.rs".as_ptr();
+                engine::PRVM_EDICT_NUM_ERROR(
+                    program.cast(),
+                    number as c_uint,
+                    file,
+                    line!() as c_int,
+                )
+            };
+            (*program).entities.add(number as usize)
         }
     }
 

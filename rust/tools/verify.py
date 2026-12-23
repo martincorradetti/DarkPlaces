@@ -60,6 +60,7 @@ NOT_REPLACED = {
     "protocol": {"protocolversioninfo"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
     "world": {"World_ClearLink", "World_InsertLinkBefore", "World_RemoveLink"},
+    "sv_move": {"c_no", "c_yes"},
 }
 SLOWER = 10  # percent
 

@@ -518,6 +518,13 @@ size_t oracle_server_program_layout(size_t *out)
 	{
 		PRVM_PROG_SERVER, offsetof(prvm_prog_t, fieldoffsets.SendEntity), offsetof(prvm_prog_t, fieldoffsets.classname),
 		offsetof(edict_engineprivate_t, baseline),
+		offsetof(prvm_prog_t, fieldoffsets.angles), offsetof(prvm_prog_t, fieldoffsets.enemy),
+		offsetof(prvm_prog_t, fieldoffsets.flags), offsetof(prvm_prog_t, fieldoffsets.goalentity),
+		offsetof(prvm_prog_t, fieldoffsets.groundentity), offsetof(prvm_prog_t, fieldoffsets.ideal_yaw),
+		offsetof(prvm_prog_t, fieldoffsets.maxs), offsetof(prvm_prog_t, fieldoffsets.mins),
+		offsetof(prvm_prog_t, fieldoffsets.origin), offsetof(prvm_prog_t, globaloffsets),
+		offsetof(prvm_prog_t, globaloffsets.self), offsetof(prvm_prog_t, globals), offsetof(prvm_prog_t, argc),
+		offsetof(prvm_prog_t, error_cmd), OFS_RETURN, OFS_PARM0,
 	};
 
 	memcpy(out, layout, sizeof(layout));
@@ -873,4 +880,260 @@ size_t oracle_mixer_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For sv_move.c: a server with a landscape of steps, cliffs and water, and entities that walk there.
+
+cvar_t sv_stepheight;
+cvar_t sv_gameplayfix_nostepmoveonsteepslopes;
+extern cvar_t collision_extendmovelength; // of the original collision.c
+extern cvar_t replaced_extendmovelength __asm__("collision_extendmovelength"); // of its replacement
+static struct { unsigned int seed; unsigned int links; int surprises; qbool quiet; } landscape;
+
+#define WALKER_FIELDS 18
+#define WALKER_SELF 40
+
+static void walk_error(const char *format, ...)
+{
+	char text[256];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(text, sizeof(text), format, args);
+	va_end(args);
+	Con_Printf("error: %s\n", text);
+	longjmp(abortframe, 1);
+}
+
+// Makes a program with up to 16 entities the one of the server.
+prvm_prog_t *oracle_walkers(int count, prvm_vec_t *fields, prvm_vec_t *globals)
+{
+	static prvm_edict_t edicts[16];
+	static edict_engineprivate_t priv[16];
+	prvm_prog_t *prog = SVVM_prog;
+	int i;
+
+	memset(prog, 0, sizeof(*prog));
+	memset(&prog->fieldoffsets, 0xff, sizeof(prog->fieldoffsets));
+	memset(&prog->globaloffsets, 0xff, sizeof(prog->globaloffsets));
+	prog->num_edicts = prog->max_edicts = count;
+	prog->edicts = edicts;
+	prog->edictprivate = priv;
+	prog->edictsfields.fp = fields;
+	prog->globals.fp = globals;
+	prog->argc = 1;
+	prog->error_cmd = walk_error;
+	prog->globaloffsets.self = WALKER_SELF;
+	prog->fieldoffsets.angles = 0;
+	prog->fieldoffsets.enemy = 3;
+	prog->fieldoffsets.flags = 4;
+	prog->fieldoffsets.goalentity = 5;
+	prog->fieldoffsets.groundentity = 6;
+	prog->fieldoffsets.ideal_yaw = 7;
+	prog->fieldoffsets.maxs = 8;
+	prog->fieldoffsets.mins = 11;
+	prog->fieldoffsets.origin = 14;
+	prog->fieldoffsets.yaw_speed = 17;
+	for (i = 0; i < count; i++)
+	{
+		edicts[i].priv.server = priv + i;
+		edicts[i].fields.fp = fields + i * WALKER_FIELDS;
+	}
+	return prog;
+}
+
+void oracle_set_argument_count(int count)
+{
+	SVVM_prog->argc = count;
+}
+
+prvm_edict_t *oracle_walker(int number)
+{
+	return SVVM_prog->edicts + number;
+}
+
+// Puts an entity into the world, as SV_LinkEdict would do.
+static void walker_area(prvm_edict_t *ent)
+{
+	prvm_prog_t *prog = SVVM_prog;
+
+	VectorAdd(PRVM_serveredictvector(ent, origin), PRVM_serveredictvector(ent, mins), ent->priv.server->areamins);
+	VectorAdd(PRVM_serveredictvector(ent, origin), PRVM_serveredictvector(ent, maxs), ent->priv.server->areamaxs);
+}
+
+// Starts anew. After a few calls of SV_LinkEdict the game changes something, if there are surprises.
+void oracle_landscape(unsigned int seed, float stepheight, int nosteepslopes, int surprises, qbool quiet)
+{
+	int i;
+
+	landscape.seed = seed;
+	landscape.links = 0;
+	landscape.surprises = surprises;
+	landscape.quiet = quiet;
+	sv_stepheight.value = stepheight;
+	sv_gameplayfix_nostepmoveonsteepslopes.integer = nosteepslopes;
+	collision_extendmovelength.value = replaced_extendmovelength.value = 16;
+	for (i = 0; i < SVVM_prog->num_edicts; i++)
+		walker_area(SVVM_prog->edicts + i);
+}
+
+static unsigned int landscape_hash(unsigned int a, unsigned int b)
+{
+	unsigned int h = landscape.seed ^ (a * 0x9e3779b1u) ^ (b * 0x85ebca77u);
+
+	h = (h ^ (h >> 15)) * 0x2c1b3c6du;
+	h = (h ^ (h >> 12)) * 0x297a2d39u;
+	return h ^ (h >> 15);
+}
+
+// 0 for numbers that don't fit.
+static int landscape_whole(double x)
+{
+	return fabs(x) < 1e9 ? (int)x : 0;
+}
+
+static unsigned int landscape_cell(const double *point)
+{
+	return landscape_hash(landscape_whole(floor(point[0] / 48)), landscape_whole(floor(point[1] / 48)));
+}
+
+static double landscape_height(const double *point)
+{
+	static const double heights[8] = {0, 0, 0, 8, 16, 18.5, 70, -300};
+
+	return heights[landscape_cell(point) & 7];
+}
+
+static double landscape_ground(const double *point, const vec3_t mins, const vec3_t maxs)
+{
+	double ground = -1000, corner[2], height;
+	int i;
+
+	for (i = 0; i < 4; i++)
+	{
+		corner[0] = point[0] + (i & 1 ? maxs[0] : mins[0]);
+		corner[1] = point[1] + (i & 2 ? maxs[1] : mins[1]);
+		height = landscape_height(corner);
+		ground = max(ground, height);
+	}
+	return ground;
+}
+
+int SV_GenericHitSuperContentsMask(const prvm_edict_t *ent)
+{
+	return 0x1000 + (int)(ent - SVVM_prog->edicts);
+}
+
+// Water is up to 40 in some cells.
+int SV_PointSuperContents(const vec3_t point)
+{
+	double p[3];
+
+	VectorCopy(point, p);
+	if (!landscape.quiet)
+		Con_Printf("contents %a %a %a\n", point[0], point[1], point[2]);
+	if (p[2] < landscape_height(p))
+		return landscape_cell(p) & 16 ? SUPERCONTENTS_SOLID : SUPERCONTENTS_BODY;
+	return p[2] < 40 && landscape_cell(p) & 32 ? SUPERCONTENTS_WATER : 0;
+}
+
+trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
+{
+	static const float normals[4] = {1, 0.75f, 0.5f, 0.25f};
+	trace_t trace;
+	double from[3], to[3], ground;
+
+	if (!landscape.quiet)
+		Con_Printf("trace %a %a %a, %a %a %a, %a %a %a, %a %a %a, %i %i %x %i %i %a\n",
+			start[0], start[1], start[2], mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], end[0], end[1], end[2],
+			type, (int)(passedict - SVVM_prog->edicts), hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+	VectorCopy(start, from);
+	VectorCopy(end, to);
+	memset(&trace, 0, sizeof(trace));
+	trace.fraction = 1;
+	VectorCopy(to, trace.endpos);
+	if (from[2] + mins[2] < landscape_ground(from, mins, maxs))
+	{
+		trace.startsolid = true;
+		trace.fraction = 0;
+		VectorCopy(from, trace.endpos);
+	}
+	else if (to[2] + mins[2] < (ground = landscape_ground(to, mins, maxs)))
+	{
+		if (from[0] == to[0] && from[1] == to[1])
+			trace.fraction = (from[2] + mins[2] - ground) / (from[2] - to[2]);
+		else
+			trace.fraction = 0.5;
+		VectorLerp(from, trace.fraction, to, trace.endpos);
+	}
+	if (trace.fraction < 1)
+	{
+		trace.plane.normal[2] = normals[landscape_cell(to) >> 8 & 3];
+		trace.ent = SVVM_prog->edicts + (landscape_cell(to) >> 10) % SVVM_prog->num_edicts;
+	}
+	return trace;
+}
+
+trace_t SV_TraceLine(const vec3_t start, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
+{
+	return SV_TraceBox(start, vec3_origin, vec3_origin, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+}
+
+void SV_LinkEdict(prvm_edict_t *ent)
+{
+	prvm_prog_t *prog = SVVM_prog;
+
+	if (!landscape.quiet)
+		Con_Printf("link %i at %a %a %a\n", (int)(ent - prog->edicts),
+			PRVM_serveredictvector(ent, origin)[0], PRVM_serveredictvector(ent, origin)[1], PRVM_serveredictvector(ent, origin)[2]);
+	walker_area(ent);
+}
+
+void SV_LinkEdict_TouchAreaGrid(prvm_edict_t *ent)
+{
+	prvm_prog_t *prog = SVVM_prog;
+	unsigned int chance = landscape_hash(++landscape.links, 12345);
+
+	if (!landscape.quiet)
+		Con_Printf("touch %i\n", (int)(ent - prog->edicts));
+	if (!landscape.surprises || chance % landscape.surprises)
+		return;
+	switch (chance >> 16 & 7)
+	{
+	case 0:
+		PRVM_serveredictvector(ent, origin)[chance >> 20 & 1] += 7.5f;
+		break;
+	case 1:
+		PRVM_serveredictfloat(ent, flags) = landscape_whole(PRVM_serveredictfloat(ent, flags)) ^ (1 << (chance >> 20 & 1));
+		break;
+	case 2:
+		PRVM_serveredictfloat(ent, flags) = landscape_whole(PRVM_serveredictfloat(ent, flags)) ^ FL_PARTIALGROUND;
+		break;
+	case 3:
+		PRVM_serveredictedict(ent, enemy) = (chance >> 20) % prog->num_edicts;
+		break;
+	case 4:
+		PRVM_serveredictfloat(ent, ideal_yaw) += 90;
+		break;
+	case 5:
+		PRVM_serveredictvector(ent, maxs)[2] += 1;
+		break;
+	case 6:
+		PRVM_serverglobaledict(self) = (chance >> 20) % prog->num_edicts;
+		break;
+	default:
+		walk_error("in the code of the game");
+	}
+}
+
+void VM_changeyaw(prvm_prog_t *prog)
+{
+	prvm_edict_t *ent = PRVM_PROG_TO_EDICT(PRVM_serverglobaledict(self));
+	float *angle = &PRVM_serveredictvector(ent, angles)[1];
+	float move = PRVM_serveredictfloat(ent, ideal_yaw) - *angle;
+	float speed = PRVM_serveredictfloat(ent, yaw_speed);
+
+	if (!landscape.quiet)
+		Con_Printf("turn %i from %a to %a\n", (int)(ent - prog->edicts), *angle, PRVM_serveredictfloat(ent, ideal_yaw));
+	*angle = ANGLEMOD(*angle + bound(-speed, move, speed));
 }

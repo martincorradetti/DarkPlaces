@@ -337,6 +337,10 @@ const FILES: &[(&str, &[&str])] = &[
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
     ("sv_ents_nq.c", &["EntityFrameQuake_WriteFrame"]),
+    (
+        "sv_move.c",
+        &["SV_CheckBottom", "SV_movestep", "VM_SV_MoveToGoal"],
+    ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
         "utf8lib.c",

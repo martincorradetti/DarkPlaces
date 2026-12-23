@@ -4,7 +4,7 @@ use std::ffi::c_int;
 use std::mem::offset_of;
 
 use dp_ffi::message::Message;
-use dp_ffi::program::{Field, Private, Program};
+use dp_ffi::program::{ARGUMENT, Field, Global, Private, Program, RETURN};
 use dp_ffi::sv_ents_nq::EntityFrameQuake_WriteFrame;
 use dp_net::entity::EntityState;
 use dp_oracle::com_ents4::oracle_set_verbosity;
@@ -17,7 +17,7 @@ const ENTITIES: usize = 600;
 
 #[test]
 fn layout_matches() {
-    let mut c = [0; 8];
+    let mut c = [0; 32];
     // SAFETY: there is enough space.
     let count = unsafe { oracle_server_program_layout(c.as_mut_ptr()) };
     let place = |field: Field| offset_of!(Program, fields) + field as usize * size_of::<c_int>();
@@ -26,6 +26,22 @@ fn layout_matches() {
         place(Field::SendEntity),
         place(Field::ClassName),
         offset_of!(Private, baseline),
+        place(Field::Angles),
+        place(Field::Enemy),
+        place(Field::Flags),
+        place(Field::Goal),
+        place(Field::Ground),
+        place(Field::IdealYaw),
+        place(Field::Maxs),
+        place(Field::Mins),
+        place(Field::Origin),
+        offset_of!(Program, global_places),
+        offset_of!(Program, global_places) + Global::Current as usize * size_of::<c_int>(),
+        offset_of!(Program, globals),
+        offset_of!(Program, argument_count),
+        offset_of!(Program, error),
+        RETURN,
+        ARGUMENT,
     ];
     assert_eq!(c[..count], rust);
 }

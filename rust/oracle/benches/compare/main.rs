@@ -31,6 +31,7 @@ mod snd_mix;
 mod snd_wav;
 mod sv_ents4;
 mod sv_ents_nq;
+mod sv_move;
 mod svbsp;
 mod utf8lib;
 mod wad;
@@ -100,6 +101,7 @@ fn main() {
     snd_wav::run(&bench);
     sv_ents4::run(&bench);
     sv_ents_nq::run(&bench);
+    sv_move::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);
     wad::run(&bench);

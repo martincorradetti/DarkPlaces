@@ -83,7 +83,6 @@ OBJ_COMMON= \
 	sv_ents5.o \
 	sv_ents_csqc.o \
 	sv_main.o \
-	sv_move.o \
 	sv_phys.o \
 	sv_save.o \
 	sv_send.o \
