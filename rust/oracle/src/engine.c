@@ -70,16 +70,6 @@ void Con_Print(const char *text)
 	Con_Printf("%s", text);
 }
 
-size_t dp__strlcpy(char *dst, const char *src, size_t dsize, const char *func, unsigned line)
-{
-	size_t length = strlen(src);
-
-	if (length >= dsize)
-		abort(); // no replacement has to deal with this
-	memcpy(dst, src, length + 1);
-	return length;
-}
-
 size_t dp__strlcat(char *dst, const char *src, size_t dsize, const char *func, unsigned line)
 {
 	size_t length = strlen(dst);
@@ -1193,6 +1183,8 @@ void VM_changeyaw(prvm_prog_t *prog)
 
 // For phys.c, in the same landscape.
 
+const char *oracle_forced_game; // null, as in a build without FORCEGAME
+#define FORCEGAME oracle_forced_game
 #include "../../bridge_common.c"
 
 cvar_t sv_gameplayfix_nudgeoutofsolid_separation;
@@ -1580,6 +1572,97 @@ size_t oracle_database5_layout(size_t *out)
 		offsetof(model_t, numframes), offsetof(model_t, animscenes), offsetof(model_t, num_bones), sizeof(animscene_t),
 		offsetof(animscene_t, framecount), offsetof(animscene_t, framerate),
 	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For com_game.c: the original, the same in a build with FORCEGAME, and the replacement.
+
+int fs_numgamedirs;
+char fs_gamedirs[MAX_GAMEDIRS][MAX_QPATH];
+
+typedef struct gamevariables_s
+{
+	const gamemode_t *mode, *startup, *group;
+	const char **name, **network, **dir1, **dir2, **screenshot, **user;
+	char *mod;
+}
+gamevariables_t;
+
+#define DECLARE_GAME(id, prefix) \
+	extern gamemode_t id##_mode __asm__(prefix "gamemode"), id##_startup __asm__(prefix "com_startupgamemode"), id##_group __asm__(prefix "com_startupgamegroup"); \
+	extern const char *id##_name __asm__(prefix "gamename"), *id##_network __asm__(prefix "gamenetworkfiltername"), *id##_dir1 __asm__(prefix "gamedirname1"), \
+		*id##_dir2 __asm__(prefix "gamedirname2"), *id##_screenshot __asm__(prefix "gamescreenshotname"), *id##_user __asm__(prefix "gameuserdirname"); \
+	extern char id##_mod[MAX_OSPATH] __asm__(prefix "com_modname");
+#define GAME(id) {&id##_mode, &id##_startup, &id##_group, &id##_name, &id##_network, &id##_dir1, &id##_dir2, &id##_screenshot, &id##_user, id##_mod}
+
+DECLARE_GAME(original, "c_")
+DECLARE_GAME(forced, "forced_")
+DECLARE_GAME(replaced, "")
+static const gamevariables_t game_versions[] = {GAME(original), GAME(forced), GAME(replaced)};
+static struct { const gamevariables_t *game; addgamedirs_t result; qbool quiet; } directories = {game_versions};
+
+// Which version runs next, and what comes out when it changes the directories.
+void oracle_game_version(int version, int result, qbool quiet)
+{
+	directories.game = &game_versions[version];
+	directories.result = (addgamedirs_t)result;
+	directories.quiet = quiet;
+}
+
+static void print_name(const char *what, const char *name)
+{
+	Con_Printf(name ? "%s '%s', " : "%s nothing, ", what, name);
+}
+
+// Prints the variables of the version.
+void oracle_print_game(void)
+{
+	const gamevariables_t *game = directories.game;
+	int i, used = 0;
+
+	Con_Printf("game %i, started %i of %i, ", *game->mode, *game->startup, *game->group);
+	print_name("name", *game->name);
+	print_name("network", *game->network);
+	print_name("directory", *game->dir1);
+	print_name("mod", *game->dir2);
+	print_name("screenshot", *game->screenshot);
+	print_name("user", *game->user);
+	for (i = 0;i < MAX_OSPATH;i++)
+		used += game->mod[i] != 0;
+	Con_Printf("%i used\n", used);
+}
+
+// Without the checks of the original: the directories of the game and all others.
+addgamedirs_t FS_SetGameDirs(int numgamedirs, const char *gamedirs[], qbool failmissing, qbool abortonfail)
+{
+	int i;
+
+	if (directories.quiet)
+		return directories.result;
+	oracle_print_game();
+	Con_Printf("%i directories, missing %i, abort %i:", numgamedirs, failmissing, abortonfail);
+	for (i = 0;i < numgamedirs;i++)
+		Con_Printf(" %s", gamedirs[i]);
+	Con_Printf("\n");
+	fs_numgamedirs = 0;
+	dp_strlcpy(fs_gamedirs[fs_numgamedirs++], *directories.game->dir1, MAX_QPATH);
+	if (*directories.game->dir2)
+		dp_strlcpy(fs_gamedirs[fs_numgamedirs++], *directories.game->dir2, MAX_QPATH);
+	for (i = 0;i < numgamedirs && fs_numgamedirs < MAX_GAMEDIRS;i++)
+		dp_strlcpy(fs_gamedirs[fs_numgamedirs++], gamedirs[i], MAX_QPATH);
+	return directories.result;
+}
+
+void Host_UpdateVersion(void)
+{
+	Con_Printf("version of %s\n", *directories.game->name);
+}
+
+size_t oracle_game_layout(size_t *out)
+{
+	size_t layout[] = {sizeof(com_modname), sizeof(gamemode_t), GAME_COUNT, MAX_GAMEDIRS, MAX_QPATH, GAMEDIRS_SUCCESS};
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);

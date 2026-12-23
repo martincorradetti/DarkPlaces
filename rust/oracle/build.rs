@@ -96,6 +96,23 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "com_game.c",
+        &[
+            "gamemode",
+            "gamename",
+            "gamenetworkfiltername",
+            "gamedirname1",
+            "gamedirname2",
+            "gamescreenshotname",
+            "gameuserdirname",
+            "com_modname",
+            "com_startupgamemode",
+            "com_startupgamegroup",
+            "COM_InitGameType",
+            "COM_ChangeGameTypeForGameDirs",
+        ],
+    ),
+    (
         "com_infostring.c",
         &[
             "InfoString_GetValue",
@@ -474,6 +491,10 @@ const PARTS: &[(&str, &str, &str)] = &[
         "\n}\n",
     ),
     ("sys_shared.c", "int Sys_CheckParm (", "\n}\n"),
+    ("common.c", "size_t dp__strlcpy(", "\n}\n"),
+    ("common.c", "size_t COM_ToLowerString(", "\n}\n"),
+    ("fs.c", "const char *FS_FileWithoutPath (", "\n}\n"),
+    ("fs.c", "void FS_StripExtension (", "\n}\n"),
 ];
 
 fn main() {
@@ -505,6 +526,9 @@ fn main() {
     println!("cargo::rerun-if-changed=../bridge_common.c");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
+    let forced = "src/forced_game.c";
+    println!("cargo::rerun-if-changed={forced}");
+    build.file(forced);
 
     // `engine.c` includes these. In a file of their own, the linker wouldn't find
     // them either.

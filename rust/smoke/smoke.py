@@ -689,7 +689,7 @@ def run(binary, gamedir, client):
         return [line for line in lines if "smoke/" in line or line.startswith(("Missing ", "Microsoft ", "Total resident"))]
     lines = [line for line in text.splitlines()
              if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ", "DP8 ", "protocol: ",
-                                 "Server protocol is ", "sent entity ")) or "Collision_NewBrush" in line]
+                                 "Server protocol is ", "sent entity ", "Game is ", "gamename for server ")) or "Collision_NewBrush" in line]
     # How many frames run before the engine quits varies, so stop at "done". The client
     # goes on with other protocols then, after a list of all of them.
     done = lines.index("SMOKE done") + 1

@@ -376,6 +376,42 @@ pub mod com_ents4 {
     }
 }
 
+/// `com_game.c`
+pub mod com_game {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_COM_InitGameType();
+        pub fn c_COM_ChangeGameTypeForGameDirs(
+            numgamedirs: c_uint,
+            gamedirs: *const *const c_char,
+            failmissing: bool,
+            init: bool,
+        ) -> c_int;
+
+        /// The same functions in a build with `FORCEGAME`.
+        pub fn forced_COM_InitGameType();
+        pub fn forced_COM_ChangeGameTypeForGameDirs(
+            numgamedirs: c_uint,
+            gamedirs: *const *const c_char,
+            failmissing: bool,
+            init: bool,
+        ) -> c_int;
+        /// The value of `FORCEGAME`. If it is null, there is none for the replacement.
+        pub static mut oracle_forced_game: *const c_char;
+
+        /// The size of [`dp_ffi::com_game::com_modname`] and other numbers that Rust knows.
+        /// Returns how many.
+        pub fn oracle_game_layout(out: *mut usize) -> usize;
+        /// Which version runs next: the original, the one with `FORCEGAME` or the
+        /// replacement. When it changes the directories, that prints everything unless
+        /// `quiet` is set, and the result is an `addgamedirs_t`.
+        pub fn oracle_game_version(version: c_int, result: c_int, quiet: bool);
+        /// Prints the variables of the version.
+        pub fn oracle_print_game();
+    }
+}
+
 /// `com_infostring.c`
 pub mod com_infostring {
     use std::ffi::c_char;

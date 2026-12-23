@@ -55,6 +55,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [59](#59) | Full history of the client | `cl_ents.c` | Everything disappears for a moment, protocols DP1 to DP3 | Reproduced | Same as C |
 | [60](#60) | Things that come back into sight | `cl_ents.c` | They glide from their old place, protocols DP1 to DP3 | By reading | Same as C |
 | [63](#63) | Movements with the protocols DP1, DP4 and DP5 | `cl_input.c` | The server drops the player | Reproduced with DP1 | Not migrated |
+| [65](#65) | `-dq` and `-edu2p` | `com_game.c` | The engine doesn't start | Reproduced | Same as C |
+| [66](#66) | `-openquartz` and `-battlemetal` | `com_game.c` | Quake runs instead | Reproduced | Same as C |
+| [67](#67) | Names of programs with "ad" | `com_game.c` | Arcane Dimensions runs instead | Reproduced | Same as C |
+| [68](#68) | Errors about game directories | `fs.c` | The text is missing | By reading | Not migrated |
 
 ## 1
 
@@ -465,6 +469,42 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** in a scratch copy where [bug 7](#7) is fixed, use `sv_protocolname DP1`, start a map and join. The server says "Unknown message sent to the server". With DP5, by reading.
 - **Solution:** add the `break`. With it, a client joined and played the test map with DP1.
 - **In Rust:** `cl_input.c` isn't migrated, so both builds have this.
+
+## 65
+
+**Deluxe Quake and EDU2 Prototype can't start**
+
+- **Location:** `com_game.c`, `COM_ChangeGameTypeForGameDirs`. It looks for a game of the same group without a directory for mods. These two games are the only ones of their groups, and have one.
+- **Reproduce:** `darkplaces-dedicated -dq` stops with "BUG: failed to find the base game!".
+- **Solution:** use the game that was selected at the start if its group has no other.
+- **In Rust:** the same as in C.
+
+## 66
+
+**`-openquartz` and `-battlemetal` run Quake**
+
+- **Location:** `com_game.c`, `COM_ChangeGameTypeForGameDirs`. At the start, a game is only kept if it has a directory for mods. These two have none, so the first game of their group is used. For battleMETAL, the directory is wrong, too: `id1` instead of `metaldata`.
+- **Reproduce:** start with one of the options. The console says "Game is DarkPlaces-Quake".
+- **Solution:** always keep the selected game at the start.
+- **In Rust:** the same as in C.
+
+## 67
+
+**Programs with "ad" in their name run Arcane Dimensions**
+
+- **Location:** `com_game.c`, `COM_InitGameType`. The last game whose keyword is anywhere in the name of the program is used. `ad` is short and almost the last one.
+- **Reproduce:** name the server `xonotic-upload` or `nexuiz-shadow`.
+- **Solution:** only accept short keywords as whole words.
+- **In Rust:** the same as in C.
+
+## 68
+
+**Errors about game directories have no text**
+
+- **Location:** `fs.c:1657`, `1679`, `1687` and `1708`, `FS_SetGameDirs`. `abortonfail ? CON_ERROR : CON_WARN "text"` joins the text only to the second color. For errors, only the first color is printed.
+- **Reproduce:** by reading. For example, use the command `gamedir` with a directory that doesn't exist.
+- **Solution:** print the color with its own `%s`.
+- **In Rust:** `fs.c` isn't migrated, so both builds have this.
 
 ## Not a bug in the engine
 

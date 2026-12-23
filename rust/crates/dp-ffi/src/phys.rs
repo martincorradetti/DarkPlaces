@@ -1,7 +1,7 @@
 //! Replaces `phys.c`; declared in `phys.h`. Server and client have this, for the entities
 //! of their QuakeC programs.
 
-use core::ffi::{c_char, c_int, c_void};
+use core::ffi::{c_int, c_void};
 use core::ptr;
 
 use dp_math::vector::Vec3;
@@ -58,8 +58,6 @@ unsafe extern "C" {
     ) -> Trace;
     fn SV_GenericHitSuperContentsMask(entity: *const Entity) -> c_int;
     fn SV_PointSuperContents(point: *const Vec3) -> c_int;
-    /// Ends the engine.
-    fn Sys_Error(format: *const c_char, ...) -> !;
     static mut sv_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
     static mut cl_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
 
@@ -251,7 +249,7 @@ pub unsafe extern "C" fn PHYS_NudgeOutOfSolid(prog: *mut Program, ent: *mut Enti
             (true, cl_gameplayfix_nudgeoutofsolid_separation.value)
         } else {
             let format = c"PHYS_NudgeOutOfSolid: cannot be called from %s VM\n";
-            Sys_Error(format.as_ptr(), (*prog).name)
+            engine::Sys_Error(format.as_ptr(), (*prog).name)
         }
     };
     let mut body = ProgramBody {

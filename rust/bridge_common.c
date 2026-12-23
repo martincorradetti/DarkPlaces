@@ -1,5 +1,6 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
-// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, phys.c and sv_ents_csqc.c use it.
+// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, phys.c and sv_ents_csqc.c use it, and
+// com_game.c for how the engine is built.
 
 #include "quakedef.h"
 
@@ -8,6 +9,7 @@ qbool Bridge_WorldHasHulls(qbool client);
 qbool Bridge_ServerHasClipNodes(void);
 client_t *Bridge_Receiver(int *entity);
 int Bridge_MaxClients(void);
+const char *Bridge_ForcedGame(void);
 
 // Where the client keeps what it knows about entities. Described again in client.rs.
 typedef struct clientview_s
@@ -75,4 +77,15 @@ clientview_t Bridge_Entities(void)
 	};
 
 	return view;
+}
+
+// The game that this build is for, whatever the name of the program is, or null. Can be set
+// with CFLAGS_EXTRA='-DFORCEGAME=\"nexuiz\"'.
+const char *Bridge_ForcedGame(void)
+{
+#ifdef FORCEGAME
+	return FORCEGAME;
+#else
+	return NULL;
+#endif
 }

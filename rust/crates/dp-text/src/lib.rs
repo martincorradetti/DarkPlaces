@@ -7,6 +7,7 @@
 pub mod case;
 pub mod characters;
 pub mod color;
+pub mod game;
 pub mod infostring;
 pub mod pattern;
 pub mod wide;

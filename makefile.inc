@@ -35,7 +35,6 @@ OBJ_COMMON= \
 	cl_video_libavw.o \
 	clvm_cmds.o \
 	cmd.o \
-	com_game.o \
 	common.o \
 	console.o \
 	csprogs.o \

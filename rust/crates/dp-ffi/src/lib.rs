@@ -29,6 +29,8 @@ pub mod com_crc16;
 pub mod com_ents;
 #[cfg(feature = "com_ents4")]
 pub mod com_ents4;
+#[cfg(feature = "com_game")]
+pub mod com_game;
 #[cfg(feature = "com_infostring")]
 pub mod com_infostring;
 #[cfg(feature = "com_msg")]
@@ -238,6 +240,14 @@ mod engine {
         }
     }
 
+    /// The start of `sys_t`: how the program was started.
+    #[repr(C)]
+    pub struct Program {
+        argument_count: c_int,
+        /// The name of the program, its arguments, and a null pointer.
+        pub arguments: *const *const c_char,
+    }
+
     unsafe extern "C" {
         /// Allocates cleared memory from a pool, or changes the size of `data` if
         /// that isn't null. The last two are where the call is, for messages.
@@ -267,6 +277,12 @@ mod engine {
         pub fn Con_DPrint(text: *const c_char);
         /// The same, in the manner of `printf`.
         pub fn Con_DPrintf(format: *const c_char, ...);
+        /// Ends the engine, with a message in the manner of `printf`.
+        pub fn Sys_Error(format: *const c_char, ...) -> !;
+        /// How the program was started. The engine only changes it at the start.
+        pub static mut sys: Program;
+        /// The place of an argument of the program, or 0 if it isn't there.
+        pub fn Sys_CheckParm(name: *const c_char) -> c_int;
         /// Copies a string. Prints a warning if it has to cut it off. The last two are
         /// where the call is.
         pub fn dp__strlcpy(
@@ -339,6 +355,21 @@ mod engine {
         static mut r_refdef: c_void;
         /// How much to print about the entities that are sent.
         pub static mut developer_networkentities: Setting;
+    }
+
+    /// What follows an argument of the program. `None` if there is no such argument, or
+    /// nothing follows it.
+    pub fn argument(name: &CStr) -> Option<*const c_char> {
+        // SAFETY: nothing changes the arguments meanwhile. The place is less than their
+        // number.
+        unsafe {
+            let place = Sys_CheckParm(name.as_ptr());
+            if place == 0 || place + 1 >= sys.argument_count {
+                return None;
+            }
+            let value = *sys.arguments.add(place as usize + 1);
+            (!value.is_null()).then_some(value)
+        }
     }
 
     /// Allocates cleared memory for any type. The last two are where the call is,

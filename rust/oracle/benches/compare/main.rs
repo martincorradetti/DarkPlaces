@@ -16,6 +16,7 @@ mod collision;
 mod com_crc16;
 mod com_ents;
 mod com_ents4;
+mod com_game;
 mod com_infostring;
 mod com_msg;
 mod curves;
@@ -93,6 +94,7 @@ fn main() {
     com_crc16::run(&bench);
     com_ents::run(&bench);
     com_ents4::run(&bench);
+    com_game::run(&bench);
     com_infostring::run(&bench);
     com_msg::run(&bench);
     curves::run(&bench);

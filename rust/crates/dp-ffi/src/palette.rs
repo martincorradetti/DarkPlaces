@@ -101,19 +101,9 @@ tables! {
     q2palette_bgra_complete: [Bgra; 256] = [0; 256];
 }
 
-/// The start of `sys_t`: how the program was started.
-#[repr(C)]
-struct Program {
-    argument_count: c_int,
-    arguments: *const *const c_char,
-}
-
 type Callback = extern "C" fn();
 
 unsafe extern "C" {
-    static sys: Program;
-    /// The place of an argument, or 0 if it isn't there.
-    fn Sys_CheckParm(name: *const c_char) -> c_int;
     /// Adds a part of the renderer, with what to call when it starts, stops, there is
     /// a new map, and the graphics device was lost and restored.
     fn R_RegisterModule(
@@ -129,16 +119,8 @@ unsafe extern "C" {
 /// The number that follows an argument of the program. `None` if there is no such
 /// argument, or nothing follows it.
 fn argument(name: &CStr) -> Option<f32> {
-    // SAFETY: the engine only sets the arguments when it starts. The place is one of
-    // them, and the list ends with a null pointer.
-    unsafe {
-        let place = Sys_CheckParm(name.as_ptr());
-        if place == 0 {
-            return None;
-        }
-        let value = *sys.arguments.add(place as usize + 1);
-        (!value.is_null()).then(|| engine::atof(value) as f32)
-    }
+    // SAFETY: the arguments are C strings.
+    engine::argument(name).map(|value| unsafe { engine::atof(value) as f32 })
 }
 
 /// Limits a value. What isn't a number gives the smallest.
