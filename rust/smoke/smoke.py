@@ -816,7 +816,7 @@ def main():
             lines = run(binary, root, args.client)
             for prefix in EXPECTED + (EXPECTED_FROM_CLIENT if args.client else []):
                 if not any(line.startswith(prefix) for line in lines):
-                    raise SystemExit(f"{binary}: no line starts with {prefix!r}")
+                    raise SystemExit(f"{binary}: no line starts with {prefix!r}, the last ones are:\n" + "\n".join(lines[-60:]))
             hits = {surface: sum(line.endswith("smoke/" + surface) for line in lines) for surface in ("wall", "curve")}
             print(f"{binary}: ok, {len(lines)} lines, traces hit {hits['wall']} brushes and {hits['curve']} curves")
             if not all(hits.values()):

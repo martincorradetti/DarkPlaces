@@ -1,5 +1,5 @@
 // Client program for the engine smoke test (see smoke.py): keeps what the server's program
-// sends for each thing in the last round, and prints it when the thing 200 comes.
+// sends for each thing in the last round. When the thing 200 comes, prints it and quits.
 
 entity self;
 float time;
@@ -8,6 +8,7 @@ void end_sys_globals;
 void end_sys_fields;
 
 void(entity e) remove = #15;
+void(string command, ...) localcmd = #46;
 void(string s, ...) print = #339;
 float() ReadByte = #360;
 float() ReadCoord = #364;
@@ -55,7 +56,10 @@ void(float is_new) CSQC_Ent_Update =
 		things = self;
 	}
 	if (self.number == 200)
+	{
 		report();
+		localcmd("quit\n");
+	}
 };
 
 void() CSQC_Ent_Remove =

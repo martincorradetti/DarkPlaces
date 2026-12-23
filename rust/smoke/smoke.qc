@@ -59,7 +59,6 @@ vector(vector direction) vectoangles = #51;
 vector(string s) stov = #117;
 void(vector direction) vectorvectors = #432;
 void(vector a, vector lo, vector hi, vector b, float nomonsters, entity ignore) tracebox = #90;
-float(float number) rint = #36;
 void(string s, ...) print = #339;
 string(string info, string key, string value, ...) infoadd = #226;
 string(string info, string key) infoget = #227;
@@ -503,6 +502,15 @@ float(entity viewer, float changes) send_thing =
 	return 1;
 };
 
+// Is in each message, and counts them. How long they take depends on the computer.
+entity counter;
+float messages;
+float(entity viewer, float changes) count_message =
+{
+	messages = messages + 1;
+	return send_thing(viewer, changes);
+};
+
 void() shared_things =
 {
 	local float i;
@@ -518,6 +526,11 @@ void() shared_things =
 		thing.next_exhibit = exhibits;
 		exhibits = thing;
 	}
+	counter = spawn();
+	counter.number = 100;
+	setmodel(counter, "progs/worm.iqm");
+	setorigin(counter, '-450 -582 124');
+	counter.SendEntity = count_message;
 };
 
 // One after the other, so that some of the changes get lost.
@@ -702,6 +715,22 @@ void() PutClientInServer =
 		localcmd("defer 1 \"exec sound.cfg\"\n");
 };
 
+// Something for each message in the last round.
+float step;
+void() next_step =
+{
+	// The client may keep this one if it isn't told that it's gone, see KNOWN_BUGS.md.
+	if (step == 3)
+		change_shared_thing(6);
+	// From now on, messages get lost, but in the end the client has to know everything else.
+	if (step == 10)
+		localcmd("cl_netpacketloss_send 20; cl_netpacketloss_receive 20\n");
+	if (step > 20 && step <= 70 && step != 26)
+		change_shared_thing(step - 20);
+	if (step == 130)
+		ask_for_report();
+};
+
 // What the player does in the later rounds.
 void() later_round =
 {
@@ -710,20 +739,11 @@ void() later_round =
 	if (round == 5)
 	{
 		if (shot == 1)
-			localcmd("scr_refresh 0\n"); // so that there are many messages
-		// The client may keep this one if it isn't told that it's gone, see KNOWN_BUGS.md.
-		if (shot == 60)
-			change_shared_thing(6);
-		// From now on, messages get lost, but in the end the client has to know everything else.
-		if (shot == 120)
-			localcmd("cl_netpacketloss_send 20; cl_netpacketloss_receive 20\n");
-		if (shot >= 150 && shot <= 395 && shot == rint(shot / 5) * 5 && shot != 175)
-			change_shared_thing(shot / 5 - 29);
-		if (shot == 600)
-			ask_for_report();
-		if (shot == 700)
-			localcmd("quit\n");
-		return;
+			localcmd("scr_refresh 0\n"); // so that this takes less time
+		counter.SendFlags = 1; // to be in the next message
+		for (; step < messages; step = step + 1)
+			next_step();
+		return; // the client quits after its report
 	}
 	if (shot == 3)
 	{
