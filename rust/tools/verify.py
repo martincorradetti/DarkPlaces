@@ -12,6 +12,8 @@ Checks:
     link         server and client, for both; Rust exports what the C file did
     equivalence  Rust against the original C functions, called side by side
     runtime      both servers and both clients run a generated map (rust/smoke)
+    demos        the same demos, frame by frame, in both servers and both clients
+                 (rust/difftest); downloads LibreQuake, 115 MB, the first time
     clean        a build from scratch, of tracked files only, gives the same objects
     bench        Rust against C; reported, never a failure
 
@@ -184,6 +186,19 @@ def check_runtime():
         raise NotRun(f"server {server}, but the client needs xvfb-run")
     client = client.result().splitlines()[-1]
     return f"server {server}; client {client}"
+
+
+def check_demos():
+    binaries = {executable: [OUT / config / executable for config in CONFIGS] for executable in (SERVER, CLIENT)}
+    if not all(path.exists() for paths in binaries.values() for path in paths):
+        raise NotRun("run the link check first")
+    for tool in ("fteqcc", "xvfb-run"):
+        if not shutil.which(tool):
+            raise NotRun(f"needs {tool}")
+    out = run("xvfb-run", "-a", "-s", "-screen 0 640x480x24", sys.executable, RUST / "difftest/difftest.py",
+              "--server", *binaries[SERVER], "--client", *binaries[CLIENT],
+              "--librequake", ROOT / "build-obj/librequake", "--report", OUT / "demos.md")
+    return out.splitlines()[-1]
 
 
 def check_clean():

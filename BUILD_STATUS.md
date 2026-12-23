@@ -15,38 +15,40 @@ Results for each push are on the [Actions page](https://github.com/martincorrade
 | Linked | Server and client link, without the replaced C files | That they start |
 | Equivalent | Each Rust function returns the same as the C function, bit for bit for floating point, on the tested inputs | That the engine calls it correctly |
 | Run | The engine loads a map and behaves the same in both configurations | That real games work: the map is generated and small |
+| Demos | The same demos, on a generated map and in LibreQuake, give the same state, collisions and messages in every frame, bit for bit, without needing more memory | Anything the demos don't reach, see below |
 
 ## Platforms
 
-| Platform | `DP_RUST` | Compiled | Linked | Equivalent | Server run | Client run |
-|---|---|---|---|---|---|---|
-| Linux x86-64, GCC 13 | disabled | yes | yes | reference | yes | yes, software OpenGL |
-| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshots |
-| Windows x86-64, MSYS2 UCRT64, GCC 16 | disabled | yes | yes | reference | yes | yes, software OpenGL |
-| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshots |
-| Windows x86-64, cross-compiled on Linux with MinGW | both | yes | yes | not run | not run | not run |
-| Windows, Visual Studio project | disabled | not tried | | | | |
-| | enabled | not supported | | | | |
-| macOS, WebAssembly, 32-bit, ARM | both | not tried | | | | |
-| BSD | both | no, see below | | | | |
+| Platform | `DP_RUST` | Compiled | Linked | Equivalent | Server run | Client run | Demos |
+|---|---|---|---|---|---|---|---|
+| Linux x86-64, GCC 13 | disabled | yes | yes | reference | yes | yes, software OpenGL | yes, reference |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshots | yes, identical |
+| Windows x86-64, MSYS2 UCRT64, GCC 16 | disabled | yes | yes | reference | yes | yes, software OpenGL | yes, reference |
+| | enabled | yes | yes | yes | yes, same output | yes, same output and screenshots | yes, identical |
+| Windows x86-64, cross-compiled on Linux with MinGW | both | yes | yes | not run | not run | not run | not run |
+| Windows, Visual Studio project | disabled | not tried | | | | | |
+| | enabled | not supported | | | | | |
+| macOS, WebAssembly, 32-bit, ARM | both | not tried | | | | | |
+| BSD | both | no, see below | | | | | |
 
 The first two platforms are checked on every push, always from a fresh checkout and without caches. The cross-compiled build was checked by hand on 2026-12-22.
 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
+Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.97.0 (2d8144b78 2026-07-07).
 
 | Check | Result | Detail |
 |---|---|---|
 | lists | passed | 21 migrated files |
 | rust | passed | no warnings, 69 unit tests |
-| compile | passed | 218 objects, no warnings, and the Rust library |
+| compile | passed | 220 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
 | equivalence | passed | 81 differential tests |
 | runtime | passed | server identical: 1484 lines; client identical: 1469 lines and 2 screenshots |
-| clean | passed | built from tracked files; 218 objects compared, none stale |
-| bench | passed | 88 benchmarks, over 10% slower: TraceLineBrush +12.4%, InfoString_GetValue last key +11.5%, MSG_Write, 32 entities, Quake +31.2%, Q3PatchTriangleElements 41x41 +11.3%, AnglesFromVectors, 256 +12.9%, AnimateVertices_SSE, positions +27.9%, SVBSP 200 queries +24.0%, u8_tolower, 31 characters +58.5%, World_EntitiesInBox, small, 64 +23.5% |
+| demos | passed | identical: 4 simulations and 5 playbacks; frames over 10% slower: arena/arena playback +33.6%, librequake/lq_e0m1 playback +10.4%, librequake/lq_e1m2 simulation +31.8%, librequake/lq_e1m2 playback +40.2% |
+| clean | passed | built from tracked files; 220 objects compared, none stale |
+| bench | passed | 88 benchmarks, over 10% slower: MSG_Write, 32 entities, Quake +33.4%, Q3PatchTesselationOnX 9x9 +20.3%, BoxOnPlaneSide, 256 +18.1%, Matrix4x4_ToBonePose7s, 64 +47.2%, AnimateVertices_SSE, positions +31.6%, AnimateVertices_SSE, with normals +10.5%, SVBSP 200 queries +31.9%, u8_tolower, 31 characters +115.9% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -78,9 +80,24 @@ Written by `rust/tools/verify.py --write-status`.
 
 The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view twice. It compares two builds with each other, so it can't notice what is wrong in both.
 
-It finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
+The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-Not covered by any automatic test: sound, input, menus, demos, saved games, network play between two machines, real graphics drivers.
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in the first eight files:
+
+| C file | Fault | Noticed by the demos |
+|---|---|---|
+| `bih.c` | Boxes of the tree up to 32 units too small | Yes, traces miss walls. Not noticed with 1 unit |
+| `com_crc16.c` | Wrong start value | Yes, the first message to the player differs |
+| `com_infostring.c` | Values cut off after 8 characters, or a key found by its first letters | No |
+| `curves.c` | Coarser curves | Yes, traces give other answers |
+| `hmac.c` | Wrong padding constant | No, the demos send no signed commands |
+| `mdfour.c` | Wrong constant | No, the demos don't use MD4 |
+| `polygon.c` | Another order of rounding in one formula | Yes, the distance of a plane deviates by 4.5e-13 |
+| `svbsp.c` | Wrong tolerance | No, it only changes how lights are precomputed |
+
+What it doesn't notice is left to the differential tests and the runtime test.
+
+Not covered by any automatic test: sound, menus, live keyboard and mouse input, saved games, network play between two machines, real graphics drivers.
 
 ## Played by people
 

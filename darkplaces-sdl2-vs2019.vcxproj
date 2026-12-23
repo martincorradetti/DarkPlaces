@@ -230,6 +230,7 @@
     <ClCompile Include="csprogs.c" />
     <ClCompile Include="curves.c" />
     <ClCompile Include="cvar.c" />
+    <ClCompile Include="difftest.c" />
     <ClCompile Include="dpvsimpledecode.c" />
     <ClCompile Include="filematch.c" />
     <ClCompile Include="fractalnoise.c" />
@@ -340,6 +341,7 @@
     <ClInclude Include="curves.h" />
     <ClInclude Include="cvar.h" />
     <ClInclude Include="darkplaces.h" />
+    <ClInclude Include="difftest.h" />
     <ClInclude Include="dpvsimpledecode.h" />
     <ClInclude Include="draw.h" />
     <ClInclude Include="filematch.h" />

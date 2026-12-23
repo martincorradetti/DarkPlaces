@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // sv_phys.c
 
 #include "quakedef.h"
+#include "difftest.h"
 #include "prvm_cmds.h"
 
 /*
@@ -245,6 +246,8 @@ trace_t SV_TracePoint(const vec3_t start, int type, prvm_edict_t *passedict, int
 	}
 
 finished:
+	if (difftest.state)
+		Difftest_WriteTrace(DIFFTEST_SERVER, &cliptrace, start, vec3_origin, vec3_origin, start, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, 0);
 	return cliptrace;
 }
 
@@ -400,6 +403,8 @@ trace_t SV_TraceLine(const vec3_t start, const vec3_t end, int type, prvm_edict_
 	}
 
 finished:
+	if (difftest.state)
+		Difftest_WriteTrace(DIFFTEST_SERVER, &cliptrace, start, vec3_origin, vec3_origin, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 	return cliptrace;
 }
 
@@ -584,6 +589,8 @@ trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, co
 	}
 
 finished:
+	if (difftest.state)
+		Difftest_WriteTrace(DIFFTEST_SERVER, &cliptrace, start, mins, maxs, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 	return cliptrace;
 }
 

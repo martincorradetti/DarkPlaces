@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // host.c -- coordinates spawning and killing of local servers
 
 #include "quakedef.h"
+#include "difftest.h"
 
 #include <time.h>
 #include "libcurl.h"
@@ -398,7 +399,7 @@ void Host_Init (void)
 		Sys_AllowProfiling(false);
 
 	// LadyHavoc: quake never seeded the random number generator before... heh
-	if (Sys_CheckParm("-benchmark"))
+	if (Sys_CheckParm("-benchmark") || difftest.fixedclock)
 		srand(0); // predictable random sequence for -benchmark
 	else
 		srand((unsigned int)time(NULL));
@@ -603,6 +604,7 @@ void Host_Shutdown(void)
 
 	Host_UnlockSession();
 
+	Difftest_Shutdown();
 	Con_Shutdown();
 	Memory_Shutdown();
 }
