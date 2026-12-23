@@ -12,39 +12,10 @@ use core::ffi::{c_int, c_void};
 use core::slice;
 
 use dp_net::entity::{ACTIVE_NETWORK, EntityState};
-use dp_net::history::MAX_FRAMES;
 
+pub use crate::database4::Database;
+use crate::database4::{Commit, Reference};
 use crate::engine::{self, Con_Printf};
-
-/// The states of all entities in the reference frame, by number.
-#[repr(C)]
-struct Reference {
-    pool: *mut c_void,
-    frame: c_int,
-    capacity: c_int,
-    states: *mut EntityState,
-}
-
-/// Changes that a frame makes (`entity_database4_commit_t`). Without any it is
-/// free to use.
-#[repr(C)]
-struct Commit {
-    frame: c_int,
-    count: c_int,
-    capacity: c_int,
-    states: *mut EntityState,
-}
-
-/// `entityframe4_database_t`. Every `states` is null or has room for `capacity`
-/// states, all of them initialized, since pool memory is cleared.
-#[repr(C)]
-pub struct Database {
-    reference: Reference,
-    commits: [Commit; MAX_FRAMES],
-    current: *mut Commit,
-    current_entity: c_int,
-    latest_frame: c_int,
-}
 
 /// Moves states to a larger array. The rest of it is zeros.
 ///

@@ -949,6 +949,28 @@ pub mod protocol {
     }
 }
 
+/// `sv_ents4.c`
+pub mod sv_ents4 {
+    use super::*;
+    use dp_ffi::database4::Database;
+    use dp_ffi::message::Message;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// This reads one state more than `numstates` says.
+        pub fn c_EntityFrame4_WriteFrame(
+            msg: *mut Message,
+            maxsize: c_int,
+            d: *mut Database,
+            numstates: c_int,
+            states: *const *const EntityState,
+        ) -> bool;
+
+        /// The size of a database, and places in it. Returns how many numbers.
+        pub fn oracle_database4_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `sv_ents_nq.c`
 pub mod sv_ents_nq {
     use super::*;

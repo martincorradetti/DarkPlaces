@@ -20,6 +20,8 @@ pub mod com_infostring;
 pub mod com_msg;
 #[cfg(feature = "curves")]
 pub mod curves;
+#[cfg(any(feature = "com_ents4", feature = "sv_ents4"))]
+pub mod database4;
 #[cfg(feature = "filematch")]
 pub mod filematch;
 #[cfg(feature = "fractalnoise")]
@@ -37,7 +39,12 @@ pub mod mathlib;
 pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
-#[cfg(any(feature = "com_msg", feature = "protocol", feature = "sv_ents_nq"))]
+#[cfg(any(
+    feature = "com_msg",
+    feature = "protocol",
+    feature = "sv_ents4",
+    feature = "sv_ents_nq"
+))]
 pub mod message;
 #[cfg(any(
     feature = "mod_skeletal_animatevertices_generic",
@@ -59,12 +66,14 @@ pub mod model;
 pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
-#[cfg(any(feature = "sv_ents_nq", feature = "world"))]
+#[cfg(any(feature = "sv_ents4", feature = "sv_ents_nq", feature = "world"))]
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
 #[cfg(any(feature = "protocol", feature = "sv_ents_nq"))]
 pub mod server;
+#[cfg(feature = "sv_ents4")]
+pub mod sv_ents4;
 #[cfg(feature = "sv_ents_nq")]
 pub mod sv_ents_nq;
 #[cfg(feature = "svbsp")]

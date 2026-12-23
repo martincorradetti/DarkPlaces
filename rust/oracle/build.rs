@@ -296,6 +296,7 @@ const FILES: &[(&str, &[&str])] = &[
             "Protocol_WriteStatsReliable",
         ],
     ),
+    ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
     ("sv_ents_nq.c", &["EntityFrameQuake_WriteFrame"]),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
@@ -363,6 +364,10 @@ const PARTS: &[(&str, &str, &str)] = &[
     ),
     ("model_brush.c", "void Collision_ClipTrace_Box(", "\n}\n"),
     ("model_brush.c", "void Collision_ClipTrace_Point(", "\n}\n"),
+    ("sv_ents.c", "int EntityState_DeltaBits(", "\n}\n"),
+    ("sv_ents.c", "void EntityState_WriteExtendBits(", "\n}\n"),
+    ("sv_ents.c", "void EntityState_WriteFields(", "\n}\n"),
+    ("sv_ents.c", "void EntityState_WriteUpdate(", "\n}\n"),
 ];
 
 fn main() {

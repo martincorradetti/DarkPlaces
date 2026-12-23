@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "polygon", "portals", "protocol", "sv_ents_nq", "svbsp", "utf8lib", "world"]
+default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "polygon", "portals", "protocol", "sv_ents4", "sv_ents_nq", "svbsp", "utf8lib", "world"]
 bih = ["dep:dp-geometry"]
 collision = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math"]
 com_crc16 = ["dep:dp-hash"]
@@ -38,6 +38,7 @@ mod_skeletal_animatevertices_sse = ["dep:dp-geometry", "dep:dp-math", "dep:dp-mo
 polygon = ["dep:dp-geometry"]
 portals = ["dep:dp-geometry"]
 protocol = ["dep:dp-net"]
+sv_ents4 = ["dep:dp-net"]
 sv_ents_nq = ["dep:dp-net"]
 svbsp = ["dep:dp-geometry"]
 utf8lib = ["dep:dp-text"]

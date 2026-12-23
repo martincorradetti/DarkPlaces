@@ -25,6 +25,7 @@ mod mod_skeletal;
 mod polygon;
 mod portals;
 mod protocol;
+mod sv_ents4;
 mod sv_ents_nq;
 mod svbsp;
 mod utf8lib;
@@ -88,6 +89,7 @@ fn main() {
     polygon::run(&bench);
     portals::run(&bench);
     protocol::run(&bench);
+    sv_ents4::run(&bench);
     sv_ents_nq::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);

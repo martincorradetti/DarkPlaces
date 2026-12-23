@@ -512,3 +512,20 @@ size_t oracle_server_program_layout(size_t *out)
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
 }
+
+// For sv_ents4.c.
+
+size_t oracle_database4_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(entityframe4_database_t), offsetof(entityframe4_database_t, referenceframenum),
+		offsetof(entityframe4_database_t, commit), sizeof(entity_database4_commit_t),
+		offsetof(entity_database4_commit_t, numentities), offsetof(entity_database4_commit_t, entity),
+		offsetof(entityframe4_database_t, currentcommit), offsetof(entityframe4_database_t, currententitynumber),
+		offsetof(entityframe4_database_t, latestframenumber),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}

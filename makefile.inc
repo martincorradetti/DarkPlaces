@@ -81,7 +81,6 @@ OBJ_COMMON= \
 	sv_ccmds.o \
 	sv_demo.o \
 	sv_ents.o \
-	sv_ents4.o \
 	sv_ents5.o \
 	sv_ents_csqc.o \
 	sv_main.o \
