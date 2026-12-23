@@ -19,7 +19,6 @@ LIB_SND_NULL=
 # Common objects
 # OBJ_MIGRATED, set in each makefile, holds the ones that also exist in Rust
 OBJ_COMMON= \
-	bih.o \
 	crypto.o \
 	cd_shared.o \
 	cl_cmd.o \

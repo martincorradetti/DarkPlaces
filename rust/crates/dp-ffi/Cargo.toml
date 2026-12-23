@@ -14,7 +14,8 @@ crate-type = ["staticlib", "rlib"]
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["com_crc16", "curves", "mdfour", "polygon", "svbsp"]
+default = ["bih", "com_crc16", "curves", "mdfour", "polygon", "svbsp"]
+bih = ["dep:dp-geometry"]
 com_crc16 = ["dep:dp-hash"]
 curves = ["dep:dp-geometry"]
 mdfour = ["dep:dp-hash"]

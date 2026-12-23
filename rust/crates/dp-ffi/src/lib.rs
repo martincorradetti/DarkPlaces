@@ -4,6 +4,8 @@
 //! Each module exports the symbols of one C file with their original names and
 //! signatures, turns raw pointers into slices, and calls a safe crate.
 
+#[cfg(feature = "bih")]
+pub mod bih;
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
 #[cfg(feature = "curves")]

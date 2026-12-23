@@ -7,6 +7,7 @@
 
 use std::time::{Duration, Instant};
 
+mod bih;
 mod com_crc16;
 mod curves;
 mod mdfour;
@@ -53,6 +54,7 @@ fn main() {
     // cargo passes --bench; anything else that isn't a flag is the filter.
     let filter = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
     let bench = Bench { filter };
+    bih::run(&bench);
     com_crc16::run(&bench);
     curves::run(&bench);
     mdfour::run(&bench);

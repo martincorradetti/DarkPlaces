@@ -5,6 +5,33 @@
 
 use core::ffi::{c_int, c_uint, c_void};
 
+/// `bih.c`
+pub mod bih {
+    use super::*;
+    use dp_ffi::bih::Bih;
+    use dp_geometry::bih::{Leaf, Node};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_BIH_Build(
+            bih: *mut Bih,
+            numleafs: c_int,
+            leafs: *mut Leaf,
+            maxnodes: c_int,
+            nodes: *mut Node,
+            order: *mut c_int,
+            scratch: *mut c_int,
+        ) -> c_int;
+        pub fn c_BIH_GetTriangleListForBox(
+            bih: *const Bih,
+            max: c_int,
+            items: *mut c_int,
+            surfaces: *mut c_int,
+            mins: *const f32,
+            maxs: *const f32,
+        ) -> c_int;
+    }
+}
+
 /// `com_crc16.c`
 pub mod com_crc16 {
     use super::*;
