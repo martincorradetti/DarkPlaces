@@ -8,7 +8,8 @@ STRIP?=strip
 
 ###### Sound #####
 
-OBJ_SND_COMMON=snd_main.o snd_mem.o snd_mix.o snd_ogg.o snd_wav.o $(OBJ_SND_XMP)
+# OBJ_MIGRATED_CLIENT, set in each makefile, holds the ones that also exist in Rust
+OBJ_SND_COMMON=snd_main.o snd_mem.o snd_mix.o snd_ogg.o $(OBJ_MIGRATED_CLIENT) $(OBJ_SND_XMP)
 
 # No sound
 OBJ_SND_NULL=snd_null.o

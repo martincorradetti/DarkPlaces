@@ -90,21 +90,25 @@ endif
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
 MIGRATED=bih collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse palette polygon portals protocol sv_ents4 sv_ents_nq svbsp utf8lib wad world
+# The same for files that only the client has
+MIGRATED_CLIENT=snd_wav
+MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
 else ifeq ($(DP_RUST), enabled)
-	RUST_MODULES=$(MIGRATED)
+	RUST_MODULES=$(MIGRATED_ALL)
 else
-	RUST_MODULES=$(filter $(DP_RUST),$(MIGRATED))
+	RUST_MODULES=$(filter $(DP_RUST),$(MIGRATED_ALL))
 endif
 # The Rust version of world.c doesn't support the physics engine.
 ifneq ($(DP_LINK_ODE),)
 	RUST_MODULES:=$(filter-out world,$(RUST_MODULES))
 endif
-ifneq ($(filter-out disabled enabled $(MIGRATED),$(DP_RUST)),)
-$(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED),$(DP_RUST))', choose from: $(MIGRATED))
+ifneq ($(filter-out disabled enabled $(MIGRATED_ALL),$(DP_RUST)),)
+$(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED_ALL),$(DP_RUST))', choose from: $(MIGRATED_ALL))
 endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
+OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))
 
 # Linux configuration
 ifeq ($(DP_MAKE_TARGET), linux)
@@ -417,6 +421,12 @@ include makefile.inc
 ##### Rust replacements for C files #####
 ifeq ($(LEVEL), 2)
 EXES=$(EXE_SV) $(EXE_SDL) $(EXE_WASM) $(EXE_WASMJS) $(EXE_SVNEXUIZ) $(EXE_SDLNEXUIZ)
+
+# The server doesn't have what the client's files need. Each executable is built in
+# its own directory, with a Rust library of its own.
+ifneq ($(filter $(EXE),$(EXE_SV) $(EXE_SVNEXUIZ)),)
+	RUST_MODULES:=$(filter-out $(MIGRATED_CLIENT),$(RUST_MODULES))
+endif
 
 ifneq ($(strip $(RUST_MODULES)),)
 CARGO?=cargo

@@ -8,6 +8,7 @@
 #include "model_shared.h"
 #include "image.h"
 #include "meshqueue.h"
+#include "snd_main.h"
 #include <ctype.h>
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
@@ -127,6 +128,8 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 
 void _Mem_Free(void *data, const char *filename, int fileline)
 {
+	if (!data)
+		return;
 	allocations--;
 	free(data);
 }
@@ -565,10 +568,40 @@ static int find_file(const char *name, qbool quiet)
 	return -1;
 }
 
+// For snd_wav.c.
+
+mempool_t *snd_mempool = (mempool_t *)&pools[1];
+cvar_t developer_loading;
+qbool mem_bigendian;
+static _Thread_local const unsigned char *file_data;
+static _Thread_local size_t file_size;
+
+// The file that FS_LoadFile finds, whatever its name. Null if there is none.
+void oracle_set_sound_file(const unsigned char *data, size_t size)
+{
+	file_data = data;
+	file_size = size;
+}
+
+void oracle_set_loading_messages(int value)
+{
+	developer_loading.integer = value;
+}
+
 unsigned char *FS_LoadFile(const char *path, mempool_t *pool, qbool quiet, fs_offset_t *filesizepointer)
 {
-	int i = find_file(path, quiet);
+	int i;
 	unsigned char *data;
+
+	if (file_data)
+	{
+		// The engine has one zero behind the file. The original files read further than that.
+		data = (unsigned char *)Mem_Alloc(pool, file_size + 64);
+		memcpy(data, file_data, file_size);
+		*filesizepointer = file_size;
+		return data;
+	}
+	i = find_file(path, quiet);
 
 	*filesizepointer = i < 0 ? 0 : files[i].size;
 	if (i < 0)
@@ -717,6 +750,26 @@ size_t oracle_queue_layout(size_t *out)
 	{
 		offsetof(r_refdef_t, view.origin), offsetof(r_refdef_t, view.forward), MESHQUEUE_TRANSPARENT_BATCHSIZE,
 		TRANSPARENTSORT_SKY, TRANSPARENTSORT_DISTANCE, TRANSPARENTSORT_HUD, sizeof(dptransparentsortcategory_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+size_t oracle_sound_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(sfx_t), offsetof(sfx_t, next), offsetof(sfx_t, memsize), offsetof(sfx_t, format),
+		offsetof(sfx_t, flags), offsetof(sfx_t, loopstart), offsetof(sfx_t, total_length), offsetof(sfx_t, fetcher),
+		offsetof(sfx_t, fetcher_data), offsetof(sfx_t, volume_mult), offsetof(sfx_t, volume_peak),
+		sizeof(snd_format_t), offsetof(snd_format_t, width), offsetof(snd_format_t, channels),
+		sizeof(channel_t), offsetof(channel_t, basevolume), offsetof(channel_t, flags), offsetof(channel_t, entnum),
+		offsetof(channel_t, entchannel), offsetof(channel_t, origin), offsetof(channel_t, distfade),
+		offsetof(channel_t, fetcher_data), offsetof(channel_t, prologic_invert), offsetof(channel_t, basespeed),
+		offsetof(channel_t, mixspeed), offsetof(channel_t, volume), offsetof(channel_t, position),
+		sizeof(snd_fetcher_t), offsetof(snd_fetcher_t, getsamplesfloat), offsetof(snd_fetcher_t, stopchannel),
+		offsetof(snd_fetcher_t, freesfx),
 	};
 
 	memcpy(out, layout, sizeof(layout));

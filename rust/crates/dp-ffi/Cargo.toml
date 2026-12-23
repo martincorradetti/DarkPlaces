@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "palette", "polygon", "portals", "protocol", "sv_ents4", "sv_ents_nq", "svbsp", "utf8lib", "wad", "world"]
+default = ["bih", "collision", "com_crc16", "com_ents", "com_ents4", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "palette", "polygon", "portals", "protocol", "snd_wav", "sv_ents4", "sv_ents_nq", "svbsp", "utf8lib", "wad", "world"]
 bih = ["dep:dp-geometry"]
 collision = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math"]
 com_crc16 = ["dep:dp-hash"]
@@ -40,6 +40,7 @@ palette = ["dep:dp-image"]
 polygon = ["dep:dp-geometry"]
 portals = ["dep:dp-geometry"]
 protocol = ["dep:dp-net"]
+snd_wav = ["dep:dp-audio"]
 sv_ents4 = ["dep:dp-net"]
 sv_ents_nq = ["dep:dp-net"]
 svbsp = ["dep:dp-geometry"]
@@ -48,6 +49,7 @@ wad = ["dep:dp-image"]
 world = ["dep:dp-collision", "dep:dp-math", "dep:dp-net"]
 
 [dependencies]
+dp-audio = { path = "../dp-audio", optional = true }
 dp-collision = { path = "../dp-collision", optional = true }
 dp-geometry = { path = "../dp-geometry", optional = true }
 dp-hash = { path = "../dp-hash", optional = true }

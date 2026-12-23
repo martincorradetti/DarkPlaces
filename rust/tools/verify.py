@@ -90,8 +90,13 @@ def make(config, *arguments, cwd=ROOT):
                f"CC={os.environ.get('CC', 'cc')} -Werror", *arguments, cwd=cwd)
 
 
-def migrated():
-    return re.search(r"^MIGRATED=(.*)$", (ROOT / "makefile").read_text(), re.M)[1].split()
+def migrated(variable="MIGRATED"):
+    return re.search(rf"^{variable}=(.*)$", (ROOT / "makefile").read_text(), re.M)[1].split()
+
+
+def migrated_for(executable):
+    """The migrated files that an executable has: some are only for the client."""
+    return migrated() + (migrated("MIGRATED_CLIENT") if executable == CLIENT else [])
 
 
 def objects(tree, executable):
@@ -99,12 +104,15 @@ def objects(tree, executable):
 
 
 def check_lists():
-    names = set(migrated())
-    bsd = re.search(r"^OBJ_MIGRATED=(.*)$", (ROOT / "BSDmakefile").read_text(), re.M)[1]
+    names = set(migrated_for(CLIENT))
+    bsd = lambda variable: {name.removesuffix(".o") for name in
+                            re.search(rf"^{variable}=(.*)$", (ROOT / "BSDmakefile").read_text(), re.M)[1].split()}
+    for variable in ("MIGRATED", "MIGRATED_CLIENT"):
+        if different := bsd(f"OBJ_{variable}") ^ set(migrated(variable)):
+            raise Failed(f"OBJ_{variable} in BSDmakefile differs from the makefile: {', '.join(sorted(different))}")
     features = re.search(r"^\[features\]\n(.*?)\n\n", (RUST / "crates/dp-ffi/Cargo.toml").read_text(), re.M | re.S)[1]
     oracle = (RUST / "oracle/build.rs").read_text()
     for place, found in {
-        "BSDmakefile": {name.removesuffix(".o") for name in bsd.split()},
         "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default"},
         "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
         "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)),
@@ -113,7 +121,7 @@ def check_lists():
             raise Failed(f"{place} differs from MIGRATED in the makefile: {', '.join(sorted(found ^ names))}")
     listed = set(re.findall(r"\b(\w+)\.o\b", (ROOT / "makefile.inc").read_text().split("OBJ_MENU=")[0]))
     if listed & names:
-        raise Failed(f"still in OBJ_COMMON in makefile.inc: {', '.join(sorted(listed & names))}")
+        raise Failed(f"still in OBJ_COMMON or OBJ_SND_COMMON in makefile.inc: {', '.join(sorted(listed & names))}")
     missing = [name for name in names if not (ROOT / f"{name}.c").exists()]
     if missing:
         raise Failed(f"no original C file for {', '.join(missing)}")
@@ -139,7 +147,6 @@ def check_compile():
 
 
 def check_link():
-    names = migrated()
     for config in CONFIGS:
         out = make(config)
         (OUT / config).mkdir(parents=True, exist_ok=True)
@@ -147,17 +154,18 @@ def check_link():
             link = [line for line in out.splitlines() if f"-o ../../../{executable} " in line and "builddate.c" in line]
             if config == "enabled" or link:  # nothing to link when up to date
                 words = {Path(word).name for word in link[-1].split()} if link else set()
-                expected = {f"{name}.o" for name in names}
-                if words & expected != (expected if config == "disabled" else set()):
+                known = {f"{name}.o" for name in migrated_for(CLIENT)}
+                expected = {f"{name}.o" for name in migrated_for(executable)} if config == "disabled" else set()
+                if words & known != expected:
                     raise Failed(f"{executable}, DP_RUST={config}: the link command has the wrong objects")
                 if ("libdp_ffi.a" in words) != (config == "enabled"):
                     raise Failed(f"{executable}, DP_RUST={config}: wrong use of the Rust library")
             shutil.copy2(ROOT / executable, OUT / config / executable)
     # A function that only one platform or build uses would go unnoticed otherwise.
-    library = objects(ROOT, SERVER) / "rust-target/release/libdp_ffi.a"
-    exported = symbols(library)
-    for name in names:
-        missing = symbols(objects(ROOT, SERVER) / f"{name}.o") - exported - NOT_REPLACED.get(name, set())
+    # The client's library has all of them, the server's leaves some out.
+    exported = symbols(objects(ROOT, CLIENT) / "rust-target/release/libdp_ffi.a")
+    for name in migrated_for(CLIENT):
+        missing = symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported - NOT_REPLACED.get(name, set())
         if missing:
             raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but the Rust library doesn't")
     return "server and client, both configurations"

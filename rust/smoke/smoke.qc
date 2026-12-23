@@ -490,6 +490,8 @@ void() worldspawn =
 		return;
 	}
 	print("SMOKE map ", mapname, "\n");
+	if (mapname == "flooded")
+		return; // only for sounds, see smoke.py
 	hashes();
 	infostrings();
 	files();
@@ -539,6 +541,8 @@ void() PutClientInServer =
 	setorigin(self, '-590 -590 270');
 	self.angles = '20 45 0';
 	self.fixangle = 1;
+	if (mapname == "flooded")
+		localcmd("defer 1 \"exec sound.cfg\"\n");
 };
 
 // What the player does in the later rounds.

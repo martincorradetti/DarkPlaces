@@ -333,6 +333,7 @@ const FILES: &[(&str, &[&str])] = &[
             "Protocol_WriteStatsReliable",
         ],
     ),
+    ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
     ("sv_ents_nq.c", &["EntityFrameQuake_WriteFrame"]),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),

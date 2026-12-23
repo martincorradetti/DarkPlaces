@@ -1297,6 +1297,36 @@ pub mod palette {
     }
 }
 
+/// The sound files.
+pub mod sound {
+    use super::*;
+    use dp_ffi::sound::{Fetcher, Sfx};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static c_wav_fetcher: Fetcher;
+        pub fn c_S_LoadWavFile(filename: *const c_char, sfx: *mut Sfx) -> bool;
+
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_sound_layout(out: *mut usize) -> usize;
+        /// The file that both versions load next in this thread, or null.
+        pub fn oracle_set_sound_file(data: *const u8, size: usize);
+        /// The setting `developer_loading`, for all threads.
+        pub fn oracle_set_loading_messages(value: c_int);
+        /// How many blocks of memory this thread has.
+        pub fn oracle_allocations() -> c_int;
+    }
+
+    /// A sound that isn't loaded.
+    pub fn new_sound(name: &str) -> Sfx {
+        // SAFETY: only numbers and pointers.
+        let mut sfx: Sfx = unsafe { core::mem::zeroed() };
+        for (to, from) in sfx.name.iter_mut().zip(name.bytes()) {
+            *to = from as c_char;
+        }
+        sfx
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

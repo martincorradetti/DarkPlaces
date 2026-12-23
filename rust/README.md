@@ -19,6 +19,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 
 | Path | Contents |
 | --- | --- |
+| `crates/dp-audio` | Reading WAV files. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
@@ -60,7 +61,8 @@ fix that first.
    that point.
 2. Add a feature named after the C file to `dp-ffi`, also to its default
    features, and the file to `MIGRATED` in `makefile`, to `OBJ_MIGRATED` in
-   `BSDmakefile`, and out of `OBJ_COMMON` in `makefile.inc`.
+   `BSDmakefile`, and out of `OBJ_COMMON` in `makefile.inc`. A file that only the
+   client has goes to `MIGRATED_CLIENT` and `OBJ_MIGRATED_CLIENT` instead.
 3. Add the C file to `oracle/build.rs`, with comparison tests that demand
    identical results, bit for bit for floating point, and benchmarks.
    Random input can miss the interesting code and still match, so break that

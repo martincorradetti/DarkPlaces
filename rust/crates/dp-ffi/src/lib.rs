@@ -78,6 +78,10 @@ pub mod program;
 pub mod protocol;
 #[cfg(any(feature = "protocol", feature = "sv_ents_nq"))]
 pub mod server;
+#[cfg(feature = "snd_wav")]
+pub mod snd_wav;
+#[cfg(feature = "snd_wav")]
+pub mod sound;
 #[cfg(feature = "sv_ents4")]
 pub mod sv_ents4;
 #[cfg(feature = "sv_ents_nq")]

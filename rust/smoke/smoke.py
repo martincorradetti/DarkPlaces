@@ -20,7 +20,9 @@ By default the executables are dedicated servers. The harness then also logs in
 over the network with an HMAC-MD4 signed rcon command and a wrongly signed one.
 With --client they are SDL clients, which host the map, join it and render it.
 The ball is left out of that comparison because its path depends on the frame
-rate, and two screenshots are compared instead, pixel for pixel. The client needs a
+rate, and screenshots are compared instead, pixel for pixel. Then the client runs
+twice more to play sounds: once it records them in a video, and once SDL's disk driver
+mixes them in a thread and writes them to a file. The client needs a
 display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
@@ -29,8 +31,11 @@ Needs Python 3, and fteqcc unless --data is given. No game data is used.
 """
 
 import argparse
+import itertools
 import math
+import os
 import random
+import re
 import shutil
 import socket
 import struct
@@ -159,7 +164,7 @@ def build_tree(first_plane):
     return planes, nodes, rooms
 
 
-def build_map():
+def build_map(flooded=False):
     rng = random.Random(1996)
     size, wall, height = 640, 32, 320
     brushes = []
@@ -169,11 +174,13 @@ def build_map():
             lo[axis], hi[axis] = sorted((sign * extent, sign * (extent - wall)))
             brushes.append(box_planes(lo, hi))
     brushes += [random_brush(rng) for _ in range(120)]
+    if flooded:  # full of water, so that sounds are muffled
+        brushes = brushes[:6] + [box_planes((-size, -size, -height), (size, size, height))]
 
     planes, sides, brush_lump = b"", b"", b""
     nplanes = 0
-    for brush in brushes:
-        brush_lump += struct.pack("<3i", nplanes, len(brush), 0)
+    for index, brush in enumerate(brushes):
+        brush_lump += struct.pack("<3i", nplanes, len(brush), 2 if index == 6 and flooded else 0)
         for plane in brush:
             planes += struct.pack("<4f", *plane)
             sides += struct.pack("<2i", nplanes, 0)
@@ -199,7 +206,8 @@ def build_map():
     lumps = [
         b'{\n"classname" "worldspawn"\n}\n\0',
         struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
-        + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1),
+        + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1)
+        + (struct.pack("<64s2i", b"textures/smoke/water", 0, 32) if flooded else b""),  # CONTENTS_WATER
         planes,
         b"".join(struct.pack("<9i", *node, *lo, *hi) for node in nodes),
         leafs,
@@ -412,6 +420,124 @@ def write_images(game):
         "other": build_texture("other", 2), "{fence": build_texture("{fence", 3)}))
 
 
+# --- sounds ------------------------------------------------------------------
+
+def build_wave(rng, rate, channels, bits, frames, loop=None, kind=1):
+    """A WAV file of a falling tone with some noise. It starts and ends with samples that
+    aren't zero. The loop is where it starts and how long it is."""
+    data = b""
+    for i in range(frames):
+        for channel in range(channels):
+            sample = 0.5 * math.sin(700 * (1 + channel) * math.log(1 + 0.3 * i / rate)) + rng.uniform(-0.1, 0.1)
+            sample = sample if abs(sample) > 0.1 else 0.1
+            data += struct.pack("<B", int(128 + 127 * sample)) if bits == 8 else \
+                struct.pack("<i", int(sample * 2147483000))[4 - bits // 8:]
+    chunk = lambda name, contents: name + struct.pack("<I", len(contents)) + contents + b"\0" * (len(contents) % 2)
+    chunks = chunk(b"fmt ", struct.pack("<2H2I2H", kind, channels, rate, 0, 0, bits))
+    if loop:
+        chunks += chunk(b"cue ", bytes(24) + struct.pack("<I", loop[0]))
+        chunks += chunk(b"LIST", bytes(16) + struct.pack("<I", loop[1]) + b"mark")
+    return chunk(b"RIFF", b"WAVE" + chunks + chunk(b"data", data))
+
+
+def build_sounds():
+    rng = random.Random(11025)
+    whole = build_wave(rng, 22050, 1, 16, 9000)
+    return {
+        "low": build_wave(rng, 11025, 1, 8, 6001),
+        "stereo": build_wave(rng, 44100, 2, 16, 40000),
+        "loop": build_wave(rng, 22050, 1, 16, 5000, loop=(1500, 2500)),
+        "wide": build_wave(rng, 48000, 1, 24, 9000),  # becomes noise, because of a bug
+        "badloop": build_wave(rng, 8000, 2, 8, 3000, loop=(1000, 9000)),
+        # Damaged files: cut off in the samples and before them, without samples, and
+        # with something that isn't supported.
+        "cut": whole[:4] + struct.pack("<I", 1992) + whole[8:2000],
+        "short": whole[:4] + struct.pack("<I", 22) + whole[8:30],
+        "empty": whole[:36],
+        "head": b"RIFF" + bytes(4) + whole[8:40],
+        "float": build_wave(rng, 22050, 1, 32, 100, kind=3),
+        "many": build_wave(rng, 22050, 3, 16, 100),
+        "text": b"This is not a sound.",
+    }
+
+
+# Runs in the client, in a map full of water. While it records a video, each frame of the
+# game is a frame of the video, however long it takes. So the sound doesn't depend on the
+# speed of the machine.
+SOUND_SCRIPT = """
+snd_waterfx 0
+wait
+cl_capturevideo 1
+wait; wait
+echo SOUND start
+play2 smoke/low
+wait
+play smoke/stereo; playvol smoke/loop 0.4
+wait; wait
+play2 smoke/wide smoke/badloop
+wait
+snd_waterfx 2
+wait; wait; wait; wait
+snd_softclip 1; playvol smoke/stereo 9
+wait; wait
+snd_waterfx 0.3; pausesound 1
+wait
+pausesound 0
+wait; wait
+stopsound
+wait
+play2 smoke/cut smoke/short smoke/empty smoke/head smoke/float smoke/many smoke/text smoke/missing
+wait; wait
+soundlist
+echo SOUND done
+cl_capturevideo 0
+wait
+quit
+"""
+
+
+# Runs in the client without a map. The thread of the audio library mixes the sound, so
+# when each one starts isn't known. They are too far apart to overlap, unless the machine
+# is very busy.
+THREAD_SCRIPT = """
+alias first "play2 smoke/low; defer 1 second"
+alias second "play2 smoke/stereo; defer 1 third"
+alias third "snd_softclip 1; playvol smoke/stereo 9; defer 1 fourth"
+alias fourth "play smoke/wide; defer 1 last"
+alias last "echo SOUND done; quit"
+echo SOUND start
+defer 1 first
+"""
+DISK = "disk.raw"
+
+
+def read_thread_sounds(gamedir):
+    """The sounds that the audio library wrote, without the silence between them, or None
+    if this machine's library can't write to a file."""
+    if not (gamedir / DISK).exists():
+        return None
+    data = (gamedir / DISK).read_bytes()
+    # Each one starts at the start of a block.
+    block = 4096
+    blocks = [data[i:i + block].rstrip(b"\0") for i in range(0, len(data), block)]
+    return [b"".join(part) for sounding, part in itertools.groupby(blocks, bool) if sounding]
+
+
+def read_video_sound(gamedir):
+    """The sound of the video that the client recorded: 16 bits, stereo."""
+    files = list(gamedir.rglob("*.avi"))
+    if len(files) != 1:
+        raise SystemExit(f"expected one video, found {files}")
+    data = files[0].read_bytes()
+    sound, place = [], data.index(b"movi") + 4
+    while place + 8 <= len(data) and data[place:place + 4] in (b"01wb", b"00dc"):
+        size, = struct.unpack("<I", data[place + 4:place + 8])
+        if data[place:place + 4] == b"01wb":
+            sound.append(data[place + 8:place + 8 + size])
+        place += 8 + size + size % 2
+    return b"".join(sound)
+
+
 # --- rcon --------------------------------------------------------------------
 
 def md4(data):
@@ -476,7 +602,17 @@ def run(binary, gamedir, client):
     log = gamedir / "smoke.log"
     command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(port),
                "+developer", "1", "+rcon_password", PASSWORD.decode()]
-    if client:
+    if client == "sound":
+        # Mixes four channels, of which the video has the first two. Few and small frames.
+        command += ["-simsound", "-sndquad", "-sndspeed", "32000", "+snd_mutewhenidle", "0",
+                    "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+viewsize", "120",
+                    "+cl_startdemos", "0", "+cl_capturevideo_ogg", "0", "+cl_capturevideo_fps", "2",
+                    "+cl_capturevideo_printfps", "0",
+                    "+_snd_mixahead", "0.5", "+developer_loading", "2"]
+    elif client == "thread":
+        command += ["+snd_mutewhenidle", "0", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240",
+                    "+cl_startdemos", "0", "+developer_loading", "2", "+exec", "thread.cfg"]
+    elif client:
         # Nothing on screen but the world, at a size that renders quickly in software.
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
                     "+r_glsl_skeletal", "0",  # animate models here, not in a shader
@@ -503,11 +639,16 @@ def run(binary, gamedir, client):
         # Dedicated servers built from the C files stop when they load such a file, see
         # KNOWN_BUGS.md. They don't draw anything, so they don't need it.
         (gamedir / "id1" / "smoke.wad").unlink()
-    command += ["+map", "smoke"]
-    if client:
+    if client != "thread":
+        command += ["+map", "flooded" if client == "sound" else "smoke"]
+    if client is True:
         command += ["+r_restart"]  # makes the textures again, now that the random sequence is known
+    # Only for "thread": the audio library calls the mixer and writes what it gets to a
+    # file, faster than it would be played.
+    environment = {**os.environ, "SDL_AUDIODRIVER": "disk", "SDL_DISKAUDIOFILE": DISK, "SDL_DISKAUDIODELAY": "2"}
     with log.open("wb") as out:
-        engine = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir)
+        engine = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir,
+                                  env=environment if client == "thread" else None)
 
         def fail(what):
             raise SystemExit(f"{binary}: {what}\n" + log.read_text(errors="replace")[-3000:])
@@ -522,7 +663,7 @@ def run(binary, gamedir, client):
                 time.sleep(0.05)
 
         try:
-            wait_for(b"SMOKE done", "the map to finish")
+            wait_for(b"SOUND done" if client in ("sound", "thread") else b"SMOKE done", "the map to finish")
             if not client:  # smoke.qc makes a client take a screenshot and quit
                 rcon(port, b"wrong-password", b"echo SMOKE-BADAUTH")
                 rcon(port, PASSWORD, b"echo SMOKE-RCON; modellist")
@@ -542,6 +683,10 @@ def run(binary, gamedir, client):
     # The rejected command text may be logged, but its output never on a line of its own.
     if any(line.strip() == "SMOKE-BADAUTH" for line in text.splitlines()):
         fail("accepted an rcon command signed with the wrong password")
+    if client in ("sound", "thread"):
+        lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+        lines = lines[lines.index("SOUND start"):lines.index("SOUND done")]
+        return [line for line in lines if "smoke/" in line or line.startswith(("Missing ", "Microsoft ", "Total resident"))]
     lines = [line for line in text.splitlines()
              if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ", "DP8 ", "protocol: ",
                                  "Server protocol is ", "sent entity ")) or "Collision_NewBrush" in line]
@@ -554,6 +699,27 @@ def run(binary, gamedir, client):
     if client:
         lines = [line for line in lines if not line.startswith(("SMOKE ball", "SMOKE touch", "server areagrid "))]
     return lines
+
+
+def run_sounds(binary, gamedir, data):
+    """Runs a client twice for its sounds. Returns what it printed and the sounds."""
+    outcomes = {}
+    for kind, read in ("sound", read_video_sound), ("thread", read_thread_sounds):
+        for attempt in range(3):
+            directory = gamedir / f"{kind}{attempt}"
+            shutil.copytree(data, directory)
+            outcomes[f"{kind}, messages"] = run(binary, directory, kind)
+            samples = outcomes[f"{kind}, samples"] = read(directory)
+            if kind == "sound" or samples is None or len(samples) == 4:
+                break
+    video, thread = outcomes["sound, samples"], outcomes["thread, samples"]
+    if len(video) - video.count(0) < 500_000:
+        raise SystemExit(f"{binary}: the video is nearly silent")
+    print(f"{binary}: a video with {len(video) // 4} samples of sound, "
+          + ("no disk driver for the thread" if thread is None else f"{len(thread)} sounds from the thread"))
+    if thread is not None and len(thread) != 4:
+        raise SystemExit(f"{binary}: expected 4 sounds")
+    return outcomes
 
 
 SCREENSHOTS = "smoke", "portals", "nonsense", "QUAKEDP", "NEHAHRAMOVIE", "NEHAHRABJP3"
@@ -589,6 +755,12 @@ def write_data(root):
     game = root / "id1"
     (game / "maps").mkdir(parents=True)
     (game / "maps" / "smoke.bsp").write_bytes(build_map())
+    (game / "maps" / "flooded.bsp").write_bytes(build_map(flooded=True))
+    (game / "sound" / "smoke").mkdir(parents=True)
+    for name, data in build_sounds().items():
+        (game / "sound" / "smoke" / f"{name}.wav").write_bytes(data)
+    (game / "sound.cfg").write_text(SOUND_SCRIPT)
+    (game / "thread.cfg").write_text(THREAD_SCRIPT)
     (game / "progs").mkdir()
     (game / "progs" / "worm.iqm").write_bytes(build_model())
     write_images(game)
@@ -651,10 +823,11 @@ def main():
                 if args.screenshots:
                     args.screenshots.mkdir(parents=True, exist_ok=True)
                     shutil.copy(next(root.rglob(name + ".tga")), args.screenshots / f"{name}-{index}.tga")
-            results.append((lines, images))
+            sounds = run_sounds(binary, root / "sounds", data) if args.client else {}
+            results.append((lines, images, sounds))
 
     if len(results) == 2:
-        (a, images_a), (b, images_b) = results
+        (a, images_a, sounds_a), (b, images_b, sounds_b) = results
         for x, y in zip(a, b):
             if x != y:
                 raise SystemExit(f"first difference:\n  reference: {x}\n  candidate: {y}")
@@ -664,7 +837,11 @@ def main():
             if image_a != image_b:
                 different = sum(x != y for x, y in zip(image_a[2], image_b[2]))
                 raise SystemExit(f"the screenshots {name}.tga differ in {different} pixels")
-        print(f"identical: {len(a)} lines" + (f" and {len(images_a)} screenshots" if args.client else ""))
+        for name in sounds_a:
+            if sounds_a[name] != sounds_b[name]:
+                first = next(((x, y) for x, y in zip(sounds_a[name], sounds_b[name]) if x != y), None)
+                raise SystemExit(f"different {name}" + (f": {first}" if "messages" in name else ""))
+        print(f"identical: {len(a)} lines" + (f", {len(images_a)} screenshots and the sound" if args.client else ""))
 
 
 if __name__ == "__main__":
