@@ -24,9 +24,11 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, and the characters of Windows. No `unsafe`, no dependencies. |
-| `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers. No `unsafe`, no dependencies. |
+| `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, and the updates of Quake's protocols. No `unsafe`, no dependencies. |
+| `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD). No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
+| `crates/dp-render` | The order in which transparent surfaces are drawn. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `bridge.c` | Functions for Rust code that needs something from the client's large C structures. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |

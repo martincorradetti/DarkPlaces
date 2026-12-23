@@ -15,7 +15,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [5](#5) | Large lights lose shadow culling | `gl_rsurf.c` | Slower | Reproduced | Not migrated |
 | [6](#6) | Explosion shells not clipped | `r_explosion.c` | Shell starts inside walls | By reading | Not migrated |
 | [7](#7) | Protocol DP3 | `sv_ents.c` | Nobody can join | Reproduced | Not migrated |
-| [8](#8) | Protocol DP4 | `sv_ents4.c` | Server crashes when a client joins | Reproduced | Not migrated |
+| [8](#8) | Protocol DP4 | `sv_ents4.c` | Server crashes when a client joins | Reproduced | Avoided |
 | [9](#9) | Long strings from the network | `com_msg.c` | One byte written too far | Reproduced in tests | Avoided |
 | [10](#10) | Bones on dedicated servers | `model_alias.c` | Shots at models hit the wrong place | Reproduced | Same as C |
 | [11](#11) | Per-player demos without the player's input | `sv_user.c` | Incomplete recordings | Found by the demo tests | Not migrated |
@@ -30,6 +30,25 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [20](#20) | Cache for traces after it grows | `collision.c` | Some traces are done twice | Reproduced | Same as C |
 | [21](#21) | Extremely large boxes | `world.c` | Mods don't find objects | Reproduced | Avoided |
 | [22](#22) | `sv_areastats` and `cl_areastats` | `world.c` | Always show 0 nodes | Reproduced | Same as C |
+| [23](#23) | Point traces in Quake 1 maps | `model_brush.c` | Mods and the engine aren't told that a point is in a wall | By reading | Not migrated |
+| [24](#24) | Protocol changes at a level change | `sv_main.c` | Server crashes | Reproduced | Not migrated |
+| [25](#25) | Messages from before a protocol change | `sv_user.c` | Players are dropped | Reproduced | Not migrated |
+| [26](#26) | Frames and models over 255 that become small | `sv_ents_nq.c` | Wrong animation or model with old protocols | Partly reproduced | Same as C |
+| [27](#27) | More objects than fit in a message | `sv_ents_nq.c` | Some are never visible with old protocols | By reading | Same as C |
+| [28](#28) | Damaged WAD files | `wad.c` | **Writes and reads outside of memory; a downloaded file decides what is written** | Reproduced | Avoided |
+| [29](#29) | WAD files on dedicated servers | `wad.c` | Server stops when it loads some Half-Life maps | Reproduced | Avoided |
+| [30](#30) | `-texgamma` and two others as the last argument | `palette.c` | Crash at the start | Reproduced | Avoided |
+| [31](#31) | Images that aren't freed | several | A little memory is lost | Partly reproduced | Mostly the same as C |
+| [32](#32) | WAD files are opened again for each map | `wad.c` | More open files and memory over time | By reading | Same as C |
+| [33](#33) | Undefined calculations | `meshqueue.c`, `wad.c` | None on common machines | By reading | Avoided |
+| [34](#34) | Damaged WAV files | `snd_wav.c` | **Crash, or reads outside of memory, by a downloaded file** | Reproduced | Avoided |
+| [35](#35) | WAV files with 24 or 32 bits | `snd_wav.c` | Noise | Reproduced | Same as C |
+| [36](#36) | Two threads read WAV files | `snd_wav.c` | Possibly broken sounds | By reading | Avoided |
+| [37](#37) | Delayed sounds | `snd_mix.c` | Start up to 2,048 samples too early | Reproduced | Same as C |
+| [38](#38) | Fast sounds | `snd_mix.c` | Some never end, or aren't repeated | Reproduced | Same as C |
+| [39](#39) | Extremely fast sounds | `snd_mix.c` | Client hangs, by a downloaded file | By reading | Avoided |
+| [40](#40) | One speaker | `snd_mix.c` | Half as loud, and one side of videos is silent | By reading | Same as C |
+| [41](#41) | Sound with 32 bits | `snd_main.c` | Never used, although it is the default | Reproduced | Not migrated |
 
 ## 1
 
@@ -103,6 +122,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 - **Location:** `sv_ents4.c:64-67`, `EntityFrame4_WriteFrame`. After the search, `states[i]` is read even if `i` is already `numstates`.
 - **Reproduce:** `sv_protocolname DP4`, start a map and join.
 - **Solution:** check `i < numstates` first. That isn't enough: with it and the angles of [bug 7](#7) changed in a scratch copy, the server didn't crash but dropped the client with "Unknown message sent to the server". The cause of that is unknown.
+- **In Rust:** the server doesn't read behind the list and goes on, but the protocol still doesn't work: the client stops with "Bad server message".
 
 ## 9
 
@@ -247,6 +267,188 @@ What the Rust versions do differently is also listed in [PROGRESS.md](rust/docs/
 - **Location:** `world.c:104`, `World_PrintAreaStats`. It prints `areagrid_stats_nodechecks`, but nothing counts there.
 - **Reproduce:** `sv_areastats` on a running server: `1670 calls 0 nodes (0.000000 per call)`. If there were no calls yet, it divides by zero and prints `-nan`.
 - **Solution:** add the number of cells in `World_EntitiesInBox`, or remove it from the message.
+
+## 23
+
+**Point traces in Quake 1 maps never start in something solid**
+
+- **Location:** `model_brush.c:877`, `Mod_Q1BSP_TracePoint`. It clears the result, which also holds what the trace is looking for, and doesn't store that again. `Mod_Q1BSP_TraceLine` does.
+- **Reproduce:** trace from a point in a wall of a Quake 1 map to the same point. By reading, `startsolid` stays 0.
+- **Effect:** `traceline` with the same start and end in QuakeC, and the engine's own checks of a point.
+- **Solution:** store `hitsupercontentsmask`, `skipsupercontentsmask` and `skipmaterialflagsmask` after the `memset`. Mods may rely on what they get now.
+
+## 24
+
+**The server uses freed memory when the protocol changes at a level change**
+
+- **Location:** `sv_main.c:771-789`, `SV_SendServerinfo`. It frees the three histories of a client, but keeps the pointers. The new protocol replaces at most one of them.
+- **Reproduce:** join a server with DP7, then enter `sv_protocolname QUAKE; changelevel <map>`. Because of [bug 25](#25) the player is dropped, and `SV_DropClient` frees a history for the second time. Reproduced with the C build: it crashes.
+- **Solution:** set the three pointers to `NULL` after freeing.
+
+## 25
+
+**A new protocol drops all players at the next level**
+
+- **Location:** `sv_user.c`, `SV_ReadClientMessage`. Messages that a player sent before knowing about the new protocol are read as if they used it.
+- **Reproduce:** as for [bug 24](#24). The server prints `SV_ReadClientMessage: unknown command char 0` and drops the player.
+- **Effect:** only with `changelevel`. `map` disconnects everybody first.
+- **Solution:** ignore such messages until the player has the new server information, or keep the protocol until the server restarts.
+
+## 26
+
+**The upper byte of a frame or model isn't sent when it becomes 0**
+
+- **Location:** `sv_ents_nq.c:59-76`, `EntityFrameQuake_WriteFrame`. If an object started with frame 256 or higher and now has a lower one, the server sends only the lower byte. The client (`cl_ents_nq.c:58-62`) then keeps the old upper byte.
+- **Reproduce:** compare what the function writes for such an object. That was done; the client's part is by reading.
+- **Effect:** a wrong animation, and with the protocol QUAKEDP also a wrong model.
+- **Solution:** set `U_FRAME2` and `U_MODEL2` if the upper byte differs from the one at the start.
+
+## 27
+
+**With Quake's protocols, objects at the end of the list are never sent if there are too many**
+
+- **Location:** `sv_ents_nq.c:159-164`. The comment says that the next message goes on where this one stopped, but nothing remembers the place.
+- **Reproduce:** by reading. Many objects in view, over a network, where a message has at most 1,400 bytes.
+- **Effect:** objects with high numbers are invisible. The original Quake has the same limit.
+- **Solution:** correct the comment, or send the nearest objects first.
+
+## 28
+
+**Damaged WAD files make the engine access memory out of bounds**
+
+WAD files are part of maps that players download, so this is the most serious entry of this list, together with [bug 34](#34).
+
+- **Location:** in `wad.c`:
+  - Lines 303-306, `W_GetTextureBGRA`: it allocates `disksize` bytes and reads `size` bytes into them. The file decides how much is written behind the buffer, and what. That might let a map run its own code.
+  - Lines 136-143, `W_GetLumpName`: the number of entries and their place aren't checked. `W_SwapLumps` then also writes there.
+  - Lines 150-154: the place and size of an entry aren't checked, so callers read elsewhere.
+  - Lines 150 and 298: names of 16 characters have no end, so `strcmp` reads on.
+- **Reproduce:** with files that have such numbers, and AddressSanitizer. Reproduced for all of them but line 298, which is by reading.
+- **Solution:** check all numbers against the size of the file, refuse entries whose `size` and `disksize` differ, and compare at most 16 characters.
+- **In Rust:** only what is in the file is read. An entry with a wrong place isn't found, a size that is too large is cut.
+
+## 29
+
+**A dedicated server stops when a Half-Life map names a WAD file that exists**
+
+- **Location:** `wad.c:189-199`, `W_LoadTextureWadFile`. It uses the memory pool `cls.permanentmempool`, which only clients have.
+- **Reproduce:** remove the line in `rust/smoke/smoke.py` that deletes `smoke.wad`. The server built from C ends with `Mem_Alloc: pool == NULL`.
+- **Solution:** use another memory pool, or don't load such files on dedicated servers.
+- **In Rust:** the server goes on.
+
+## 30
+
+**`-texgamma`, `-texcontrast` or `-texbrightness` as the last argument crashes the client**
+
+- **Location:** `palette.c:283-294`, `Palette_Load`. It reads the next argument without checking that there is one.
+- **Reproduce:** start the client with `-texgamma` at the end. Reproduced with that one.
+- **Solution:** check `i + 1 < sys.argc`.
+- **In Rust:** the argument is ignored.
+
+## 31
+
+**Some images are never freed**
+
+- **Location:**
+  - `palette.c:197-217`, `Palette_LoadQ2Colormap`: `pics/colormap.pcx`, if it is shorter than 768 bytes.
+  - `wad.c:307`, `W_GetTextureBGRA`: a texture that is cut off.
+  - `model_brush.c:1902-1915`: each texture that is in a Half-Life map itself.
+- **Reproduce:** the first one was seen in the tests, the others are by reading.
+- **Solution:** free them on each way out of the function. In `model_brush.c`, free `pixels` in both cases.
+- **In Rust:** the first is the same, because it is harmless and `memstats` shows it. The second is freed. The third isn't migrated.
+
+## 32
+
+**WAD files are opened again for each map**
+
+- **Location:** `wad.c`, `W_LoadTextureWadFile`. It doesn't notice that a file is open already, and nothing closes them before the game directory changes.
+- **Reproduce:** by reading. Load a Half-Life map several times.
+- **Effect:** one more open file and list each time.
+- **Solution:** compare the name with those that are open.
+
+## 33
+
+**Two calculations with an undefined result**
+
+- **Location:**
+  - `meshqueue.c:99-111`, `R_MeshQueue_RenderTransparent`: if everything transparent is exactly at the viewer, or with `r_transparent_sortmaxdist 0`, something that isn't a number is converted to `int`.
+  - `wad.c:241`, `W_ConvertWAD3TextureBGRA`: the place of the palette is calculated before the width and height are checked, so it can overflow.
+- **Reproduce:** by reading.
+- **Solution:** use a factor of 0 if the largest distance is 0, and check the sizes first.
+
+## 34
+
+**Damaged WAV files crash the client or make it read other memory**
+
+Servers can offer sounds for download, so anyone can send such a file.
+
+- **Location:** in `snd_wav.c`:
+  - Line 208: divides by the bytes per sample and the number of channels, which can both be 0.
+  - Lines 192-205 and 310-337: with a mark for repeating but without samples, it copies from beyond the file.
+  - Lines 175 and 310: a negative size asks for an impossible amount of memory, which stops the engine.
+  - Lines 148, 164-191 and 287: reads up to about 36 bytes behind a file that is too short.
+- **Reproduce:** a WAV file with 0 channels. Reproduced in the differential test. The others are by reading.
+- **Solution:** refuse files with less than 8 bits, without channels, without samples or with sizes that go beyond the file.
+- **In Rust:** such files are refused with the message "... is damaged".
+
+## 35
+
+**WAV files with 24 or 32 bits play as noise**
+
+- **Location:** `snd_wav.c:235-246`. They are accepted, but everything except 16 bits is played as 8 bits.
+- **Reproduce:** play a WAV file with 24 bits. The runtime test has one.
+- **Solution:** convert them to 16 bits, or refuse them.
+
+## 36
+
+**Two threads can read WAV files at the same time**
+
+- **Location:** `snd_wav.c:41-45`. The places in the file are in static variables, but both the main thread and the one that mixes sounds can load a sound.
+- **Reproduce:** by reading.
+- **Solution:** keep them in a local structure.
+
+## 37
+
+**Delayed sounds start too early**
+
+- **Location:** `snd_mix.c:475-482`, `S_MixToBuffer`. The delay moves the position in the sound but not the place in the output, so the sound starts at the beginning of the block.
+- **Reproduce:** play a sound with a delay that ends within a block. Reproduced in the differential test.
+- **Effect:** up to 2,048 samples too early, 43 milliseconds at 48 kHz.
+- **Solution:** `paint += count` before `continue`.
+
+## 38
+
+**Sounds at more than twice their speed can miss their end**
+
+- **Location:** `snd_mix.c:515` for repeated sounds and `snd_mix.c:625` for others. The end is only noticed if the position is exactly there, but it can jump over it.
+- **Reproduce:** it happened 15,608 times in the differential test.
+- **Effect:** the sound occupies its channel until something else stops it. A repeated one stays silent.
+- **Solution:** `istartframe >= totallength`, and start again from the right place.
+
+## 39
+
+**The client hangs with extremely fast sounds**
+
+- **Location:** `snd_mix.c:494`. `count -= count >> 2` doesn't change 2 or 3, so for more than about 2,047 samples per output sample the loop never ends. A negative speed (lines 489-501) writes out of bounds, and lines 221-294 and 488-489 convert numbers that don't fit into an `int`.
+- **Reproduce:** by reading. A WAV file with a damaged rate is enough.
+- **Solution:** subtract at least 1, and limit the speed.
+- **In Rust:** the loop ends, and sounds with a negative speed are silent. Samples that are too large become the loudest there are.
+
+## 40
+
+**With one speaker, sounds are half as loud**
+
+- **Location:** `snd_mix.c:239` and `294`. With 8 or 16 bits, the output is the average of two channels, but the second is always silent. With 32 bits (line 184) it is the first. In videos, the right side is silent.
+- **Reproduce:** by reading.
+- **Solution:** use only the first channel, and copy it for videos.
+
+## 41
+
+**32 bit sound is never used**
+
+- **Location:** `snd_main.c:593`. `SND_MAX_WIDTH` is 2, so the default of 4 bytes is reduced to 2.
+- **Reproduce:** start a client with sound. The console says 16 bits.
+- **Solution:** set `SND_MAX_WIDTH` to 4, if the output with 32 bits works. It hasn't been tested, because it can't be reached.
 
 ## Not a bug in the engine
 

@@ -36,19 +36,19 @@ The first two platforms are checked on every push, always from a fresh checkout 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.97.0 (2d8144b78 2026-07-07).
+Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 21 migrated files |
-| rust | passed | no warnings, 69 unit tests |
-| compile | passed | 220 objects, no warnings, and the Rust library |
+| lists | passed | 29 migrated files |
+| rust | passed | no warnings, 92 unit tests |
+| compile | passed | 221 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 81 differential tests |
-| runtime | passed | server identical: 1484 lines; client identical: 1469 lines and 2 screenshots |
-| demos | passed | identical: 4 simulations and 5 playbacks; frames over 10% slower: arena/arena playback +33.6%, librequake/lq_e0m1 playback +10.4%, librequake/lq_e1m2 simulation +31.8%, librequake/lq_e1m2 playback +40.2% |
-| clean | passed | built from tracked files; 220 objects compared, none stale |
-| bench | passed | 88 benchmarks, over 10% slower: MSG_Write, 32 entities, Quake +33.4%, Q3PatchTesselationOnX 9x9 +20.3%, BoxOnPlaneSide, 256 +18.1%, Matrix4x4_ToBonePose7s, 64 +47.2%, AnimateVertices_SSE, positions +31.6%, AnimateVertices_SSE, with normals +10.5%, SVBSP 200 queries +31.9%, u8_tolower, 31 characters +115.9% |
+| equivalence | passed | 107 differential tests |
+| runtime | passed | server identical: 1486 lines; client identical: 1537 lines, 6 screenshots and the sound |
+| demos | passed | identical: 4 simulations and 5 playbacks |
+| clean | passed | built from tracked files; 221 objects compared, none stale |
+| bench | passed | 113 benchmarks, over 10% slower: InfoString_GetValue last key +18.7%, MSG_Write, 32 entities, Quake +18.3%, AnglesFromVectors, 256 +22.0%, Matrix4x4_ToBonePose7s, 64 +48.1%, AnimateVertices_SSE, positions +22.2%, AnimateVertices_SSE, with normals +10.8%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, stereo +10.9%, S_MixToBuffer, mono, 8 speakers +12.1%, S_MixToBuffer, no sounds, 16 bits +40.8%, S_MixToBuffer, no sounds, 8 speakers C +48.3%, S_MixToBuffer, no sounds, effects +13.8%, getsamplesfloat, 8 bits, 1000 +10.5%, getsamplesfloat, 16 bits, 1000 +18.6%, SVBSP 200 queries +28.8%, u8_COM_StringLengthNoColors, mixed C +10.3%, u8_tolower, 31 characters +81.6%, World_EntitiesInBox, small, 64 +23.0% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -77,6 +77,14 @@ Written by `rust/tools/verify.py --write-status`.
 | `svbsp.c` | 2 | 2 | Two lights with shadows, client only: node and polygon counts are compared |
 | `utf8lib.c` | 6, and 1 more on Windows | 9 | Measuring, padding, cutting and changing the case of text from QuakeC, with UTF-8 on and off, and text on the screen with UTF-8 off. Wrong lengths, color codes, letters or characters on the screen change the output. Typing and drawing with UTF-8 on aren't reached |
 | `world.c` | 3 | 3 | 150 objects of all sizes, some too large for the grid: searches around places, shots, moving and removing them, and the counters of `sv_areastats`. A wrong cell, or lists that aren't cleaned up, change the output or stop the engine |
+| `protocol.c` | 4 | 3 | The name of the protocol on both sides, and what a client sees after joining with QUAKEDP, NEHAHRAMOVIE, NEHAHRABJP3 and an invalid name. A wrong number or name changes the output, a wrong size in the default state doesn't |
+| `sv_ents_nq.c` | 2 | 2 | Twelve objects that change after the client has joined, with three of Quake's protocols: the size and flags of each update, and a screenshot. Frames and models over 255 aren't reached |
+| `sv_ents4.c` | 2 | 1 | Not reached: a server with protocol DP4 crashes in the C build ([bug 8](KNOWN_BUGS.md#8)). Checked once by hand: the Rust server doesn't crash |
+| `palette.c` | 3 | 2 | Random palettes and brightness settings, client only: a board with all 256 colors, plain and in a player's colors, and sprites. Wrong colors change the screenshots |
+| `wad.c` | 5 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
+| `meshqueue.c` | 3 | 2 | Four transparent boards behind each other, a map with transparent surfaces, and an explosion, client only. A wrong order changes the screenshots |
+| `snd_wav.c` | 4 | 4 | Twelve sounds, half of them damaged, client only: recorded in a video at a fixed frame rate, and written to a file by the audio library's thread. Wrong rates or samples change the output |
+| `snd_mix.c` | 3 | 8 | The same sounds, in mono and stereo, repeated, too loud, and under water. Output with 32 bits can't be reached ([bug 41](KNOWN_BUGS.md#41)) |
 
 The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bouncing entity, a client joining its own server, an explosion, and rendering one view twice. It compares two builds with each other, so it can't notice what is wrong in both.
 
@@ -97,7 +105,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 
 What it doesn't notice is left to the differential tests and the runtime test.
 
-Not covered by any automatic test: sound, menus, live keyboard and mouse input, saved games, network play between two machines, real graphics drivers.
+Not covered by any automatic test: real sound cards, menus, live keyboard and mouse input, saved games, network play between two machines, real graphics drivers.
 
 ## Played by people
 

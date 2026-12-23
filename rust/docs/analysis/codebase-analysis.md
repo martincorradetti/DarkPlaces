@@ -85,6 +85,14 @@ What the first candidates own and touch:
 | `com_ents` | One block of 36 MB per client, from a memory pool. Callers reach into it and fetch frames into the same block | Migrated. Only for protocols DP1 to DP3 |
 | `com_ents4` | Growing arrays in the memory pool of the caller, who may free the whole pool instead of calling it | Migrated. Only for protocol DP4 |
 | `com_msg` | Callers own the messages. Making room can leave the frame with `longjmp` | Migrated. Used by 43 files; reading single bytes is a macro in `common.h`, which stays in C |
+| `protocol` | `defaultstate`, which other C files copy | Migrated. The first file that needs parts of `server_t`, `client_t` and `netconn_t`, which are in `dp-ffi/src/server.rs` |
+| `sv_ents_nq` | None; reads the server's program and what each client was told about an object at first | Migrated. Making room can leave the frame with `longjmp` |
+| `sv_ents4` | One block per client, which belongs to `com_ents4` | Migrated. Only for protocol DP4, where the C version crashes |
+| `palette` | 20 tables that other C files read | Migrated. Registers a function that runs again when the renderer restarts |
+| `wad` | `gfx.wad` and a list of open archives | Migrated. Reads files that players download. Textures are returned in memory that the caller frees |
+| `meshqueue` | A queue for each frame, now in Rust's memory | Migrated. Calls the functions that draw, which may leave with `longjmp` |
+| `snd_wav` | One block for each sound, which `snd_main.c` frees through a function pointer | Migrated. The first file that only the client has. Reads files that players download |
+| `snd_mix` | Buffers and the state of two filters. Runs in the audio library's thread, or in the main one for videos | Migrated. `rust/bridge.c` tells it what it needs from `cl` and `cls` |
 
 ## How a frame runs
 

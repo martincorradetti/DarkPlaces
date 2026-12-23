@@ -7,9 +7,15 @@ Last updated: 2026-12-23
 | 1. Self-contained code | All 10 files migrated, C is still the default |
 | 2. Engine services | All 9 files migrated, C is still the default |
 | 3. Collision and world | 2 of 3 parts migrated: `collision.c` and `world.c`. Missing are the traces in `model_brush.c` |
-| 4 to 8 | Not started |
+| 4. Files and formats | 3 files migrated: `wad.c`, `palette.c`, `snd_wav.c` |
+| 5. Network | 3 files migrated: `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c` |
+| 6. QuakeC | Not started |
+| 7. Server, client, sound | 1 file migrated: `snd_mix.c` |
+| 8. Renderer | 1 file migrated: `meshqueue.c` |
 
-21 of 118 C files have a Rust replacement: about 10,540 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+29 of 118 C files have a Rust replacement: about 12,360 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+
+The last eight files in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. New files without such a review are listed here, so that they can be looked at later: none yet.
 
 ## Migrated files
 
@@ -36,6 +42,14 @@ Last updated: 2026-12-23
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 | `utf8lib.c` | Same results for 120,000 random texts, valid and damaged, at every position, and for all texts of up to 4 bytes from 19 that matter; every character written to every size of buffer; every letter's case | Reading characters about 65% faster, padding over 50%; visible length equal; lower case 80% slower | C |
 | `world.c` | Same results, lists and counters in 60 random worlds with 200 objects and 1,500 steps each | Placing objects about 44% faster; searches of small boxes 5 to 25% slower, large ones up to 16% faster | C |
+| `protocol.c` | All tables and names equal; same statistics, marks, messages and errors for 2,000 clients with up to 30 updates each, all protocols, with messages that get full | Finding a protocol by name 68%, statistics 14 to 21% faster | C |
+| `sv_ents_nq.c` | Same bytes, results and errors for 30,000 random frames in all of Quake's protocols, with too little space in some | 27 to 30% faster | C |
+| `sv_ents4.c` | Same bytes and history for 1,500 random games of up to 90 frames, with players that answer or don't | Equal | C |
+| `palette.c` | All 20 tables equal for 5,000 random sets of files and arguments, with damaged files; brightness tables bit-identical for 60,000 random settings | Brightness tables 25% faster, loading equal | C |
+| `wad.c` | Same images, sizes, messages and open files for 5,000 random `gfx.wad` files, 3,000 rounds with other archives and 20,000 textures, damaged ones included; 20,000 archives that would make C access memory out of bounds stay inside of the file | Finding a picture 77%, making an image 68% faster; opening an archive equal | C |
+| `meshqueue.c` | Same calls in the same order for up to 12,000 random scenes with up to 5,000 surfaces, with settings out of range and errors while drawing | 20 surfaces 43% faster, 2,000 equal | C |
+| `snd_wav.c` | Same sounds, samples and messages for 300,000 files, most of them damaged, and 100,000 of noise | Loading 5% faster, fetching samples 15 to 18% slower | C |
+| `snd_mix.c` | Bit-identical output, positions and video sound over 16,000 blocks with 12 channels, for 1 to 8 speakers and 8, 16 and 32 bits | Sounds between 12% faster and 15% slower, converting to 16 bits 40 to 48% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -47,6 +61,16 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are kept wherever that is safe.
 
+- WAD files: only what is in the file is read, see [bug 28](../../KNOWN_BUGS.md#28). Names with 16 characters are never found; valid ones have at most 15. In C they are found if the byte behind the name happens to be 0, for textures if the place of the next entry is a multiple of 256. Lists and `gfx.wad` are in Rust's memory, so `memlist` doesn't show them.
+- Dedicated servers can load WAD files ([bug 29](../../KNOWN_BUGS.md#29)).
+- `-texgamma`, `-texcontrast` and `-texbrightness` without a value are ignored ([bug 30](../../KNOWN_BUGS.md#30)). Brightness that doesn't fit in an `int` counts as 0, as in C on x86.
+- WAV files that make C crash or read other memory are refused with a message ([bug 34](../../KNOWN_BUGS.md#34)).
+- Sounds with a negative speed are silent, and extremely fast ones don't hang the client ([bug 39](../../KNOWN_BUGS.md#39)). Samples that don't fit in an `int` become the loudest there are, and something that isn't a number becomes silence. In C both depend on the processor.
+- `EntityFrame4_WriteFrame` doesn't read behind the list of objects ([bug 8](../../KNOWN_BUGS.md#8)).
+- `EntityFrameQuake_WriteFrame` sends positions and angles that don't fit in an `int` as 0. C leaves that undefined.
+- The queue of transparent surfaces is in Rust's memory. If all of them are exactly at the viewer, they count as nearest, as in C on x86.
+- `protocolversioninfo`, `host_quakepal` and the 8 variables `mqt_*` and `trans_*` don't exist in the Rust build. Nothing else uses them. `defaultstate` is read-only, so writing to it crashes. No C code does.
+- `DP_SMALLMEMORY`, which no makefile sets, isn't supported by `snd_mix.c`'s replacement either.
 - 5 functions of `collision.c` don't exist in the Rust build: `Collision_BoundingBoxOfBrushTraceSegment`, `Collision_Cache_Init`, `Collision_CalcPlanesForTriangleBrushFloat`, `Collision_ClipTrace_Line_Sphere` and `Collision_PointInsideBrushFloat`. Nothing else calls them. Neither does the memory pool `collision_mempool`: the cache for traces uses Rust's memory, so `memlist` doesn't show it.
 - `Collision_NewBrushFromPlanes` without corners gives a box around the origin. In C it can read whatever is behind the brush.
 - The number of traces that `r_speeds 1` shows is only counted on 64-bit machines.
@@ -98,11 +122,13 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 - `u8_tolower` and `u8_toupper`: about 2 nanoseconds more per letter beyond ASCII. The C version is a list of all 2,084 letters, the Rust one looks for the range that a letter is in. Only QuakeC uses them, to convert text.
 - `World_EntitiesInBox`, small boxes: 2 to 5 nanoseconds more per search, partly to check for numbers that don't fit, which C leaves undefined. Traces and movement search a few times per object and frame.
+- `S_MixToBuffer`: a block of 1,024 frames, which is 21 milliseconds of sound at 48 kHz, takes up to 7 microseconds more with 32 sounds in mono or stereo. Converting to 16 bits is 0.6 microseconds of that, or 2 with 8 speakers, because numbers that don't fit are checked, which C leaves undefined.
+- Fetching samples of WAV files: about 18 nanoseconds more per 1,000 samples.
 - `u8_strlen`: single runs are up to 22% slower, but repeated ones give between 1% faster and 18% slower for the same code. The machine is shared, so this counts as equal.
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 and 2 are complete. In stage 3, the traces in `model_brush.c` are next, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 and 2 are complete. In stage 3, the traces in `model_brush.c` are missing. They need a part of that file to move to a file of its own first, so whole files with few dependencies come before them, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 
