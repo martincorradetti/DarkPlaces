@@ -35,7 +35,7 @@ Last updated: 2026-12-23
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
 | `utf8lib.c` | Same results for 120,000 random texts, valid and damaged, at every position, and for all texts of up to 4 bytes from 19 that matter; every character written to every size of buffer; every letter's case | Reading characters about 65% faster, padding over 50%; visible length equal; lower case 80% slower | C |
-| `world.c` | Same results, lists and counters in 60 random worlds with 200 objects and 1,500 steps each | Placing objects about 30% faster; searches within 10% either way | C |
+| `world.c` | Same results, lists and counters in 60 random worlds with 200 objects and 1,500 steps each | Placing objects about 44% faster; searches of small boxes about 10% slower, large ones between 8% faster and 16% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -50,6 +50,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - 5 functions of `collision.c` don't exist in the Rust build: `Collision_BoundingBoxOfBrushTraceSegment`, `Collision_Cache_Init`, `Collision_CalcPlanesForTriangleBrushFloat`, `Collision_ClipTrace_Line_Sphere` and `Collision_PointInsideBrushFloat`. Nothing else calls them. Neither does the memory pool `collision_mempool`: the cache for traces uses Rust's memory, so `memlist` doesn't show it.
 - `Collision_NewBrushFromPlanes` without corners gives a box around the origin. In C it can read whatever is behind the brush.
 - The number of traces that `r_speeds 1` shows is only counted on 64-bit machines.
+- `World_LinkEdict` keeps objects that reach more than 2^31 cells far. In C, it depends on the compiler whether nothing finds them any more ([bug 21](../../KNOWN_BUGS.md#21)).
 - With the physics engine ODE (`DP_LINK_ODE`, off by default), `world.c` stays in C, also with `DP_RUST=enabled`. Builds with `DP_SMALLMEMORY`, which no makefile sets, don't work with the Rust version, because their QuakeC programs are laid out differently.
 - `World_ClearLink`, `World_InsertLinkBefore` and `World_RemoveLink` don't exist in the Rust build. Nothing else calls them.
 - `mdfour_begin`, `mdfour_update` and `mdfour_result` don't exist in the Rust build. Nothing calls them.
@@ -96,6 +97,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - `BoxOnPlaneSide`: about 0.3 nanoseconds more per call. It runs many times per frame, for what is in view, so 100,000 calls cost 0.03 milliseconds more. An earlier version of this page said 3 to 8% slower; repeated runs of the same code show 10 to 14% on a quiet machine.
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
 - `u8_tolower` and `u8_toupper`: about 2 nanoseconds more per letter beyond ASCII. The C version is a list of all 2,084 letters, the Rust one looks for the range that a letter is in. Only QuakeC uses them, to convert text.
+- `World_EntitiesInBox`, small boxes: about 2 nanoseconds more per search. Traces and movement search a few times per object and frame.
 - `u8_strlen`: single runs are up to 22% slower, but repeated ones give between 1% faster and 18% slower for the same code. The machine is shared, so this counts as equal.
 
 ## Next

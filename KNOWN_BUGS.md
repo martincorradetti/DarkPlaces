@@ -28,7 +28,7 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [18](#18) | `allsolid` is the wrong way round | `collision.c` | Mods can take a stuck object for a free one | Reproduced | Same as C |
 | [19](#19) | `collision_debug_tracelineasbox` | `collision.c` | Lines miss objects | Reproduced | Same as C |
 | [20](#20) | Cache for traces after it grows | `collision.c` | Some traces are done twice | Reproduced | Same as C |
-| [21](#21) | Extremely large boxes | `world.c` | Mods don't find objects | Reproduced | Same as C |
+| [21](#21) | Extremely large boxes | `world.c` | Mods don't find objects | Reproduced | Searches same as C, objects aren't lost |
 | [22](#22) | `sv_areastats` and `cl_areastats` | `world.c` | Always show 0 nodes | Reproduced | Same as C |
 
 ## 1
@@ -236,8 +236,9 @@ What the Rust versions do differently is also listed in [PROGRESS.md](rust/docs/
 
 - **Location:** `world.c:213-219`, `World_EntitiesInBox`, and `world.c:292-296`, `World_LinkEdict_AreaGrid`. The number of a grid cell is converted to `int` before it is limited to the grid. A number beyond 2^31 becomes the lowest one on x86. In C this is undefined.
 - **Reproduce:** three objects in a small map, one of them 10^12 units long. A search of 10^9 units around them finds all three. A search of 10^12 units finds two: only those that are too large for the grid. Reproduced with a small program. With the default setting, the limit is about 2.7 * 10^11 units.
-- **Effect:** a mod that calls `findradius` with such a number, to get everything, gets almost nothing. The other way round, an object that begins inside of the grid and ends that far away can be left out of all lists, so nothing finds or hits it.
+- **Effect:** a mod that calls `findradius` with such a number, to get everything, gets almost nothing. The other way round, an object that begins inside of the grid and ends that far away can be left out of all lists, so nothing finds or hits it. That depends on the compiler: in the same test, GCC 13 on Linux kept an object that GCC 16 on Windows lost.
 - **Solution:** limit the numbers to the range from -1 to `AREA_GRID` before converting them.
+- **In Rust:** searches give the same as C on x86. Objects are never lost, but go to the list of those that are too large for the grid.
 
 ## 22
 

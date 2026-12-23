@@ -71,13 +71,18 @@ impl Grid {
 
     /// The cells to put an object in, or `None` if it is partly outside of the grid
     /// or needs more than `most` cells.
-    pub fn place(&self, mins: &Vec3, maxs: &Vec3, most: i32) -> Option<Cells> {
+    ///
+    /// If the object reaches so far that the last cell doesn't fit in an integer, it is
+    /// outside, too. In C it depends on the compiler whether it is lost.
+    pub fn place(&self, mins: &Vec3, maxs: &Vec3, most: i64) -> Option<Cells> {
+        const TOO_FAR: i32 = i32::MIN + 1;
         let cells = self.touched(mins, maxs);
         let Cells { columns, rows } = &cells;
-        let length = |cells: &Range<i32>| cells.end.wrapping_sub(cells.start);
-        let inside = |cells: &Range<i32>| cells.start >= 0 && cells.end <= SIDE as i32;
-        (inside(columns) && inside(rows) && length(columns).wrapping_mul(length(rows)) <= most)
-            .then_some(cells)
+        let length = |cells: &Range<i32>| i64::from(cells.end) - i64::from(cells.start);
+        let inside = |cells: &Range<i32>| {
+            cells.start >= 0 && cells.end <= SIDE as i32 && cells.end != TOO_FAR
+        };
+        (inside(columns) && inside(rows) && length(columns) * length(rows) <= most).then_some(cells)
     }
 }
 
@@ -146,6 +151,8 @@ mod tests {
         assert!(grid.place(&[0.0; 3], &[512.0; 3], 16).is_none());
         assert!(grid.place(&[-1.0; 3], &[1.0; 3], 16).is_none());
         assert!(grid.place(&[16383.0; 3], &[16384.0; 3], 16).is_none());
+        assert!(grid.place(&[0.0; 3], &[1e30, 1.0, 1.0], 16).is_none());
+        assert!(grid.place(&[0.0; 3], &[1.0, f32::NAN, 1.0], 16).is_none());
     }
 
     #[test]

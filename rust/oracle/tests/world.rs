@@ -90,7 +90,12 @@ impl Side {
     }
 
     /// Everything else that the functions change.
-    fn state(&self) -> impl PartialEq + std::fmt::Debug + use<> {
+    fn state(
+        &self,
+    ) -> (
+        impl PartialEq + std::fmt::Debug + use<>,
+        Vec<impl PartialEq + std::fmt::Debug + use<>>,
+    ) {
         // SAFETY: the world is there, and only plain numbers are read.
         unsafe {
             let world = self.world;
@@ -105,23 +110,25 @@ impl Side {
                 ((*private).mark, linked, bounds)
             });
             (
-                (*world).name,
-                [
-                    (*world).mins,
-                    (*world).maxs,
-                    grid.bias,
-                    grid.scale,
-                    grid.mins,
-                    grid.maxs,
-                    grid.size,
-                ]
-                .map(|v| v.map(f32::to_bits)),
-                [
-                    (*world).searches,
-                    (*world).searched_cells,
-                    (*world).searched_entities,
-                    (*world).mark,
-                ],
+                (
+                    (*world).name,
+                    [
+                        (*world).mins,
+                        (*world).maxs,
+                        grid.bias,
+                        grid.scale,
+                        grid.mins,
+                        grid.maxs,
+                        grid.size,
+                    ]
+                    .map(|v| v.map(f32::to_bits)),
+                    [
+                        (*world).searches,
+                        (*world).searched_cells,
+                        (*world).searched_entities,
+                        (*world).mark,
+                    ],
+                ),
                 entities.collect::<Vec<_>>(),
             )
         }
@@ -135,6 +142,18 @@ impl Drop for Side {
             oracle_free_world(self.world);
             oracle_free_program(self.program);
         }
+    }
+}
+
+/// Panics with the first difference, since everything at once would be hard to read.
+fn compare(c: &Side, rust: &Side) {
+    let (c_state, rust_state) = (c.state(), rust.state());
+    assert_eq!(c_state.0, rust_state.0);
+    for (i, (c, rust)) in c_state.1.iter().zip(&rust_state.1).enumerate() {
+        assert_eq!(c, rust, "entity {i}");
+    }
+    for (i, (c, rust)) in c.lists().iter().zip(&rust.lists()).enumerate() {
+        assert_eq!(c, rust, "list {i}");
     }
 }
 
@@ -262,6 +281,11 @@ fn worlds_match() {
                     }
                     2..12 => {
                         let link = rng.below(4) != 0;
+                        // Objects that reach further overflow an integer in C, and what
+                        // happens to them depends on the compiler.
+                        let near = |i: usize| mins[i].abs() < 1e5 && maxs[i].abs() < 1e5;
+                        let maxs =
+                            &[0, 1, 2].map(|i| if near(i) { maxs[i] } else { mins[i] + 1.0 });
                         c_World_LinkEdict(c.world, c.entity(number), mins, maxs, link);
                         World_LinkEdict(rust.world, rust.entity(number), mins, maxs, link);
                         let places = (*rust.private(number)).links.iter();
@@ -309,12 +333,10 @@ fn worlds_match() {
                     }
                 }
                 if step % 100 == 0 {
-                    assert_eq!(c.state(), rust.state());
-                    assert_eq!(c.lists(), rust.lists());
+                    compare(c, rust);
                 }
             }
-            assert_eq!(c.state(), rust.state());
-            assert_eq!(c.lists(), rust.lists());
+            compare(c, rust);
         }
         assert_eq!(console(), "");
     }

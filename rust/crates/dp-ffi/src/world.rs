@@ -317,40 +317,53 @@ pub unsafe extern "C" fn World_EntitiesInBox(
         let mark = (*world).mark.wrapping_add(1);
         (*world).mark = mark;
 
+        let entities = (*program).entities;
+        let count = (*program).max_entities as u32;
         let mut found = 0;
-        // Looks through a list. Returns how many entries it has, and how many of those
-        // are entities that weren't seen before.
-        let mut look = |start: *const Link| {
-            let (mut entries, mut new) = (0, 0);
-            let mut link = (*start).next;
-            while !link.is_null() && !ptr::eq(link, start) {
-                let entity = entity(program, (*link).entity);
-                let private = (*entity).private;
-                if (*private).mark != mark {
-                    (*private).mark = mark;
-                    new += 1;
-                    if !(*entity).free && touch(&mins, &maxs, &(*private).mins, &(*private).maxs) {
-                        if found < maxlist {
-                            *list.add(found as usize) = entity;
-                        }
-                        found += 1;
-                    }
-                }
-                entries += 1;
-                link = (*link).next;
+        // Looks at an entry of a list. Returns whether it is an entity that wasn't seen
+        // before.
+        let mut look = |link: *const Link| {
+            let number = (*link).entity;
+            let entity = if (number as u32) < count {
+                entities.add(number as usize)
+            } else {
+                entity(program, number)
+            };
+            let private = (*entity).private;
+            if (*private).mark == mark {
+                return false;
             }
-            (entries, new)
+            (*private).mark = mark;
+            if !(*entity).free && touch(&mins, &maxs, &(*private).mins, &(*private).maxs) {
+                if found < maxlist {
+                    *list.add(found as usize) = entity;
+                }
+                found += 1;
+            }
+            true
         };
 
-        let (_, mut checked) = look(&raw const (*world).outside);
+        let mut checked: c_int = 0;
+        let outside = &raw const (*world).outside;
+        let mut link: *const Link = (*outside).next;
+        while !link.is_null() && !ptr::eq(link, outside) {
+            checked += c_int::from(look(link));
+            link = (*link).next;
+        }
         let cells = (&raw const (*world).cells).cast::<Link>();
         let Cells { columns, rows } = (*world).grid.search(&mins, &maxs);
         for row in rows {
             // Faster than one loop over all of them.
             let row = cells.add(row as usize * SIDE);
             for column in columns.clone() {
-                // These are counted each time, unlike those outside.
-                checked += look(row.add(column as usize)).0;
+                let start = row.add(column as usize);
+                let mut link: *const Link = (*start).next;
+                while !link.is_null() && !ptr::eq(link, start) {
+                    look(link);
+                    // Counted each time, unlike those outside.
+                    checked += 1;
+                    link = (*link).next;
+                }
             }
         }
         (*world).searched_entities = (*world).searched_entities.wrapping_add(checked);
@@ -423,7 +436,7 @@ pub unsafe extern "C" fn World_LinkEdict(
         }
 
         let grid = &raw const (*world).grid;
-        match (*grid).place(&(*private).mins, &(*private).maxs, ENTITY_CELLS as i32) {
+        match (*grid).place(&(*private).mins, &(*private).maxs, ENTITY_CELLS as i64) {
             None => Link::append(links, &raw mut (*world).outside, number),
             Some(places) => {
                 let cells = (&raw mut (*world).cells).cast::<Link>();
