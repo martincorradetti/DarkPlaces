@@ -123,7 +123,9 @@ fn act(game: &Game, settings: &Settings, action: Action, rust: bool) -> (String,
         srand(settings.seed);
         oracle_catch(run, null_mut(), 0, &raw mut call as u64)
     };
-    let calls = String::from_utf8(console()).unwrap().replace("-nan", "nan");
+    let calls = String::from_utf8(console()).unwrap();
+    // Windows also prints different kinds of these.
+    let calls = calls.replace("-nan", "nan").replace("nan(ind)", "nan");
     (calls, stopped, call.result, game)
 }
 
