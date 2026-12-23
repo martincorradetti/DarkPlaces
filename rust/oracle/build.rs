@@ -344,6 +344,10 @@ const FILES: &[(&str, &[&str])] = &[
     ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
+    (
+        "sv_ents_csqc.c",
+        &["EntityFrameCSQC_LostFrame", "EntityFrameCSQC_WriteFrame"],
+    ),
     ("sv_ents_nq.c", &["EntityFrameQuake_WriteFrame"]),
     (
         "sv_move.c",
@@ -468,7 +472,7 @@ fn main() {
     let services = "src/engine.c";
     println!("cargo::rerun-if-changed={services}");
     println!("cargo::rerun-if-changed=../bridge.c");
-    println!("cargo::rerun-if-changed=../bridge_phys.c");
+    println!("cargo::rerun-if-changed=../bridge_common.c");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
 

@@ -77,6 +77,7 @@ pub mod portals;
 #[cfg(any(
     feature = "phys",
     feature = "sv_ents4",
+    feature = "sv_ents_csqc",
     feature = "sv_ents_nq",
     feature = "sv_move",
     feature = "world"
@@ -84,7 +85,7 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
-#[cfg(any(feature = "protocol", feature = "sv_ents_nq"))]
+#[cfg(any(feature = "protocol", feature = "sv_ents_csqc", feature = "sv_ents_nq"))]
 pub mod server;
 #[cfg(feature = "snd_mix")]
 pub mod snd_mix;
@@ -94,6 +95,8 @@ pub mod snd_wav;
 pub mod sound;
 #[cfg(feature = "sv_ents4")]
 pub mod sv_ents4;
+#[cfg(feature = "sv_ents_csqc")]
+pub mod sv_ents_csqc;
 #[cfg(feature = "sv_ents_nq")]
 pub mod sv_ents_nq;
 #[cfg(feature = "sv_move")]

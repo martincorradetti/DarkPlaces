@@ -51,6 +51,9 @@ Bugs found in the C code of DarkPlaces during the migration to Rust. They are re
 | [41](#41) | Sound with 32 bits | `snd_main.c` | Never used, although it is the default | Reproduced | Not migrated |
 | [42](#42) | Diagonal of 215 instead of 225 degrees | `sv_move.c` | Monsters walk 10 degrees off | Reproduced | Same as C |
 | [43](#43) | `nudgeoutofsolid` in client programs | `phys.c` | Wrong obstacles, possible crash | By reading | Same as C, crash avoided |
+| [44](#44) | Lost messages about shared entities | `sv_ents_csqc.c` | Some are sent again without need | By reading | Same as C |
+| [45](#45) | Shared entity that is too large for a message | `sv_ents_csqc.c` | The rest of the message is lost | By reading | Same as C |
+| [46](#46) | Lost message about a shared entity that the game withdraws | `sv_ents_csqc.c` | The client keeps it | Reproduced | Same as C |
 
 ## 1
 
@@ -469,6 +472,33 @@ Servers can offer sounds for download, so anyone can send such a file.
 - **Reproduce:** by reading. The crash needs a Quake map, a server on another machine and a client program that calls `nudgeoutofsolid`.
 - **Solution:** choose the function by program, as for the traces, and use `cl.worldmodel`.
 - **In Rust:** the same as in C, but without a server map the additional test of corners is left out instead of crashing.
+
+## 44
+
+**After packet loss, some shared entities are sent again without need**
+
+- **Location:** `sv_ents_csqc.c:122`, `EntityFrameCSQC_LostFrame`. When a message got lost, this looks at the later ones, because what they repeated needn't be sent again. At the first removal in a later message, it leaves the loop with `break`, so it doesn't look at the rest of that message. `continue` was probably meant.
+- **Reproduce:** by reading. The differential test has such cases, and both versions agree.
+- **Solution:** `continue`.
+- **In Rust:** the same as in C, because it changes what is sent.
+
+## 45
+
+**A shared entity that is too large for a message removes the rest of it**
+
+- **Location:** `sv_ents_csqc.c:363-395`, together with `SZ_GetSpace` in `common.c:49`. If the game's `SendEntity` writes more than the message can hold, `SZ_GetSpace` prints "SZ_GetSpace: overflow", empties the message and goes on. `EntityFrameCSQC_WriteFrame` then only looks at the size, which is small now, and takes the update for successful. What was in the message before is gone, and the client reads the rest as something else.
+- **Reproduce:** by reading. The differential test has updates that are larger than the message, and both versions agree.
+- **Solution:** check `msg->overflowed` after the call and give up the entire message, or stop with an error that names the entity.
+- **In Rust:** the same as in C.
+
+## 46
+
+**The client can keep a shared entity that the game has withdrawn**
+
+- **Location:** `sv_ents_csqc.c:374`. When `SendEntity` returns 0 for an entity that the client has, the client is told to remove it, and the changes to send are set to 0. If this message gets lost, `EntityFrameCSQC_LostFrame` marks the entity as existing again, but without any changes it isn't looked at. So the client keeps it until something else about it changes. Entities that are deleted or out of sight aren't affected.
+- **Reproduce:** in `rust/smoke/smoke.qc`, withdraw the thing 6 after the setting for packet loss. In 2 of 8 runs of the C build, the client still had it at the end.
+- **Solution:** set the changes to `0xFFFFFF`, as for other removals (line 246).
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

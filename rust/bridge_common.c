@@ -1,11 +1,13 @@
-// What the Rust replacement of phys.c needs from `sv` and `cl`, see bridge.c. Server and
-// client both have this.
+// What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
+// both have this. phys.c and sv_ents_csqc.c use it.
 
 #include "quakedef.h"
 
 prvm_prog_t *Bridge_ClientProgram(void);
 qbool Bridge_WorldHasHulls(qbool client);
 qbool Bridge_ServerHasClipNodes(void);
+client_t *Bridge_Receiver(int *entity);
+int Bridge_MaxClients(void);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -24,4 +26,17 @@ qbool Bridge_WorldHasHulls(qbool client)
 qbool Bridge_ServerHasClipNodes(void)
 {
 	return sv.worldmodel && sv.worldmodel->brushq1.numclipnodes;
+}
+
+// The client that the server writes entities for. Its entity can be another one than its
+// own, when it is watching somebody.
+client_t *Bridge_Receiver(int *entity)
+{
+	*entity = sv.writeentitiestoclient_cliententitynumber;
+	return svs.clients + sv.writeentitiestoclient_clientnumber;
+}
+
+int Bridge_MaxClients(void)
+{
+	return svs.maxclients;
 }

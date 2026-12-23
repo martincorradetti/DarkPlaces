@@ -89,7 +89,7 @@ endif
 #   DP_RUST=enabled           use every Rust replacement
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
-MIGRATED=bih collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse palette phys polygon portals protocol sv_ents4 sv_ents_nq sv_move svbsp utf8lib wad world
+MIGRATED=bih collision com_crc16 com_ents com_ents4 com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse palette phys polygon portals protocol sv_ents4 sv_ents_csqc sv_ents_nq sv_move svbsp utf8lib wad world
 # The same for files that only the client has
 MIGRATED_CLIENT=snd_mix snd_wav
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
@@ -110,8 +110,8 @@ endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
 OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))
 # These need some help from C
-ifneq ($(filter phys,$(RUST_MODULES)),)
-	OBJ_MIGRATED+=bridge_phys.o
+ifneq ($(filter phys sv_ents_csqc,$(RUST_MODULES)),)
+	OBJ_MIGRATED+=bridge_common.o
 endif
 ifneq ($(filter snd_mix,$(RUST_MODULES)),)
 	OBJ_MIGRATED_CLIENT+=bridge.o
@@ -458,7 +458,7 @@ cargo-build:
 
 $(EXES): $(LIB_RUST)
 
-bridge.o bridge_phys.o: %.o: ../../../rust/%.c
+bridge.o bridge_common.o: %.o: ../../../rust/%.c
 	$(DO_CC)
 endif
 

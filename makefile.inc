@@ -80,7 +80,6 @@ OBJ_COMMON= \
 	sv_demo.o \
 	sv_ents.o \
 	sv_ents5.o \
-	sv_ents_csqc.o \
 	sv_main.o \
 	sv_phys.o \
 	sv_save.o \

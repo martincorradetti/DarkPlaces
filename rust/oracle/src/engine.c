@@ -1156,7 +1156,7 @@ void VM_changeyaw(prvm_prog_t *prog)
 
 // For phys.c, in the same landscape.
 
-#include "../../bridge_phys.c"
+#include "../../bridge_common.c"
 
 cvar_t sv_gameplayfix_nudgeoutofsolid_separation;
 cvar_t cl_gameplayfix_nudgeoutofsolid_separation;
@@ -1204,4 +1204,122 @@ void Sys_Error(const char *error, ...)
 	va_end(args);
 	walk_error("system: %s", text);
 	abort();
+}
+
+// For sv_ents_csqc.c: a server whose game sends entities itself.
+
+server_static_t svs;
+cvar_t sv_sendentities_csqc_randomize_order;
+static struct { unsigned int seed; unsigned int calls; int space; int surprises; qbool quiet; sizebuf_t *message; prvm_vec_t globals[48]; } game;
+
+// Two clients. The server works on the second.
+client_t *oracle_clients(void)
+{
+	client_t *clients = calloc(2, sizeof(client_t));
+	int i;
+
+	for (i = 0; i < NUM_CSQCENTITYDB_FRAMES; i++)
+		clients[1].csqcentityframehistory[i].framenum = -1;
+	clients[1].csqcentityframe_lastreset = -1;
+	return clients;
+}
+
+void oracle_free_clients(client_t *clients)
+{
+	free(clients);
+}
+
+static unsigned int game_chance(void)
+{
+	unsigned int h = game.seed ^ (++game.calls * 0x9e3779b1u);
+
+	h = (h ^ (h >> 15)) * 0x2c1b3c6du;
+	h = (h ^ (h >> 12)) * 0x297a2d39u;
+	return h ^ (h >> 15);
+}
+
+// What SendEntity does: writes something, or refuses. If there are surprises, it sometimes changes others.
+static void game_execute(prvm_prog_t *prog, func_t function, const char *errormessage)
+{
+	unsigned int chance = game_chance(), other = game_chance() % prog->max_edicts;
+	client_t *client = svs.clients + 1;
+	unsigned int i;
+
+	if (!game.quiet)
+		Con_Printf("execute %i for %i to %i flags %a, overflow %i, or %s", function, PRVM_serverglobaledict(self), PRVM_G_INT(OFS_PARM0), PRVM_G_FLOAT(OFS_PARM1), game.message->allowoverflow, errormessage);
+	for (i = chance >> 8 & game.space; i > 0; i--)
+		MSG_WriteByte(game.message, i);
+	PRVM_G_FLOAT(OFS_RETURN) = chance & 7 ? 1 : 0;
+	if (!game.surprises || (chance >> 16) % game.surprises)
+		return;
+	switch (chance & 7)
+	{
+	case 0:
+	case 1:
+		client->csqcentitysendflags[other] |= 5;
+		break;
+	case 2:
+		PRVM_serveredictfunction(prog->edicts + other, SendEntity) = 0;
+		client->csqcentitysendflags[other] = 0xFFFFFF;
+		break;
+	case 3:
+	case 4:
+		if (prog->num_edicts < prog->max_edicts)
+			prog->num_edicts++;
+		break;
+	case 5:
+		client->csqcentityscope[other] ^= SCOPE_ASSUMED_EXISTING;
+		break;
+	default:
+		walk_error("in SendEntity");
+	}
+}
+
+// Uses the program from oracle_use_program.
+void oracle_share(client_t *clients, sizebuf_t *message, unsigned int seed, int count, int maxclients, int randomize, int space, int surprises, qbool quiet)
+{
+	prvm_prog_t *prog = SVVM_prog;
+
+	game.seed = seed;
+	game.calls = 0;
+	game.space = space;
+	game.surprises = surprises;
+	game.quiet = quiet;
+	game.message = message;
+	memset(game.globals, 0, sizeof(game.globals));
+	prog->num_edicts = count;
+	prog->globals.fp = game.globals;
+	prog->globaloffsets.self = WALKER_SELF;
+	prog->ExecuteProgram = game_execute;
+	svs.clients = clients;
+	svs.maxclients = maxclients;
+	sv.writeentitiestoclient_clientnumber = 1;
+	sv.writeentitiestoclient_cliententitynumber = 3;
+	sv_sendentities_csqc_randomize_order.integer = randomize;
+}
+
+// How many entities there are, and which of them the game sends itself.
+int oracle_shared(int *send)
+{
+	prvm_prog_t *prog = SVVM_prog;
+	int i;
+
+	for (i = 0; i < prog->max_edicts; i++)
+		send[i] = PRVM_serveredictfunction(prog->edicts + i, SendEntity);
+	return prog->num_edicts;
+}
+
+size_t oracle_shared_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(client_t), offsetof(client_t, csqcnumedicts), offsetof(client_t, csqcentityscope), offsetof(client_t, csqcentitysendflags),
+		offsetof(client_t, csqcentityframehistory), offsetof(client_t, csqcentityframehistory_next),
+		offsetof(client_t, csqcentityframe_lastreset), sizeof(csqcentityframedb_t), offsetof(csqcentityframedb_t, num),
+		offsetof(csqcentityframedb_t, entno), offsetof(csqcentityframedb_t, sendflags), OFS_PARM1,
+		SCOPE_WANTREMOVE, SCOPE_WANTUPDATE, SCOPE_EXISTED_ONCE, SCOPE_ASSUMED_EXISTING,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

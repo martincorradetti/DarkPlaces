@@ -63,7 +63,7 @@ unsafe extern "C" {
     static sv_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
     static cl_gameplayfix_nudgeoutofsolid_separation: engine::Setting;
 
-    // These three are in `rust/bridge_phys.c`.
+    // These three are in `rust/bridge_common.c`.
     fn Bridge_ClientProgram() -> *mut Program;
     fn Bridge_WorldHasHulls(client: bool) -> bool;
     fn Bridge_ServerHasClipNodes() -> bool;

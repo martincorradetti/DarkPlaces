@@ -745,6 +745,12 @@ EXPECTED = [  # published test vectors, so that two equally wrong builds don't p
     "SMOKE md4 31d6cfe0d16ae931b73c59d7e0c089c0",
     "SMOKE md4 e33b4ddc9c38f2199c3e7b164fcc0536",
 ]
+EXPECTED_FROM_CLIENT = [  # what smoke.qc changes about the things it shares with client.qc
+    "SMOKE shared 1 -439 5150",
+    "SMOKE shared 20 -409 7050",
+    "SMOKE shared 50 -430 10050",
+    "SMOKE shared, removed 21",
+]
 
 
 def write_data(root):
@@ -775,11 +781,12 @@ def write_data(root):
         "textures/smoke/curve\n{\n\tdeformVertexes normal 0.8 0\n"
         "\t{\n\t\tmap textures/smoke/curve\n\t\ttcGen environment\n\t}\n}\n")
     (game / "quake.rc").write_text("stuffcmds\n")
-    shutil.copy(HERE / "smoke.qc", root / "smoke.qc")
-    (root / "progs.src").write_text("id1/progs.dat\nsmoke.qc\n")
-    done = subprocess.run([fteqcc, "-srcfile", "progs.src"], cwd=root, capture_output=True, text=True)
-    if done.returncode or not (game / "progs.dat").exists():
-        raise SystemExit("fteqcc failed:\n" + done.stdout + done.stderr)
+    for source, program in ("smoke.qc", "progs"), ("client.qc", "client"):
+        shutil.copy(HERE / source, root / source)
+        (root / f"{program}.src").write_text(f"id1/{program}.dat\n{source}\n")
+        done = subprocess.run([fteqcc, "-srcfile", f"{program}.src"], cwd=root, capture_output=True, text=True)
+        if done.returncode or not (game / f"{program}.dat").exists():
+            raise SystemExit("fteqcc failed:\n" + done.stdout + done.stderr)
 
 
 def main():
@@ -807,7 +814,7 @@ def main():
             root = Path(tmp) / str(index)
             shutil.copytree(data, root)
             lines = run(binary, root, args.client)
-            for prefix in EXPECTED:
+            for prefix in EXPECTED + (EXPECTED_FROM_CLIENT if args.client else []):
                 if not any(line.startswith(prefix) for line in lines):
                     raise SystemExit(f"{binary}: no line starts with {prefix!r}")
             hits = {surface: sum(line.endswith("smoke/" + surface) for line in lines) for surface in ("wall", "curve")}

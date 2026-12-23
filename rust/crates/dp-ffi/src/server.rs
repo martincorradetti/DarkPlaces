@@ -11,6 +11,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 
 use dp_net::entity::MAX_ENTITIES;
 use dp_net::message::Protocol;
+use dp_net::shared::SharedEntities;
 use dp_net::stats::Stats;
 
 use crate::message::Message;
@@ -23,10 +24,6 @@ const PLAYER_NAME: usize = 128;
 const PATH: usize = 128;
 const PACKETS: usize = 256;
 const SPAWN_PARAMETERS: usize = 16;
-/// How many frames are remembered for clients with a program of their own, and how many
-/// entities in each.
-const FRAMES: usize = 256;
-const FRAME_ENTITIES: usize = 256;
 
 /// `server_t`
 #[repr(C)]
@@ -60,16 +57,6 @@ struct Movement {
     abilities: [bool; 3],
 }
 
-/// `csqcentityframedb_t`
-#[repr(C)]
-#[derive(Debug)]
-struct ProgramFrame {
-    number: c_int,
-    count: c_int,
-    entities: [u16; FRAME_ENTITIES],
-    changes: [c_int; FRAME_ENTITIES],
-}
-
 /// `client_t`
 #[repr(C)]
 #[derive(Debug)]
@@ -97,11 +84,8 @@ pub struct Client {
     models_and_skins: [[c_char; PATH]; 4],
     address: [c_char; PATH],
     seen: [f32; MAX_ENTITIES],
-    program_entities: c_int,
-    program_scope: [u8; MAX_ENTITIES],
-    program_changes: [c_uint; MAX_ENTITIES],
-    program_frames: [ProgramFrame; FRAMES],
-    program_frame_places: [c_int; 2],
+    /// What it knows about the entities that the game sends itself.
+    pub shared: SharedEntities,
     name_time: f32,
     latest_frame: c_int,
     weapon: [c_char; PATH],

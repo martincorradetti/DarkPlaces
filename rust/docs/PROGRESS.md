@@ -8,14 +8,14 @@ Last updated: 2026-12-23
 | 2. Engine services | All 9 files migrated, C is still the default |
 | 3. Collision and world | 2 of 3 parts migrated: `collision.c` and `world.c`. Missing are the traces in `model_brush.c` |
 | 4. Files and formats | 3 files migrated: `wad.c`, `palette.c`, `snd_wav.c` |
-| 5. Network | 3 files migrated: `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c` |
+| 5. Network | 4 files migrated: `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
 | 7. Server, client, sound | 3 files migrated: `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 1 file migrated: `meshqueue.c` |
 
-31 of 118 C files have a Rust replacement: about 12,800 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+32 of 118 C files have a Rust replacement: about 13,100 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. New files without such a review are listed here, so that they can be looked at later: `sv_move.c`, `phys.c`.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. New files without such a review are listed here, so that they can be looked at later: `sv_move.c`, `phys.c`, `sv_ents_csqc.c`.
 
 ## Migrated files
 
@@ -52,6 +52,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `snd_mix.c` | Bit-identical output, positions and video sound over 16,000 blocks with 12 channels, for 1 to 8 speakers and 8, 16 and 32 bits | Sounds between 12% faster and 15% slower, converting to 16 bits 40 to 48% slower | C |
 | `sv_move.c` | Same calls of the engine with the same numbers in the same order, same results and entities, for 60,000 random monsters in made-up landscapes with three actions each, also when the game changes something or stops meanwhile | Checking the ground 6% faster, looking for a way 3% slower, a single step 23% slower | C |
 | `phys.c` | Same traces with the same numbers in the same order, same results and places for 150,000 random boxes in made-up landscapes, on server and client, with exact traces and with a few sizes of boxes | 3 to 15% slower, not counting the traces | C |
+| `sv_ents_csqc.c` | Same bytes, same calls of the game and same memory of what was sent, for 400 random connections with up to 600 messages each, with lost messages, updates that are refused or too large, and changes by the game meanwhile | A message 10 to 14% slower, dealing with a lost one 22% faster | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -130,6 +131,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). They are 
 - Fetching samples of WAV files: about 18 nanoseconds more per 1,000 samples.
 - `SV_movestep`: about 23 nanoseconds more per step of a monster, not counting the traces, which take most of the time in a game. Each field of the entity is looked up again, because code of the game can change it.
 - `PHYS_NudgeOutOfSolid`: 2 to 15% slower in different runs, at most 16 nanoseconds per call, not counting the traces.
+- `EntityFrameCSQC_WriteFrame`: 0.3 microseconds more for a message about 60 entities, not counting the game's own code.
 - `u8_strlen`: single runs are up to 22% slower, but repeated ones give between 1% faster and 18% slower for the same code. The machine is shared, so this counts as equal.
 
 ## Next

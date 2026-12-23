@@ -130,6 +130,8 @@ pub struct Program {
     hooks: [*mut c_void; 8],
     /// Stops the program with a message, and leaves with `longjmp`.
     pub error: unsafe extern "C" fn(*const c_char, ...) -> !,
+    /// Runs a function of the game. The text is for the error if there is none.
+    pub execute: unsafe extern "C" fn(*mut Self, c_int, *const c_char),
 }
 
 /// The place of a field in [`Program::fields`], which is in the order of

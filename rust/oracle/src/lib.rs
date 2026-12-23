@@ -1462,6 +1462,49 @@ pub mod phys {
     }
 }
 
+/// `sv_ents_csqc.c`
+pub mod sv_ents_csqc {
+    use super::*;
+    use core::ffi::c_void;
+    use dp_ffi::message::Message;
+    use dp_ffi::server::Client;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrameCSQC_LostFrame(client: *mut Client, framenum: c_int);
+        pub fn c_EntityFrameCSQC_WriteFrame(
+            msg: *mut Message,
+            maxsize: c_int,
+            numnumbers: c_int,
+            numbers: *const u16,
+            framenum: c_int,
+        ) -> bool;
+
+        /// Two clients. The server works on the second, which is `size` bytes behind the
+        /// first, see [`oracle_shared_layout`].
+        pub fn oracle_clients() -> *mut c_void;
+        pub fn oracle_free_clients(clients: *mut c_void);
+        /// Prepares the server and its program, for all threads. There are `count`
+        /// entities. The game writes up to `space` bytes for each, which has to be one
+        /// less than a power of two, and changes something else in one of `surprises`
+        /// times, or never if that is 0.
+        pub fn oracle_share(
+            clients: *mut c_void,
+            message: *mut Message,
+            seed: u32,
+            count: c_int,
+            players: c_int,
+            shuffle: c_int,
+            space: c_int,
+            surprises: c_int,
+            quiet: bool,
+        );
+        /// The functions that send the entities. Returns how many entities there are.
+        pub fn oracle_shared(send: *mut c_int) -> c_int;
+        /// Sizes, places and other numbers. Returns how many.
+        pub fn oracle_shared_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

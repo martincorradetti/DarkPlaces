@@ -34,6 +34,8 @@ void end_sys_fields;
 .float number;
 .entity enemy, goalentity;
 .float ideal_yaw, yaw_speed;
+.float(entity viewer, float changes) SendEntity;
+.float SendFlags;
 .float colormap, alpha;
 
 void(vector ang) makevectors = #1;
@@ -57,6 +59,7 @@ vector(vector direction) vectoangles = #51;
 vector(string s) stov = #117;
 void(vector direction) vectorvectors = #432;
 void(vector a, vector lo, vector hi, vector b, float nomonsters, entity ignore) tracebox = #90;
+float(float number) rint = #36;
 void(string s, ...) print = #339;
 string(string info, string key, string value, ...) infoadd = #226;
 string(string info, string key) infoget = #227;
@@ -476,12 +479,77 @@ string(float round) protocol_name =
 		return "NEHAHRAMOVIE";
 	if (round == 4)
 		return "NEHAHRABJP3";
+	if (round == 5)
+		return "DP7"; // with a program for the client, see client.qc
 	return "";
 };
 
 float round; // 0 for the first time
+
 entity exhibits; // the first in a list
 .entity next_exhibit;
+
+// Writes itself for the client's program.
+float(entity viewer, float changes) send_thing =
+{
+	local float i;
+	if (self.number == 5 || (self.number == 6 && self.frame))
+		return 0; // the client shouldn't have it, or not any more
+	WriteByte(5, self.number); // MSG_ENTITY
+	WriteByte(5, changes & 255);
+	WriteCoord(5, self.origin_x);
+	for (i = 0; i < 100; i = i + 1)
+		WriteByte(5, self.number + self.frame + i);
+	return 1;
+};
+
+void() shared_things =
+{
+	local float i;
+	local entity thing;
+	precache_model("progs/worm.iqm");
+	for (i = 1; i <= 50; i = i + 1)
+	{
+		thing = spawn();
+		thing.number = i;
+		setmodel(thing, "progs/worm.iqm");
+		setorigin(thing, '-450 -582 124' + (i & 7) * '10 22 -4');
+		thing.SendEntity = send_thing;
+		thing.next_exhibit = exhibits;
+		exhibits = thing;
+	}
+};
+
+// One after the other, so that some of the changes get lost.
+void(float which) change_shared_thing =
+{
+	local entity thing;
+	for (thing = exhibits; thing && thing.number != which; thing = thing.next_exhibit)
+		;
+	thing.frame = 1;
+	if (which <= 20)
+	{
+		setorigin(thing, thing.origin + '1 0 0');
+		thing.SendFlags = 9;
+	}
+	else if (which <= 30)
+		thing.SendEntity = __NULL__;
+	else if (which <= 40)
+		setmodel(thing, ""); // no client sees it any more
+	else
+		thing.SendFlags = thing.SendFlags | 2;
+};
+
+// Tells the client's program to print what it has.
+void() ask_for_report =
+{
+	local entity thing;
+	thing = spawn();
+	thing.number = 200;
+	setmodel(thing, "progs/worm.iqm");
+	setorigin(thing, '-450 -582 124');
+	thing.SendEntity = send_thing;
+};
 
 // Things for the old protocols. The client learns about them when it joins.
 void() exhibition =
@@ -557,6 +625,8 @@ void(entity thing) rearrange =
 
 void(float next) begin_round =
 {
+	if (next == 5)
+		localcmd("csqc_progname client.dat\n");
 	localcmd("scratch1 ", ftos(next), "; sv_protocolname ", protocol_name(next), "; map smoke\n");
 };
 
@@ -568,7 +638,10 @@ void() worldspawn =
 	{
 		print("SMOKE round ", ftos(round), "\n");
 		total_monsters = 300;
-		exhibition();
+		if (round == 5)
+			shared_things();
+		else
+			exhibition();
 		return;
 	}
 	print("SMOKE map ", mapname, "\n");
@@ -634,6 +707,24 @@ void() later_round =
 {
 	local entity thing;
 	shot = shot + 1;
+	if (round == 5)
+	{
+		if (shot == 1)
+			localcmd("scr_refresh 0\n"); // so that there are many messages
+		// The client may keep this one if it isn't told that it's gone, see KNOWN_BUGS.md.
+		if (shot == 60)
+			change_shared_thing(6);
+		// From now on, messages get lost, but in the end the client has to know everything else.
+		if (shot == 120)
+			localcmd("cl_netpacketloss_send 20; cl_netpacketloss_receive 20\n");
+		if (shot >= 150 && shot <= 395 && shot == rint(shot / 5) * 5 && shot != 175)
+			change_shared_thing(shot / 5 - 29);
+		if (shot == 600)
+			ask_for_report();
+		if (shot == 700)
+			localcmd("quit\n");
+		return;
+	}
 	if (shot == 3)
 	{
 		total_monsters = 300 + round; // the client gets this as a stat
