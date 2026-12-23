@@ -30,6 +30,7 @@ mod sv_ents4;
 mod sv_ents_nq;
 mod svbsp;
 mod utf8lib;
+mod wad;
 mod world;
 
 const SAMPLES: usize = 200;
@@ -95,5 +96,6 @@ fn main() {
     sv_ents_nq::run(&bench);
     svbsp::run(&bench);
     utf8lib::run(&bench);
+    wad::run(&bench);
     world::run(&bench);
 }

@@ -22,7 +22,7 @@ pub mod com_msg;
 pub mod curves;
 #[cfg(any(feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
-#[cfg(feature = "palette")]
+#[cfg(any(feature = "palette", feature = "wad"))]
 mod file;
 #[cfg(feature = "filematch")]
 pub mod filematch;
@@ -84,6 +84,8 @@ pub mod sv_ents_nq;
 pub mod svbsp;
 #[cfg(feature = "utf8lib")]
 pub mod utf8lib;
+#[cfg(feature = "wad")]
+pub mod wad;
 #[cfg(feature = "world")]
 pub mod world;
 

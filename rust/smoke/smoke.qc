@@ -336,6 +336,8 @@ void(string file, float right, float up, float colors) show =
 	setmodel(thing, file);
 	setsize(thing, '-20 -20 -20', '20 20 20');
 	thing.colormap = colors;
+	if (file == "maps/squares.bsp")
+		thing.angles = '0 45 0'; // across the view of the client
 	setorigin(thing, '-520 -520 235' + '0.7 -0.7 0' * right + '0 0 1' * up);
 };
 
@@ -345,6 +347,8 @@ void() pictures =
 	show("progs/board.mdl", 32, -55, 1024 + 5 * 16 + 11); // shirt and pants
 	show("progs/sprite.spr", 60, -55, 0);
 	show("textures/smoke/sprite.spr", 80, -55, 0);
+	show("gfx/picture.spr", 100, -55, 0);
+	show("maps/squares.bsp", -55, -55, 0);
 };
 
 void() ball_touch =

@@ -93,7 +93,6 @@ OBJ_COMMON= \
 	taskqueue.o \
 	vid_shared.o \
 	view.o \
-	wad.o \
 	zone.o \
 	$(OBJ_MIGRATED)
 

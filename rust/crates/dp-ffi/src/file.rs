@@ -1,17 +1,30 @@
 //! Files that the engine finds in the game's directories and archives.
 
-use core::ffi::{c_char, c_void};
+use core::ffi::{c_char, c_int, c_void};
+use core::ptr::NonNull;
 use core::slice;
 
 use crate::engine;
 
 unsafe extern "C" {
     /// The memory pool for what is only needed for a short time.
-    static tempmempool: *mut c_void;
+    pub static tempmempool: *mut c_void;
     /// Loads a file, followed by a zero byte. Prints a message if there is none and
     /// `quiet` isn't set. The size isn't always set if this returns null.
     fn FS_LoadFile(path: *const c_char, pool: *mut c_void, quiet: bool, size: *mut i64) -> *mut u8;
+    /// Opens a file for reading. Prints a message if there is none and `quiet` isn't
+    /// set.
+    fn FS_OpenVirtualFile(path: *const c_char, quiet: bool) -> *mut c_void;
+    fn FS_Close(file: *mut c_void) -> c_int;
+    /// Returns how much was read.
+    fn FS_Read(file: *mut c_void, buffer: *mut c_void, size: usize) -> i64;
+    /// Goes to a position, as `fseek` does. Returns -1 if it is not in the file.
+    fn FS_Seek(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
+    fn FS_FileSize(file: *mut c_void) -> i64;
 }
+
+/// For positions that count from the start of a file.
+const SEEK_SET: c_int = 0;
 
 /// The contents of a file.
 pub struct Contents {
@@ -19,6 +32,7 @@ pub struct Contents {
     size: usize,
 }
 
+#[allow(dead_code, reason = "which ones are used depends on the features")]
 impl Contents {
     /// Loads a file, or prints a message if there is none.
     ///
@@ -61,5 +75,48 @@ impl Drop for Contents {
     fn drop(&mut self) {
         // SAFETY: allocated by the engine, and not used again.
         unsafe { engine::free(self.data.cast(), c"file.rs", line!()) };
+    }
+}
+
+/// An open file.
+#[derive(Debug)]
+pub struct OpenFile(NonNull<c_void>);
+
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+impl OpenFile {
+    /// Opens a file for reading, or prints a message if there is none.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be a C string.
+    pub unsafe fn open(path: *const c_char) -> Option<Self> {
+        // SAFETY: the caller guarantees this.
+        NonNull::new(unsafe { FS_OpenVirtualFile(path, false) }).map(Self)
+    }
+
+    /// Goes to a position. Returns whether that is possible.
+    pub fn seek(&mut self, position: i64) -> bool {
+        // SAFETY: the file is open.
+        unsafe { FS_Seek(self.0.as_ptr(), position, SEEK_SET) == 0 }
+    }
+
+    /// Fills a buffer from the file. Returns whether there was enough.
+    pub fn read_exact(&mut self, buffer: &mut [u8]) -> bool {
+        // SAFETY: the file is open, and the buffer has this size.
+        let read = unsafe { FS_Read(self.0.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len()) };
+        usize::try_from(read) == Ok(buffer.len())
+    }
+
+    /// The size of the whole file.
+    pub fn size(&self) -> i64 {
+        // SAFETY: the file is open.
+        unsafe { FS_FileSize(self.0.as_ptr()) }
+    }
+}
+
+impl Drop for OpenFile {
+    fn drop(&mut self) {
+        // SAFETY: the file is open, and not used again.
+        unsafe { FS_Close(self.0.as_ptr()) };
     }
 }

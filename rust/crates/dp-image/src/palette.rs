@@ -41,7 +41,7 @@ pub mod feature {
 }
 
 /// Makes a color out of its parts.
-fn bgra([red, green, blue]: Rgb, opacity: u8) -> Bgra {
+pub(crate) fn bgra([red, green, blue]: Rgb, opacity: u8) -> Bgra {
     Bgra::from_ne_bytes([blue, green, red, opacity])
 }
 

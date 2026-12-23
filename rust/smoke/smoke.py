@@ -8,10 +8,11 @@ curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
-some in the colours of a player. Then the client finds what the lights reach a
-second time, through the portals between the rooms. At last it joins the map again
-with each of the old protocols, and sees worms that differ from what it was told
-when it joined.
+some in the colours of a player. Archives in two formats have more pictures, for a
+sprite, for text, and for a map of Half-Life that is drawn as an object. Then the
+client finds what the lights reach a second time, through the portals between the
+rooms. At last it joins the map again with each of the old protocols, and sees
+worms that differ from what it was told when it joined.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
@@ -326,6 +327,65 @@ def build_wal():
     return struct.pack("<32s6I32s3I", b"smoke", 16, 16, 100, 0, 0, 0, b"", 0, 0, 0) + EACH_COLOUR
 
 
+def build_wad(version, entries):
+    """An archive of images, with the names in capitals."""
+    data, table = b"", b""
+    for name, content in entries.items():
+        table += struct.pack("<3i4x16s", 12 + len(data), len(content), len(content), name.upper().encode())
+        data += content
+    return struct.pack("<4s2i", version, len(entries), 12 + len(data)) + data + table
+
+
+def build_texture(name, seed):
+    """A texture of Half-Life: 16x16 pixels, three smaller sizes, and its own palette."""
+    rng = random.Random(seed)
+    sizes = 256, 64, 16, 4
+    offsets = [40 + sum(sizes[:i]) for i in range(4)]
+    pixels = bytes(rng.choice((rng.randrange(256), 255)) for _ in range(sum(sizes)))
+    return struct.pack("<16s6I", name.encode(), 16, 16, *offsets) + pixels + b"\0\1" + rng.randbytes(768)
+
+
+def build_half_life_map():
+    """Three squares side by side, as a map of Half-Life. One texture is in the map, the
+    others are in the archive that the map names."""
+    textures = build_texture("inside", 1), *(
+        struct.pack("<16s6I", name, 16, 16, 0, 0, 0, 0) for name in (b"other", b"{fence"))
+    offsets = [4 + 4 * len(textures) + sum(map(len, textures[:i])) for i in range(len(textures))]
+    vertices, edges, surfedges, texinfos, faces = b"", struct.pack("<2H", 0, 0), b"", b"", b""
+    for index in range(len(textures)):
+        left = -36.0 + 24 * index
+        square = (left, 12.0), (left + 24, 12.0), (left + 24, -12.0), (left, -12.0)
+        vertices += b"".join(struct.pack("<3f", 0, *corner) for corner in square)
+        texinfos += struct.pack("<8f2i", 0, 2 / 3, 0, 0, 0, 0, -2 / 3, 0, index, 0)
+        # Visible from both sides.
+        for order in ((0, 1, 2, 3), (3, 2, 1, 0)):
+            first = len(edges) // 4
+            faces += struct.pack("<2HiHH4Bi", 0, 0, len(surfedges) // 4, 4, index, 0, 255, 255, 255, 0)
+            for a, b in zip(order, order[1:] + order[:1]):
+                edges += struct.pack("<2H", 4 * index + a, 4 * index + b)
+            surfedges += struct.pack("<4i", *range(first, first + 4))
+    count = len(faces) // 20
+    box = -40, -40, -40, 40, 40, 40
+    lumps = [
+        b'{\n"classname" "worldspawn"\n"wad" "\\half-life\\valve\\nothing.wad;\\valve\\smoke.wad"\n}\n\0',
+        struct.pack("<4fi", 1, 0, 0, -50, 0),
+        struct.pack(f"<{1 + len(offsets)}i", len(offsets), *offsets) + b"".join(textures),
+        vertices, b"",
+        struct.pack("<i2h6h2H", 0, -2, -1, *box, 0, count),  # everything is in the second leaf
+        texinfos, faces, bytes(range(100, 250)) * 2,
+        struct.pack("<i2h", 0, -1, -2),
+        struct.pack("<2i6h2H4B", -2, -1, *box, 0, 0, 0, 0, 0, 0) + struct.pack("<2i6h2H4B", -1, -1, *box, 0, count, 0, 0, 0, 0),
+        struct.pack(f"<{count}H", *range(count)),
+        edges, surfedges,
+        struct.pack("<9f7i", *box, 0, 0, 0, 0, 0, 0, 0, 1, 0, count),
+    ]
+    header, body = struct.pack("<i", 30), b""
+    for lump in lumps:
+        header += struct.pack("<2i", 4 + 8 * 15 + len(body), len(lump))
+        body += lump + b"\0" * (-len(lump) % 4)
+    return header + body
+
+
 def write_images(game):
     """Palettes, and things that are drawn with them."""
     rng = random.Random(256)
@@ -340,6 +400,15 @@ def write_images(game):
     (game / "textures" / "smoke").mkdir(parents=True)
     (game / "textures" / "smoke" / "sprite.spr").write_bytes(build_sprite())
     (game / "textures" / "smoke" / "sprite.spr_0.wal").write_bytes(build_wal())
+    # The characters for text, and a picture that replaces the one of a sprite.
+    (game / "gfx" / "picture.spr").write_bytes(build_sprite())
+    (game / "gfx.wad").write_bytes(build_wad(b"WAD2", {
+        "conchars": rng.randbytes(128 * 128),
+        "picture.spr_0": struct.pack("<2i", 16, 16) + EACH_COLOUR[::-1],
+    }))
+    (game / "maps" / "squares.bsp").write_bytes(build_half_life_map())
+    (game / "smoke.wad").write_bytes(build_wad(b"WAD3", {
+        "other": build_texture("other", 2), "{fence": build_texture("{fence", 3)}))
 
 
 # --- rcon --------------------------------------------------------------------
@@ -430,6 +499,9 @@ def run(binary, gamedir, client):
                     "+r_shadow_bouncegrid", "1", "+r_shadow_bouncegrid_static", "0", "+r_shadow_bouncegrid_threaded", "0", "+r_shadow_bouncegrid_dynamic_maxphotons", "2000"]
     else:
         command += ["+host_maxwait", "0"]
+        # Dedicated servers built from the C files stop when they load such a file, see
+        # KNOWN_BUGS.md. They don't draw anything, so they don't need it.
+        (gamedir / "id1" / "smoke.wad").unlink()
     command += ["+map", "smoke"]
     if client:
         command += ["+r_restart"]  # makes the textures again, now that the random sequence is known

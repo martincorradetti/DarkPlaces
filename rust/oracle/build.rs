@@ -355,6 +355,16 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "wad.c",
+        &[
+            "W_UnloadAll",
+            "W_GetLumpName",
+            "W_LoadTextureWadFile",
+            "W_ConvertWAD3TextureBGRA",
+            "W_GetTextureBGRA",
+        ],
+    ),
+    (
         "world.c",
         &[
             "World_Init",
@@ -398,6 +408,15 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("sv_ents.c", "void EntityState_WriteFields(", "\n}\n"),
     ("sv_ents.c", "void EntityState_WriteUpdate(", "\n}\n"),
     ("image.c", "qbool LoadPCX_PaletteOnly(", "\n}\n"),
+    ("zone.c", "void Mem_ExpandableArray_NewArray(", "\n}\n"),
+    ("zone.c", "void Mem_ExpandableArray_FreeArray(", "\n}\n"),
+    ("zone.c", "void *Mem_ExpandableArray_AllocRecord(", "\n}\n"),
+    ("zone.c", "size_t Mem_ExpandableArray_IndexRange(", "\n}\n"),
+    (
+        "zone.c",
+        "void *Mem_ExpandableArray_RecordAtIndex(",
+        "\n}\n",
+    ),
     ("sys_shared.c", "int Sys_CheckParm (", "\n}\n"),
 ];
 

@@ -1117,6 +1117,28 @@ pub fn console() -> Vec<u8> {
     unsafe { std::slice::from_raw_parts(oracle_console(&mut length), length) }.to_vec()
 }
 
+/// `wad.c`
+pub mod wad {
+    use super::*;
+    use dp_ffi::wad::Buffer;
+    use dp_image::palette::Bgra;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_W_UnloadAll();
+        pub fn c_W_GetLumpName(name: *const c_char, returnfilesize: *mut i64) -> *const u8;
+        pub fn c_W_LoadTextureWadFile(filename: *mut c_char, complain: c_int);
+        pub fn c_W_ConvertWAD3TextureBGRA(sb: *mut Buffer) -> *mut Bgra;
+        pub fn c_W_GetTextureBGRA(name: *mut c_char) -> *mut Bgra;
+        /// The size of the last image, for both versions.
+        pub static mut image_width: c_int;
+        pub static mut image_height: c_int;
+        /// How many files this thread has open.
+        pub fn oracle_open_files() -> c_int;
+        /// Frees what the functions here return. The last two are for messages.
+        pub fn _Mem_Free(data: *mut c_void, filename: *const c_char, line: c_int);
+    }
+}
+
 /// `world.c`, and helpers to make programs with entities.
 pub mod world {
     use super::*;

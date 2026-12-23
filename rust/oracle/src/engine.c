@@ -113,6 +113,11 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 {
 	void *memory = malloc(size);
 
+	if (!size)
+	{
+		free(memory);
+		return NULL;
+	}
 	if (!memory || data)
 		abort();
 	allocations++;
@@ -572,6 +577,73 @@ unsigned char *FS_LoadFile(const char *path, mempool_t *pool, qbool quiet, fs_of
 	data[files[i].size] = 0;
 	return data;
 }
+
+struct qfile_s
+{
+	const unsigned char *data;
+	fs_offset_t size;
+	fs_offset_t position;
+};
+
+static _Thread_local int open_files;
+
+int oracle_open_files(void)
+{
+	return open_files;
+}
+
+qfile_t *FS_OpenVirtualFile(const char *filepath, qbool quiet)
+{
+	int i = find_file(filepath, quiet);
+	qfile_t *file;
+
+	if (i < 0)
+		return NULL;
+	file = malloc(sizeof(*file));
+	file->data = files[i].data;
+	file->size = files[i].size;
+	file->position = 0;
+	open_files++;
+	return file;
+}
+
+int FS_Close(qfile_t *file)
+{
+	free(file);
+	open_files--;
+	return 0;
+}
+
+fs_offset_t FS_FileSize(qfile_t *file)
+{
+	return file->size;
+}
+
+int FS_Seek(qfile_t *file, fs_offset_t offset, int whence)
+{
+	if (whence != SEEK_SET)
+		abort();
+	if (offset < 0 || offset > file->size)
+		return -1;
+	file->position = offset;
+	return 0;
+}
+
+fs_offset_t FS_Read(qfile_t *file, void *buffer, size_t buffersize)
+{
+	size_t left = file->size - file->position;
+
+	if (buffersize > left)
+		buffersize = left;
+	memcpy(buffer, file->data + file->position, buffersize);
+	file->position += buffersize;
+	return buffersize;
+}
+
+// For wad.c.
+
+int image_width, image_height;
+client_static_t cls = {.permanentmempool = (mempool_t *)&pools[1]};
 
 // For palette.c.
 
