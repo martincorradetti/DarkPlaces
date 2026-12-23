@@ -9,12 +9,22 @@ use std::time::{Duration, Instant};
 
 mod bih;
 mod com_crc16;
+mod com_ents;
+mod com_ents4;
 mod com_infostring;
+mod com_msg;
 mod curves;
+mod filematch;
+mod fractalnoise;
 mod hmac;
+mod mathlib;
+mod matrixlib;
 mod mdfour;
+mod mod_skeletal;
 mod polygon;
+mod portals;
 mod svbsp;
+mod utf8lib;
 
 const SAMPLES: usize = 200;
 const SAMPLE_TIME: Duration = Duration::from_micros(500);
@@ -58,10 +68,20 @@ fn main() {
     let bench = Bench { filter };
     bih::run(&bench);
     com_crc16::run(&bench);
+    com_ents::run(&bench);
+    com_ents4::run(&bench);
     com_infostring::run(&bench);
+    com_msg::run(&bench);
     curves::run(&bench);
+    filematch::run(&bench);
+    fractalnoise::run(&bench);
     hmac::run(&bench);
+    mathlib::run(&bench);
+    matrixlib::run(&bench);
     mdfour::run(&bench);
+    mod_skeletal::run(&bench);
     polygon::run(&bench);
+    portals::run(&bench);
     svbsp::run(&bench);
+    utf8lib::run(&bench);
 }

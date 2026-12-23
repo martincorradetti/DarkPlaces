@@ -3,7 +3,10 @@
 
 #![allow(non_snake_case)]
 
-use core::ffi::{c_int, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uint, c_void};
+
+pub mod maps;
+pub mod skeletons;
 
 /// `bih.c`
 pub mod bih {
@@ -43,6 +46,55 @@ pub mod com_crc16 {
     }
 }
 
+/// `com_ents.c`
+pub mod com_ents {
+    use super::*;
+    use dp_ffi::com_ents::Database;
+    use dp_net::history::Frame;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame_AllocDatabase(pool: *mut c_void) -> *mut Database;
+        pub fn c_EntityFrame_FreeDatabase(d: *mut Database);
+        pub fn c_EntityFrame_ClearDatabase(d: *mut Database);
+        pub fn c_EntityFrame_Clear(f: *mut Frame, eye: *const [f32; 3], number: c_int);
+        pub fn c_EntityFrame_AckFrame(d: *mut Database, number: c_int);
+        pub fn c_EntityFrame_FetchFrame(d: *mut Database, number: c_int, f: *mut Frame);
+        /// `sizeof` and `offsetof` values from the C headers, in the order that the
+        /// test lists them. Returns how many there are.
+        pub fn oracle_entity_layout(out: *mut usize) -> usize;
+    }
+}
+
+/// `com_ents4.c`
+pub mod com_ents4 {
+    use super::*;
+    use dp_ffi::com_ents4::Database;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame4_AllocDatabase(pool: *mut c_void) -> *mut Database;
+        pub fn c_EntityFrame4_FreeDatabase(d: *mut Database);
+        pub fn c_EntityFrame4_ResetDatabase(d: *mut Database);
+        pub fn c_EntityFrame4_GetReferenceEntity(d: *mut Database, n: c_int) -> *mut EntityState;
+        pub fn c_EntityFrame4_AddCommitEntity(d: *mut Database, s: *const EntityState);
+        pub fn c_EntityFrame4_AckFrame(d: *mut Database, frame: c_int, server: c_int) -> c_int;
+        /// The original table in `protocol.c`.
+        pub static defaultstate: EntityState;
+        /// Sets `developer_networkentities`, for all threads.
+        pub fn oracle_set_verbosity(value: c_int);
+        /// Makes a commit the current one, as the engine does before adding to it.
+        pub fn oracle_begin_commit(d: *mut Database, commit: c_int, frame: c_int);
+        /// The commits with changes, as a bit each.
+        pub fn oracle_commits(d: *const Database) -> u64;
+        /// `sizeof(entityframe4_database_t)`.
+        pub fn oracle_database4_size() -> usize;
+        /// How many blocks this thread has allocated and not freed.
+        pub fn oracle_allocations() -> c_int;
+        /// A memory pool whose memory is cleared.
+        pub fn oracle_pool() -> *mut c_void;
+    }
+}
+
 /// `com_infostring.c`
 pub mod com_infostring {
     use std::ffi::c_char;
@@ -61,6 +113,82 @@ pub mod com_infostring {
             value: *const c_char,
         );
         pub fn c_InfoString_Print(buffer: *mut c_char);
+    }
+}
+
+/// `com_msg.c`
+pub mod com_msg {
+    use super::*;
+    use dp_ffi::com_msg::Message;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_BuffBigFloat(buffer: *const [u8; 4]) -> f32;
+        pub fn c_BuffBigLong(buffer: *const [u8; 4]) -> c_int;
+        pub fn c_BuffBigShort(buffer: *const [u8; 2]) -> i16;
+        pub fn c_StoreBigLong(buffer: *mut [u8; 4], i: u32);
+        pub fn c_StoreBigShort(buffer: *mut [u8; 2], i: u16);
+        pub fn c_BuffLittleFloat(buffer: *const [u8; 4]) -> f32;
+        pub fn c_BuffLittleLong(buffer: *const [u8; 4]) -> c_int;
+        pub fn c_BuffLittleShort(buffer: *const [u8; 2]) -> i16;
+        pub fn c_StoreLittleLong(buffer: *mut [u8; 4], i: u32);
+        pub fn c_StoreLittleShort(buffer: *mut [u8; 2], i: u16);
+        pub fn c_MSG_WriteChar(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteByte(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteShort(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteLong(sb: *mut Message, c: c_int);
+        pub fn c_MSG_WriteFloat(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteString(sb: *mut Message, s: *const c_char);
+        pub fn c_MSG_WriteUnterminatedString(sb: *mut Message, s: *const c_char);
+        pub fn c_MSG_WriteCoord13i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteCoord16i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteCoord32f(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteCoord(sb: *mut Message, f: f32, protocol: c_int);
+        pub fn c_MSG_WriteVector(sb: *mut Message, v: *const [f32; 3], protocol: c_int);
+        pub fn c_MSG_WriteAngle8i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteAngle16i(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteAngle32f(sb: *mut Message, f: f32);
+        pub fn c_MSG_WriteAngle(sb: *mut Message, f: f32, protocol: c_int);
+        pub fn c_MSG_InitReadBuffer(buf: *mut Message, data: *mut u8, size: c_int);
+        pub fn c_MSG_BeginReading(sb: *mut Message);
+        pub fn c_MSG_ReadLittleShort(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadLittleLong(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadLittleFloat(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadBigShort(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadBigLong(sb: *mut Message) -> c_int;
+        pub fn c_MSG_ReadBigFloat(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadString(
+            sb: *mut Message,
+            string: *mut c_char,
+            maxstring: usize,
+        ) -> *mut c_char;
+        pub fn c_MSG_ReadString_len(
+            sb: *mut Message,
+            string: *mut c_char,
+            maxstring: usize,
+        ) -> usize;
+        pub fn c_MSG_ReadBytes(sb: *mut Message, numbytes: usize, out: *mut u8) -> usize;
+        pub fn c_MSG_ReadCoord13i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadCoord16i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadCoord32f(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadCoord(sb: *mut Message, protocol: c_int) -> f32;
+        pub fn c_MSG_ReadVector(sb: *mut Message, v: *mut [f32; 3], protocol: c_int);
+        pub fn c_MSG_ReadAngle8i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadAngle16i(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadAngle32f(sb: *mut Message) -> f32;
+        pub fn c_MSG_ReadAngle(sb: *mut Message, protocol: c_int) -> f32;
+        /// An empty message for up to `size` bytes at `data`.
+        pub fn oracle_message(sb: *mut Message, data: *mut u8, size: c_int, overflow: bool);
+        /// Whether the message overflowed, its capacity, size and position, and
+        /// whether something was read behind its end.
+        pub fn oracle_message_state(sb: *const Message, out: *mut [c_int; 5]);
+        /// Calls a function. Returns whether it raised `Host_Error`, which abandons
+        /// it with `longjmp`, as in the engine.
+        pub fn oracle_catch(
+            call: extern "C" fn(*mut Message, u32, u64),
+            sb: *mut Message,
+            operation: u32,
+            value: u64,
+        ) -> bool;
     }
 }
 
@@ -112,6 +240,50 @@ pub mod curves {
     }
 }
 
+/// `filematch.c`
+pub mod filematch {
+    use super::*;
+    use dp_ffi::filematch::List;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_matchpattern(
+            input: *const c_char,
+            pattern: *const c_char,
+            caseinsensitive: c_int,
+        ) -> c_int;
+        pub fn c_matchpattern_with_separator(
+            input: *const c_char,
+            pattern: *const c_char,
+            caseinsensitive: c_int,
+            separators: *const c_char,
+            wildcard_least_one: bool,
+        ) -> c_int;
+        pub fn c_stringlistinit(list: *mut List);
+        pub fn c_stringlistfreecontents(list: *mut List);
+        pub fn c_stringlistappend(list: *mut List, string: *const c_char);
+        pub fn c_stringlistsort(list: *mut List, uniq: bool);
+        pub fn c_listdirectory(list: *mut List, basepath: *const c_char, path: *const c_char);
+        /// How many strings a list has, and one of them.
+        pub fn oracle_list_length(list: *const List) -> c_int;
+        pub fn oracle_list_string(list: *const List, index: c_int) -> *const c_char;
+    }
+}
+
+/// `fractalnoise.c`
+pub mod fractalnoise {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_fractalnoise(noise: *mut u8, size: c_int, startgrid: c_int);
+        pub fn c_fractalnoisequick(noise: *mut u8, size: c_int, startgrid: c_int);
+        pub fn c_noise4f(x: f32, y: f32, z: f32, w: f32) -> f32;
+        /// Restarts the random sequence that both versions draw from.
+        pub fn srand(seed: c_uint);
+        /// The next number of that sequence.
+        pub fn rand() -> c_int;
+    }
+}
+
 /// `hmac.c`
 pub mod hmac {
     use super::*;
@@ -131,6 +303,188 @@ pub mod hmac {
     }
 }
 
+/// `mathlib.c`
+pub mod mathlib {
+    use super::*;
+    use dp_ffi::mathlib::RandomSeed;
+    use dp_math::plane::Plane;
+    use dp_math::vector::{Transform, Vec3};
+    use std::ffi::c_char;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static c_vec3_origin: Vec3;
+        pub static c_ixtable: [f32; 4096];
+        pub static c_m_bytenormals: [Vec3; 162];
+        pub fn c_Mathlib_Init();
+        pub fn c_AngleVectors(a: *const Vec3, f: *mut Vec3, r: *mut Vec3, u: *mut Vec3);
+        pub fn c_AngleVectorsFLU(a: *const Vec3, f: *mut Vec3, l: *mut Vec3, u: *mut Vec3);
+        pub fn c_AngleVectorsDuke3DFLU(
+            a: *const Vec3,
+            f: *mut Vec3,
+            l: *mut Vec3,
+            u: *mut Vec3,
+            max: f64,
+        );
+        pub fn c_AnglesFromVectors(a: *mut Vec3, f: *const Vec3, u: *const Vec3, flip: bool);
+        pub fn c_VectorVectors(f: *const Vec3, r: *mut Vec3, u: *mut Vec3);
+        pub fn c_VectorNormalizeLength(v: *mut Vec3) -> f32;
+        pub fn c_CeilPowerOf2(value: c_uint) -> c_uint;
+        pub fn c_PlaneClassify(p: *mut Plane);
+        pub fn c_BoxOnPlaneSide(mins: *const Vec3, maxs: *const Vec3, p: *const Plane) -> c_int;
+        pub fn c_BoxFromPoints(mins: *mut Vec3, maxs: *mut Vec3, n: c_int, points: *const Vec3);
+        pub fn c_R_ConcatTransforms(
+            in1: *const Transform,
+            in2: *const Transform,
+            out: *mut Transform,
+        );
+        pub fn c_Matrix4x4_Print(matrix: *const [[f32; 4]; 4]);
+        pub fn c_Math_atov(s: *const c_char, out: *mut Vec3) -> c_int;
+        pub fn c_LoopingFrameNumberFromDouble(t: f64, frames: c_int) -> c_int;
+        pub fn c_Math_RandomSeed_FromInts(
+            r: *mut RandomSeed,
+            s0: c_uint,
+            s1: c_uint,
+            s2: c_uint,
+            s3: c_uint,
+        );
+        pub fn c_Math_randomf(r: *mut RandomSeed) -> f32;
+        pub fn c_Math_crandomf(r: *mut RandomSeed) -> f32;
+    }
+}
+
+/// `matrixlib.c`
+pub mod matrixlib {
+    use super::*;
+    use dp_math::matrix::{BonePose, Matrix, Vec4};
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static c_identitymatrix: Matrix;
+        pub fn c_Matrix4x4_Copy(out: *mut Matrix, input: *const Matrix);
+        pub fn c_Matrix4x4_Concat(out: *mut Matrix, in1: *const Matrix, in2: *const Matrix);
+        pub fn c_Matrix4x4_Invert_Full(out: *mut Matrix, in1: *const Matrix) -> c_int;
+        pub fn c_Matrix4x4_Invert_Simple(out: *mut Matrix, in1: *const Matrix);
+        pub fn c_Matrix4x4_Interpolate(
+            out: *mut Matrix,
+            in1: *const Matrix,
+            in2: *const Matrix,
+            frac: f64,
+        );
+        pub fn c_Matrix4x4_Clear(out: *mut Matrix);
+        pub fn c_Matrix4x4_Accumulate(out: *mut Matrix, input: *const Matrix, weight: f64);
+        pub fn c_Matrix4x4_Normalize(out: *mut Matrix, in1: *const Matrix);
+        pub fn c_Matrix4x4_Normalize3(out: *mut Matrix, in1: *const Matrix);
+        pub fn c_Matrix4x4_Reflect(
+            out: *mut Matrix,
+            normalx: f64,
+            normaly: f64,
+            normalz: f64,
+            dist: f64,
+            axisscale: f64,
+        );
+        pub fn c_Matrix4x4_CreateIdentity(out: *mut Matrix);
+        pub fn c_Matrix4x4_CreateTranslate(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_CreateRotate(out: *mut Matrix, angle: f64, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_CreateScale(out: *mut Matrix, x: f64);
+        pub fn c_Matrix4x4_CreateScale3(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_CreateFromQuakeEntity(
+            out: *mut Matrix,
+            x: f64,
+            y: f64,
+            z: f64,
+            pitch: f64,
+            yaw: f64,
+            roll: f64,
+            scale: f64,
+        );
+        pub fn c_Matrix4x4_QuakeToDuke3D(
+            input: *const Matrix,
+            out: *mut Matrix,
+            max_shear_angle: f64,
+        );
+        pub fn c_Matrix4x4_ToVectors(
+            input: *const Matrix,
+            vx: *mut Vec3,
+            vy: *mut Vec3,
+            vz: *mut Vec3,
+            t: *mut Vec3,
+        );
+        pub fn c_Matrix4x4_FromVectors(
+            out: *mut Matrix,
+            vx: *const Vec3,
+            vy: *const Vec3,
+            vz: *const Vec3,
+            t: *const Vec3,
+        );
+        pub fn c_Matrix4x4_FromArrayDoubleD3D(out: *mut Matrix, input: *const [[f64; 4]; 4]);
+        pub fn c_Matrix4x4_ToArrayFloatGL(input: *const Matrix, out: *mut Matrix);
+        pub fn c_Matrix4x4_FromArrayFloatGL(out: *mut Matrix, input: *const Matrix);
+        pub fn c_Matrix4x4_FromArrayFloatD3D(out: *mut Matrix, input: *const Matrix);
+        pub fn c_Matrix4x4_ToArray12FloatGL(input: *const Matrix, out: *mut [Vec3; 4]);
+        pub fn c_Matrix4x4_FromArray12FloatGL(out: *mut Matrix, input: *const [Vec3; 4]);
+        pub fn c_Matrix4x4_ToArray12FloatD3D(input: *const Matrix, out: *mut [Vec4; 3]);
+        pub fn c_Matrix4x4_FromArray12FloatD3D(out: *mut Matrix, input: *const [Vec4; 3]);
+        pub fn c_Matrix4x4_FromOriginQuat(
+            out: *mut Matrix,
+            ox: f64,
+            oy: f64,
+            oz: f64,
+            x: f64,
+            y: f64,
+            z: f64,
+            w: f64,
+        );
+        pub fn c_Matrix4x4_FromDoom3Joint(
+            out: *mut Matrix,
+            ox: f64,
+            oy: f64,
+            oz: f64,
+            x: f64,
+            y: f64,
+            z: f64,
+        );
+        pub fn c_Matrix4x4_FromBonePose7s(
+            out: *mut Matrix,
+            originscale: f32,
+            pose7s: *const BonePose,
+        );
+        pub fn c_Matrix4x4_ToBonePose7s(
+            m: *const Matrix,
+            origininvscale: f32,
+            pose7s: *mut BonePose,
+        );
+        pub fn c_Matrix4x4_Transform(input: *const Matrix, v: *const Vec3, out: *mut Vec3);
+        pub fn c_Matrix4x4_Transform4(input: *const Matrix, v: *const Vec4, out: *mut Vec4);
+        pub fn c_Matrix4x4_Transform3x3(input: *const Matrix, v: *const Vec3, out: *mut Vec3);
+        pub fn c_Matrix4x4_TransformPositivePlane(
+            input: *const Matrix,
+            x: f32,
+            y: f32,
+            z: f32,
+            d: f32,
+            o: *mut Vec4,
+        );
+        pub fn c_Matrix4x4_TransformStandardPlane(
+            input: *const Matrix,
+            x: f32,
+            y: f32,
+            z: f32,
+            d: f32,
+            o: *mut Vec4,
+        );
+        pub fn c_Matrix4x4_ConcatTranslate(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_ConcatRotate(out: *mut Matrix, angle: f64, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_ConcatScale(out: *mut Matrix, x: f64);
+        pub fn c_Matrix4x4_ConcatScale3(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_OriginFromMatrix(input: *const Matrix, out: *mut Vec3);
+        pub fn c_Matrix4x4_ScaleFromMatrix(input: *const Matrix) -> f64;
+        pub fn c_Matrix4x4_SetOrigin(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_AdjustOrigin(out: *mut Matrix, x: f64, y: f64, z: f64);
+        pub fn c_Matrix4x4_Scale(out: *mut Matrix, rotatescale: f64, originscale: f64);
+        pub fn c_Matrix4x4_Abs(out: *mut Matrix);
+    }
+}
+
 /// `mdfour.c`
 pub mod mdfour {
     use super::*;
@@ -139,6 +493,39 @@ pub mod mdfour {
         pub fn c_mdfour(out: *mut u8, input: *const u8, n: c_int);
         pub fn c_Com_BlockChecksum(buffer: *mut c_void, length: c_int) -> c_uint;
         pub fn c_Com_BlockFullChecksum(buffer: *mut c_void, len: c_int, outbuf: *mut u8);
+    }
+}
+
+/// `mod_skeletal_animatevertices_generic.c` and
+/// `mod_skeletal_animatevertices_sse.c`
+pub mod mod_skeletal {
+    use super::*;
+    use dp_ffi::mod_skeletal::{FrameBlend, Skeleton};
+    use dp_ffi::model::Model;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_Skeletal_AnimateVertices_Generic(
+            model: *const Model,
+            frameblend: *const FrameBlend,
+            skeleton: *const Skeleton,
+            vertex3f: *mut [f32; 3],
+            normal3f: *mut [f32; 3],
+            svector3f: *mut [f32; 3],
+            tvector3f: *mut [f32; 3],
+        );
+        pub fn c_Mod_Skeletal_AnimateVertices_SSE(
+            model: *const Model,
+            frameblend: *const FrameBlend,
+            skeleton: *const Skeleton,
+            vertex3f: *mut [f32; 3],
+            normal3f: *mut [f32; 3],
+            svector3f: *mut [f32; 3],
+            tvector3f: *mut [f32; 3],
+        );
+        /// Changes the settings for tests of bones, for both versions.
+        pub fn oracle_debug_bone(bone: c_int, component: c_int, value: f32, scale: *const f32);
+        /// Like `oracle_model_layout`.
+        pub fn oracle_skeletal_layout(out: *mut usize) -> usize;
     }
 }
 
@@ -220,6 +607,40 @@ pub mod polygon {
     }
 }
 
+/// `portals.c`
+pub mod portals {
+    use super::*;
+    use dp_ffi::model::{MapPlane, Model};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Portal_Visibility(
+            model: *const Model,
+            eye: *const [f32; 3],
+            leaflist: *mut c_int,
+            leafpvs: *mut u8,
+            numleafs: *mut c_int,
+            surfacelist: *mut c_int,
+            surfacepvs: *mut u8,
+            numsurfaces: *mut c_int,
+            frustumplanes: *const MapPlane,
+            numfrustumplanes: c_int,
+            exact: c_int,
+            boxmins: *const [f32; 3],
+            boxmaxs: *const [f32; 3],
+            updateleafsmins: *mut [f32; 3],
+            updateleafsmaxs: *mut [f32; 3],
+            shadowtrispvs: *mut u8,
+            lighttrispvs: *mut u8,
+            visitingleafpvs: *mut u8,
+        );
+        /// `sizeof` and `offsetof` values from the C headers, in the order that the
+        /// test lists them. Returns how many there are.
+        pub fn oracle_model_layout(out: *mut usize) -> usize;
+        /// `sizeof(model_t)`, which is more than the Rust structure has.
+        pub fn oracle_model_size() -> usize;
+    }
+}
+
 /// `svbsp.c`
 pub mod svbsp {
     use super::*;
@@ -238,6 +659,88 @@ pub mod svbsp {
             pointer: *mut c_void,
             number: c_int,
         ) -> c_int;
+    }
+}
+
+/// `utf8lib.c`
+pub mod utf8lib {
+    use super::*;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// The setting, as a `cvar_t`.
+        pub static c_utf8_enable: u8;
+        pub static c_u8_quake2utf8map: [c_int; 256];
+        pub fn c_u8_Init();
+        pub fn c_u8_strlen(text: *const c_char) -> usize;
+        pub fn c_u8_strnlen(text: *const c_char, n: usize) -> usize;
+        pub fn c_u8_bytelen(text: *const c_char, n: usize) -> usize;
+        pub fn c_u8_byteofs(text: *const c_char, i: usize, len: *mut usize) -> c_int;
+        pub fn c_u8_charidx(text: *const c_char, i: usize, len: *mut usize) -> c_int;
+        pub fn c_u8_prevbyte(text: *const c_char, i: usize) -> usize;
+        pub fn c_u8_getchar_utf8_enabled(text: *const c_char, end: *mut *const c_char) -> c_int;
+        pub fn c_u8_getnchar_utf8_enabled(
+            text: *const c_char,
+            end: *mut *const c_char,
+            maxlen: usize,
+        ) -> c_int;
+        pub fn c_u8_fromchar(w: c_int, to: *mut c_char, maxlen: usize) -> c_int;
+        pub fn c_u8_encodech(ch: c_int, l: *mut usize, buf16: *mut c_char) -> *mut c_char;
+        pub fn c_u8_COM_StringLengthNoColors(
+            text: *const c_char,
+            size: usize,
+            valid: *mut bool,
+        ) -> usize;
+        pub fn c_u8_strpad(
+            out: *mut c_char,
+            outsize: usize,
+            text: *const c_char,
+            leftalign: bool,
+            minwidth: usize,
+            maxwidth: usize,
+        ) -> usize;
+        pub fn c_u8_strpad_colorcodes(
+            out: *mut c_char,
+            outsize: usize,
+            text: *const c_char,
+            leftalign: bool,
+            minwidth: usize,
+            maxwidth: usize,
+        ) -> usize;
+        pub fn c_u8_toupper(ch: c_int) -> c_int;
+        pub fn c_u8_tolower(ch: c_int) -> c_int;
+        #[cfg(windows)]
+        pub fn c_towtf8(wstr: *const u16, wlen: c_int, str: *mut c_char, maxlen: c_int) -> c_int;
+        #[cfg(windows)]
+        pub fn c_fromwtf8(str: *const c_char, len: c_int, wstr: *mut u16, maxwlen: c_int) -> c_int;
+        #[cfg(windows)]
+        pub fn c_wstrlen(wstr: *const u16) -> c_int;
+        /// Changes a `cvar_t`.
+        pub fn oracle_change_setting(setting: *mut c_void, value: c_int);
+        /// Compares two of them.
+        pub fn oracle_same_setting(a: *const c_void, b: *const c_void) -> bool;
+        /// `sizeof(cvar_t)`.
+        pub fn oracle_setting_size() -> usize;
+    }
+
+    /// Turns UTF-8 on or off for both versions.
+    ///
+    /// # Safety
+    ///
+    /// No other thread may use either of them.
+    pub unsafe fn enable_utf8(on: bool) {
+        for setting in settings() {
+            // SAFETY: both can be changed, and the caller guarantees that nothing
+            // reads them.
+            unsafe { oracle_change_setting(setting, on.into()) };
+        }
+    }
+
+    /// The setting `utf8_enable` of the C and the Rust version.
+    pub fn settings() -> [*mut c_void; 2] {
+        [
+            (&raw const c_utf8_enable).cast_mut().cast(),
+            (&raw const dp_ffi::utf8lib::utf8_enable).cast_mut().cast(),
+        ]
     }
 }
 

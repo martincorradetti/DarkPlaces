@@ -8,28 +8,238 @@
 pub mod bih;
 #[cfg(feature = "com_crc16")]
 pub mod com_crc16;
+#[cfg(feature = "com_ents")]
+pub mod com_ents;
+#[cfg(feature = "com_ents4")]
+pub mod com_ents4;
 #[cfg(feature = "com_infostring")]
 pub mod com_infostring;
+#[cfg(feature = "com_msg")]
+pub mod com_msg;
 #[cfg(feature = "curves")]
 pub mod curves;
+#[cfg(feature = "filematch")]
+pub mod filematch;
+#[cfg(feature = "fractalnoise")]
+pub mod fractalnoise;
 #[cfg(feature = "hmac")]
 pub mod hmac;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse"
+))]
+mod lanes;
+#[cfg(feature = "mathlib")]
+pub mod mathlib;
+#[cfg(feature = "matrixlib")]
+pub mod matrixlib;
 #[cfg(feature = "mdfour")]
 pub mod mdfour;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse"
+))]
+pub mod mod_skeletal;
+#[cfg(feature = "mod_skeletal_animatevertices_generic")]
+pub mod mod_skeletal_animatevertices_generic;
+#[cfg(feature = "mod_skeletal_animatevertices_sse")]
+pub mod mod_skeletal_animatevertices_sse;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse",
+    feature = "portals"
+))]
+pub mod model;
 #[cfg(feature = "polygon")]
 pub mod polygon;
+#[cfg(feature = "portals")]
+pub mod portals;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
+#[cfg(feature = "utf8lib")]
+pub mod utf8lib;
 
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod engine {
-    use core::ffi::{c_char, c_int};
+    use core::cell::UnsafeCell;
+    use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
+    use core::ptr;
+
+    /// `cvar_t`, a setting. C code changes it when the user does.
+    #[repr(C)]
+    pub struct Setting {
+        flags: c_uint,
+        name: *const c_char,
+        string: *const c_char,
+        description: *const c_char,
+        /// The value as a whole number.
+        pub integer: c_int,
+        /// The value.
+        pub value: f32,
+        vector: [f32; 3],
+        default: *const c_char,
+        callback: *const c_void,
+        aliases: *const c_void,
+        aliases_size: c_int,
+        initial: *const c_char,
+        program_fields: [[c_int; 3]; 2],
+        next: *const c_void,
+    }
+
+    impl Setting {
+        /// For the client.
+        pub const CLIENT: c_uint = 1 << 0;
+        /// For the server.
+        pub const SERVER: c_uint = 1 << 1;
+        /// Saved to the configuration file.
+        pub const ARCHIVE: c_uint = 1 << 5;
+    }
+
+    /// A setting that belongs to a Rust module.
+    #[repr(transparent)]
+    pub struct OwnSetting(UnsafeCell<Setting>);
+
+    // SAFETY: the engine only changes settings while nothing else uses them.
+    unsafe impl Sync for OwnSetting {}
+
+    impl OwnSetting {
+        /// A setting with its default value. It does nothing until it is
+        /// registered.
+        pub const fn new(
+            flags: c_uint,
+            name: &'static CStr,
+            value: &'static CStr,
+            description: &'static CStr,
+        ) -> Self {
+            Self(UnsafeCell::new(Setting {
+                flags,
+                name: name.as_ptr(),
+                string: value.as_ptr(),
+                description: description.as_ptr(),
+                integer: 0,
+                value: 0.0,
+                vector: [0.0; 3],
+                default: ptr::null(),
+                callback: ptr::null(),
+                aliases: ptr::null(),
+                aliases_size: 0,
+                initial: ptr::null(),
+                program_fields: [[0; 3]; 2],
+                next: ptr::null(),
+            }))
+        }
+
+        /// The value as a whole number.
+        pub fn integer(&self) -> c_int {
+            // SAFETY: always valid, and see above.
+            unsafe { (*self.0.get()).integer }
+        }
+
+        /// Adds it to the engine's list, which sets the value.
+        pub fn register(&'static self) {
+            // SAFETY: a complete setting that stays where it is.
+            unsafe { Cvar_RegisterVariable(self.0.get()) };
+        }
+    }
 
     unsafe extern "C" {
+        /// Allocates cleared memory from a pool, or changes the size of `data` if
+        /// that isn't null. The last two are where the call is, for messages.
+        fn _Mem_Alloc(
+            pool: *mut c_void,
+            data: *mut c_void,
+            size: usize,
+            alignment: usize,
+            file: *const c_char,
+            line: c_int,
+        ) -> *mut c_void;
+        /// Frees memory from [`_Mem_Alloc`].
+        fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
+        /// The memory pool for everything without one of its own.
+        pub static zonemempool: *mut c_void;
+        /// Makes room at the end of a message (`sizebuf_t`) and returns where it is.
+        /// If there is none, either starts the message again, or abandons the
+        /// frame with `longjmp` and doesn't return.
+        pub fn SZ_GetSpace(message: *mut c_void, length: c_int) -> *mut u8;
+        /// Appends bytes to a message, in the same way.
+        pub fn SZ_Write(message: *mut c_void, data: *const u8, length: c_int);
+        /// Prints to the console.
+        pub fn Con_Print(text: *const c_char);
         /// Prints to the console, in the manner of `printf`.
         pub fn Con_Printf(format: *const c_char, ...);
+        /// Reads the number at the start of a string, in the C library's way, or
+        /// gives 0.
+        pub fn atof(text: *const c_char) -> f64;
+        /// The next number of the C library's random sequence, from 0 to
+        /// [`RAND_MAX`].
+        pub fn rand() -> c_int;
+        /// Adds a setting to the list of all settings.
+        fn Cvar_RegisterVariable(setting: *mut Setting);
+        /// Like `snprintf`, but returns -1 and prints a warning if the text is too
+        /// long.
+        pub fn dpsnprintf(buffer: *mut c_char, size: usize, format: *const c_char, ...) -> c_int;
+        /// The visible length of a text with color codes where each byte is a
+        /// character. If `size` isn't 0, only that many bytes count.
+        pub fn COM_StringLengthNoColors(
+            text: *const c_char,
+            size: usize,
+            valid: *mut bool,
+        ) -> usize;
+        /// Memory for the transforms of a model's bones, aligned to 16 bytes. The
+        /// next call reuses it.
+        pub fn Mod_Skeletal_AnimateVertices_AllocBuffers(size: usize) -> *mut c_void;
+        /// The bone to change for tests, or -1.
+        pub static r_skeletal_debugbone: Setting;
+        /// Which of the 12 numbers of its transform to change.
+        pub static r_skeletal_debugbonecomponent: Setting;
+        /// What to add to it.
+        pub static r_skeletal_debugbonevalue: Setting;
+        /// Factors for the positions of all bones.
+        pub static r_skeletal_debugtranslatex: Setting;
+        pub static r_skeletal_debugtranslatey: Setting;
+        pub static r_skeletal_debugtranslatez: Setting;
+        /// How much to print about the entities that are sent.
+        pub static developer_networkentities: Setting;
     }
+
+    /// Allocates cleared memory for any type. The last two are where the call is,
+    /// for messages.
+    ///
+    /// # Safety
+    ///
+    /// `pool` must be a memory pool of the engine.
+    pub unsafe fn allocate(
+        pool: *mut c_void,
+        size: usize,
+        file: &'static CStr,
+        line: u32,
+    ) -> *mut c_void {
+        // SAFETY: the caller guarantees the pool.
+        unsafe {
+            _Mem_Alloc(
+                pool,
+                ptr::null_mut(),
+                size,
+                16,
+                file.as_ptr(),
+                line as c_int,
+            )
+        }
+    }
+
+    /// Frees memory from [`allocate`].
+    ///
+    /// # Safety
+    ///
+    /// `data` must come from there, and not be used afterwards.
+    pub unsafe fn free(data: *mut c_void, file: &'static CStr, line: u32) {
+        // SAFETY: the caller guarantees this.
+        unsafe { _Mem_Free(data, file.as_ptr(), line as c_int) };
+    }
+
+    /// The largest number that [`rand`] returns.
+    pub const RAND_MAX: u32 = if cfg!(windows) { 0x7fff } else { 0x7fff_ffff };
 
     /// The most text that is handled in one piece, including a terminator.
     pub const MAX_INPUTLINE: c_int = 16384;
@@ -38,6 +248,45 @@ mod engine {
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 mod raw {
     use core::ffi::{CStr, c_char, c_int};
+    use core::marker::PhantomData;
+
+    /// The bytes of a C string up to its terminator. Unlike [`text`], this doesn't
+    /// look for the terminator first.
+    #[derive(Clone)]
+    pub struct Bytes<'a> {
+        next: *const u8,
+        string: PhantomData<&'a [u8]>,
+    }
+
+    impl Bytes<'_> {
+        /// # Safety
+        ///
+        /// `text` must be terminated, or never be read further than it goes, and
+        /// nothing may write to it while this is in use.
+        pub unsafe fn new(text: *const c_char) -> Self {
+            Self {
+                next: text.cast(),
+                string: PhantomData,
+            }
+        }
+    }
+
+    impl Iterator for Bytes<'_> {
+        type Item = u8;
+
+        #[inline(always)]
+        fn next(&mut self) -> Option<u8> {
+            // SAFETY: this never goes past the terminator, and the caller of `new`
+            // guarantees the rest.
+            unsafe {
+                let byte = *self.next;
+                (byte != 0).then(|| {
+                    self.next = self.next.add(1);
+                    byte
+                })
+            }
+        }
+    }
 
     /// Borrows `len` values from C. A null pointer or zero length gives an empty
     /// slice, which C callers may pass but [`core::slice::from_raw_parts`]

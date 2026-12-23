@@ -26,6 +26,8 @@ typedef struct difftest_s
 	double clock;
 	/// traces are being written to the state file
 	qbool state;
+	/// demos get the client's messages, where the original code writes the wrong buffer
+	qbool recordinput;
 }
 difftest_t;
 extern difftest_t difftest;

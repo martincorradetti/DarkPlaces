@@ -53,9 +53,10 @@ demos again and commit them:
 
 `--game` is the directory that contains `id1`. An ordinary demo only holds what
 the server sent, so it can only be used for playback. For simulation too, record
-the player's input: start a map with `+sv_autodemo_perclient 2`, play, and pass
-the demo from `id1/demos` with `--server` and `--map NAME`. Builds from before
-the fix of `SV_ReadClientMessage` in this branch wrote wrong data there.
+the player's input: start a map with `-difftest_recordinput
++sv_autodemo_perclient 2`, play, and pass the demo from `id1/demos` with
+`--server` and `--map NAME`. Without `-difftest_recordinput` the engine has the
+original bug, which writes something else in place of the input.
 
 ## Intended changes
 
@@ -64,13 +65,14 @@ use it: a replacement has to give identical results.
 
 ## How it works
 
-The engine has four options, in `difftest.c`. Without them it behaves as before.
+The engine has five options, in `difftest.c`. Without them it behaves as before.
 
 | Option | Effect |
 | --- | --- |
 | `-difftest_clock SECONDS` | Each frame advances time by this much, without waiting, and random numbers start from a fixed seed |
 | `-difftest_state FILE` | Writes the state after each frame. `statefile.py` reads it |
 | `-difftest_times FILE` | Writes the time and memory use of each frame |
+| `-difftest_recordinput` | Demos made with `sv_autodemo_perclient 2` hold what the client sent |
 | `-difftest_replay DEMO` | Dedicated server: connects a player that sends the input from this demo, and quits at its end |
 
 ## Limits

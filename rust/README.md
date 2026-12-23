@@ -20,8 +20,11 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | Path | Contents |
 | --- | --- |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
-| `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree. No `unsafe`, no dependencies. |
-| `crates/dp-text` | Info strings of players and servers. No `unsafe`, no dependencies. |
+| `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
+| `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, and the characters of Windows. No `unsafe`, no dependencies. |
+| `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers. No `unsafe`, no dependencies. |
+| `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
+| `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map in the dedicated server and the client. |
@@ -49,11 +52,18 @@ fix that first.
 
 1. Write the logic in a safe crate, with an interface that suits Rust callers.
    `dp-ffi` adapts it to the C signatures.
+   The engine reports serious errors with `Host_Error`, which leaves the current
+   frame with `longjmp`, over all functions in between. Rust only allows that for
+   functions with nothing left to drop. So a function that calls C code which may
+   do this must not hold a `Vec`, a guard or anything else with a destructor at
+   that point.
 2. Add a feature named after the C file to `dp-ffi`, also to its default
    features, and the file to `MIGRATED` in `makefile`, to `OBJ_MIGRATED` in
    `BSDmakefile`, and out of `OBJ_COMMON` in `makefile.inc`.
 3. Add the C file to `oracle/build.rs`, with comparison tests that demand
    identical results, bit for bit for floating point, and benchmarks.
+   Random input can miss the interesting code and still match, so break that
+   code on purpose and see the comparison fail.
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice. Run `verify.py
    link demos` on the broken version too, and note in `BUILD_STATUS.md` whether
@@ -66,6 +76,10 @@ fix that first.
 6. Update the tables in `BUILD_STATUS.md` and `docs/PROGRESS.md`.
 7. Commit the file on its own, push, and wait until GitHub's checks pass before
    starting the next one.
+
+GitHub's Linux machines come with the newest Rust, and its linter knows new rules.
+If only the "Equivalence / Linux" check fails there, compare `rustc --version`
+first and update with `rustup update`.
 
 The C file stays until its replacement has been used in real games and made the
 default.

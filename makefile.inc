@@ -39,21 +39,15 @@ OBJ_COMMON= \
 	clvm_cmds.o \
 	cmd.o \
 	collision.o \
-	com_ents.o \
-	com_ents4.o \
 	com_game.o \
-	com_msg.o \
 	common.o \
 	console.o \
 	csprogs.o \
 	cvar.o \
 	difftest.o \
 	dpvsimpledecode.o \
-	filematch.o \
-	fractalnoise.o \
 	fs.o \
 	ft2.o \
-	utf8lib.o \
 	gl_backend.o \
 	gl_draw.o \
 	gl_rmain.o \
@@ -66,11 +60,7 @@ OBJ_COMMON= \
 	keys.o \
 	lhnet.o \
 	libcurl.o \
-	mathlib.o \
-	matrixlib.o \
 	meshqueue.o \
-	mod_skeletal_animatevertices_sse.o \
-	mod_skeletal_animatevertices_generic.o \
 	model_alias.o \
 	model_brush.o \
 	model_shared.o \
@@ -78,7 +68,6 @@ OBJ_COMMON= \
 	netconn.o \
 	palette.o \
 	phys.o \
-	portals.o \
 	protocol.o \
 	prvm_cmds.o \
 	prvm_edict.o \

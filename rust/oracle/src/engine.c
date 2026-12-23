@@ -1,7 +1,14 @@
 // The parts of the engine that the migrated files call, for tests and
 // benchmarks. Both the C files and their Rust replacements use these.
 
-#include "darkplaces.h"
+#include "quakedef.h"
+#include "protocol.h"
+#include <setjmp.h>
+#include "utf8lib.h"
+#include "model_shared.h"
+#include <ctype.h>
+void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
+#include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
 // Tests run in parallel threads.
@@ -29,6 +36,11 @@ void Con_Printf(const char *format, ...)
 	console_length += length;
 }
 
+void Con_Print(const char *text)
+{
+	Con_Printf("%s", text);
+}
+
 size_t dp__strlcpy(char *dst, const char *src, size_t dsize, const char *func, unsigned line)
 {
 	size_t length = strlen(src);
@@ -39,6 +51,13 @@ size_t dp__strlcpy(char *dst, const char *src, size_t dsize, const char *func, u
 	return length;
 }
 
+size_t dp__strlcat(char *dst, const char *src, size_t dsize, const char *func, unsigned line)
+{
+	size_t length = strlen(dst);
+
+	return length + dp__strlcpy(dst + length, src, dsize - length, func, line);
+}
+
 int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 {
 	va_list args;
@@ -47,14 +66,25 @@ int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 	va_start(args, format);
 	length = vsnprintf(buffer, buffersize, format, args);
 	va_end(args);
-	if (length < 0 || (size_t)length >= buffersize)
-		abort();
-	return length;
+	return length < 0 || (size_t)length >= buffersize ? -1 : length; // the engine also prints a warning
 }
 
-// Fills the memory, because the engine clears it and nothing should depend on
-// that by accident.
+// The engine clears all memory. Fill what comes from the temporary pool, because
+// nothing should depend on that by accident.
 mempool_t *tempmempool;
+static char pools[2];
+mempool_t *zonemempool = (mempool_t *)&pools[0];
+static _Thread_local int allocations;
+
+void *oracle_pool(void)
+{
+	return &pools[1];
+}
+
+int oracle_allocations(void)
+{
+	return allocations;
+}
 
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
@@ -62,10 +92,192 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 
 	if (!memory || data)
 		abort();
-	return memset(memory, 0xa5, size);
+	allocations++;
+	return memset(memory, pool == tempmempool ? 0xa5 : 0, size);
 }
 
 void _Mem_Free(void *data, const char *filename, int fileline)
 {
+	allocations--;
 	free(data);
+}
+
+// The layout of the structures that both languages use.
+size_t oracle_entity_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(entity_state_t), offsetof(entity_state_t, netcenter), offsetof(entity_state_t, effects),
+		offsetof(entity_state_t, number), offsetof(entity_state_t, traileffectnum), offsetof(entity_state_t, light),
+		offsetof(entity_state_t, active), offsetof(entity_state_t, flags), offsetof(entity_state_t, tagindex),
+		offsetof(entity_state_t, glowmod), offsetof(entity_state_t, framegroupblend),
+		offsetof(entity_state_t, skeletonobject), sizeof(entity_frame_t), offsetof(entity_frame_t, eye),
+		offsetof(entity_frame_t, entitydata), sizeof(entityframe_database_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+cvar_t developer_networkentities;
+
+void oracle_set_verbosity(int value)
+{
+	developer_networkentities.integer = value;
+}
+
+void oracle_begin_commit(entityframe4_database_t *d, int commit, int framenum)
+{
+	d->currentcommit = d->commit + commit;
+	d->currentcommit->framenum = framenum;
+	d->currentcommit->numentities = 0;
+}
+
+unsigned long long oracle_commits(const entityframe4_database_t *d)
+{
+	unsigned long long used = 0;
+	int i;
+
+	for (i = 0;i < MAX_ENTITY_HISTORY;i++)
+		used |= (unsigned long long)(d->commit[i].numentities != 0) << i;
+	return used;
+}
+
+size_t oracle_database4_size(void)
+{
+	return sizeof(entityframe4_database_t);
+}
+
+static _Thread_local jmp_buf abortframe;
+
+void Host_Error(const char *error, ...)
+{
+	longjmp(abortframe, 1);
+}
+
+qbool oracle_catch(void (*call)(sizebuf_t *, unsigned int, unsigned long long), sizebuf_t *sb, unsigned int operation, unsigned long long value)
+{
+	if (setjmp(abortframe))
+		return true;
+	call(sb, operation, value);
+	return false;
+}
+
+void oracle_message(sizebuf_t *sb, unsigned char *data, int size, qbool overflow)
+{
+	memset(sb, 0, sizeof(*sb));
+	sb->data = data;
+	sb->maxsize = size;
+	sb->allowoverflow = overflow;
+}
+
+void oracle_message_state(const sizebuf_t *sb, int *out)
+{
+	out[0] = sb->overflowed;
+	out[1] = sb->maxsize;
+	out[2] = sb->cursize;
+	out[3] = sb->readcount;
+	out[4] = sb->badread;
+}
+
+int oracle_list_length(const stringlist_t *list)
+{
+	return list->numstrings;
+}
+
+const char *oracle_list_string(const stringlist_t *list, int index)
+{
+	return list->strings[index];
+}
+
+void Cvar_RegisterVariable(cvar_t *variable)
+{
+	variable->integer = atoi(variable->string);
+	variable->defstring = variable->string;
+}
+
+void oracle_change_setting(cvar_t *variable, int value)
+{
+	variable->integer = value;
+}
+
+// Whether two settings are the same in each field that is set before the engine
+// registers them.
+qbool oracle_same_setting(const cvar_t *a, const cvar_t *b)
+{
+	return a->flags == b->flags && !strcmp(a->name, b->name) && !strcmp(a->string, b->string)
+		&& !strcmp(a->description, b->description) && a->integer == b->integer
+		&& !strcmp(a->defstring, b->defstring) && !a->callback && !a->aliases && !a->aliases_size
+		&& !a->initstring && !a->next;
+}
+
+size_t oracle_setting_size(void)
+{
+	return sizeof(cvar_t);
+}
+
+size_t oracle_model_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(mplane_t), offsetof(mplane_t, normal), offsetof(mplane_t, dist), offsetof(mplane_t, type),
+		sizeof(mnode_t), offsetof(mnode_t, plane), offsetof(mnode_t, portals), offsetof(mnode_t, mins), offsetof(mnode_t, children),
+		sizeof(mleaf_t), offsetof(mleaf_t, plane), offsetof(mleaf_t, portals), offsetof(mleaf_t, mins), offsetof(mleaf_t, clusterindex),
+		offsetof(mleaf_t, numleafsurfaces), offsetof(mleaf_t, firstleafsurface), offsetof(mleaf_t, portalmarkid),
+		sizeof(mportal_t), offsetof(mportal_t, next), offsetof(mportal_t, past), offsetof(mportal_t, numpoints),
+		offsetof(mportal_t, points), offsetof(mportal_t, plane), sizeof(mvertex_t),
+		sizeof(msurface_t), offsetof(msurface_t, num_triangles), offsetof(msurface_t, num_firsttriangle), offsetof(msurface_t, mins), offsetof(msurface_t, maxs),
+		sizeof(surfmesh_t), offsetof(surfmesh_t, num_triangles), offsetof(surfmesh_t, data_element3i), offsetof(surfmesh_t, num_vertices), offsetof(surfmesh_t, data_vertex3f),
+		offsetof(model_t, num_surfaces), offsetof(model_t, data_surfaces), offsetof(model_t, surfmesh), offsetof(model_t, brush),
+		offsetof(model_t, brush.data_nodes), offsetof(model_t, brush.num_leafs), offsetof(model_t, brush.data_leafs),
+		offsetof(surfmesh_t, data_svector3f), offsetof(surfmesh_t, data_normal3f), offsetof(surfmesh_t, data_blendweights),
+		offsetof(surfmesh_t, num_blends), offsetof(surfmesh_t, blends),
+		sizeof(aliasbone_t), offsetof(aliasbone_t, parent), offsetof(model_t, num_bones), offsetof(model_t, data_bones),
+		offsetof(model_t, num_posescale), offsetof(model_t, num_poses), offsetof(model_t, data_poses7s), offsetof(model_t, data_baseboneposeinverse),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+size_t oracle_model_size(void)
+{
+	return sizeof(model_t);
+}
+
+void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes)
+{
+	static _Thread_local void *buffer;
+	static _Thread_local size_t size;
+
+	if (size < nbytes)
+	{
+		free(buffer);
+		buffer = calloc(1, nbytes); // aligned to 16 bytes, like the engine's
+		size = nbytes;
+	}
+	return buffer;
+}
+
+void oracle_debug_bone(int bone, int component, float value, const float *scale)
+{
+	r_skeletal_debugbone.integer = bone;
+	r_skeletal_debugbonecomponent.integer = component;
+	r_skeletal_debugbonevalue.value = value;
+	r_skeletal_debugtranslatex.value = scale[0];
+	r_skeletal_debugtranslatey.value = scale[1];
+	r_skeletal_debugtranslatez.value = scale[2];
+}
+
+size_t oracle_skeletal_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		MAX_FRAMEBLENDS, sizeof(frameblend_t), offsetof(frameblend_t, subframe), offsetof(frameblend_t, lerp),
+		sizeof(skeleton_t), offsetof(skeleton_t, relativetransforms),
+		sizeof(blendweights_t), offsetof(blendweights_t, index), offsetof(blendweights_t, influence),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

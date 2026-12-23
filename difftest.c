@@ -69,6 +69,8 @@ void Difftest_Init(void)
 			Sys_Error("-difftest_clock needs a time between 0 and 0.1 seconds");
 		difftest.fixedclock = true;
 	}
+	// COMMANDLINEOPTION: Difftest: -difftest_recordinput makes sv_autodemo_perclient 2 record what the client sent, for -difftest_replay
+	difftest.recordinput = Sys_CheckParm("-difftest_recordinput") != 0;
 	// COMMANDLINEOPTION: Difftest: -difftest_state <file> writes the state of the game after each frame, and every collision trace
 	if ((value = Difftest_Parameter("-difftest_state")))
 	{
@@ -711,7 +713,7 @@ void Difftest_ReplayInput(void)
 	if (!checked)
 	{
 		checked = true;
-		// COMMANDLINEOPTION: Difftest: -difftest_replay <demo> makes a dedicated server receive the player input in a demo that was recorded with sv_autodemo_perclient 2, and quit after it
+		// COMMANDLINEOPTION: Difftest: -difftest_replay <demo> makes a dedicated server receive the player input in a demo that was recorded with -difftest_recordinput and sv_autodemo_perclient 2, and quit after it
 		name = Difftest_Parameter("-difftest_replay");
 	}
 	if (!name || replaydone || !sv.active)

@@ -4,4 +4,9 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod case;
+pub mod characters;
+pub mod color;
 pub mod infostring;
+pub mod pattern;
+pub mod wide;

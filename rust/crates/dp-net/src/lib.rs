@@ -1,0 +1,7 @@
+//! Network protocol data that the server and the client share.
+
+#![forbid(unsafe_code)]
+
+pub mod entity;
+pub mod history;
+pub mod message;

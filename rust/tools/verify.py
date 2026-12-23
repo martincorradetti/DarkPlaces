@@ -43,7 +43,16 @@ CONFIGS = ("disabled", "enabled")
 SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
 TARGETS = ("sv-release", "sdl-release")
 # Exported by the C file, deliberately absent from Rust, and used by nothing.
-NOT_REPLACED = {"mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"}}
+NOT_REPLACED = {
+    "mathlib": {"BoxPlaneCorners", "BoxPlaneCorners_Separate", "BoxPlaneCornerDistances",
+                "BoxPlaneCornerDistances_Separate", "Math_RandomSeed_Reset", "Math_rand64", "Math_randomrangef",
+                "Math_randomrangei", "R_ConcatRotations", "RadiusFromBounds", "RadiusFromBoundsAndOrigin",
+                "RotatePointAroundVector", "VectorVectorsDouble"},
+    "matrixlib": {"Matrix4x4_Blend", "Matrix4x4_CopyRotateOnly", "Matrix4x4_CopyTranslateOnly", "Matrix4x4_FromArrayDoubleGL", "Matrix4x4_SimpleUntransform", "Matrix4x4_ToArrayDoubleD3D", "Matrix4x4_ToArrayDoubleGL", "Matrix4x4_ToArrayFloatD3D", "Matrix4x4_ToOrigin3Quat4Float", "Matrix4x4_Transpose"},
+    "mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"},
+    "portals": {"Portal_CheckBox", "Portal_CheckPolygon"},
+    "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
+}
 SLOWER = 10  # percent
 
 
@@ -90,7 +99,7 @@ def check_lists():
         "BSDmakefile": {name.removesuffix(".o") for name in bsd.split()},
         "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default"},
         "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
-        "oracle/build.rs": set(re.findall(r'"(\w+)\.c"', oracle)),
+        "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)),
     }.items():
         if found != names:
             raise Failed(f"{place} differs from MIGRATED in the makefile: {', '.join(sorted(found ^ names))}")

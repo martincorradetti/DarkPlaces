@@ -4,10 +4,11 @@ Last updated: 2026-12-23
 
 | Stage | State |
 |---|---|
-| 1. Self-contained code | 8 of 10 files migrated |
-| 2 to 8 | Not started |
+| 1. Self-contained code | All 10 files migrated, C is still the default |
+| 2. Engine services | All 9 files migrated, C is still the default |
+| 3 to 8 | Not started |
 
-8 of 118 C files have a Rust replacement: 1,516 of 138,471 code lines. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md); nobody has played with them yet.
+19 of 118 C files have a Rust replacement: 8,800 of 138,471 code lines. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
 ## Migrated files
 
@@ -15,14 +16,25 @@ Last updated: 2026-12-23
 |---|---|---|---|
 | `bih.c` | Bit-identical trees for 5,000 random sets of up to 2,000 leafs, and the same results in the same order for 175,000 searches | Building 2% faster, searches 2 to 9% slower | C |
 | `com_crc16.c` | Equal for all two-byte inputs, lengths to 1 MiB, 170,000 packet sequence numbers | 22% faster from 1 KiB; 3% slower for case-insensitive 16-byte names | C |
+| `com_ents.c` | Same bytes in the whole history and in every fetched frame for 12,000 lookups in 3,000 random histories, including full ones and ones that wrap around | Fetching a frame equal | C |
+| `com_ents4.c` | Same states, results, messages and number of memory blocks over 2,000 random sequences of 60 commits, acknowledgements, lookups and resets | Committing and acknowledging 200 entities 4% faster | C |
+| `filematch.c` | Same results for all 1,400,000 pairs of a text and a pattern with up to 5 characters and 300,000 longer ones, each with four sets of options; same lists for 2,000 random cases and for real directories | Patterns 28% faster, lists 9% faster | C |
+| `fractalnoise.c` | Same images and random numbers for 10 sizes and 11 grids with up to 50 seeds each; bit-identical smooth noise at 2,000,000 points | Images equal; smooth noise 29% faster | C |
 | `hmac.c` | Same signatures for keys of 0 to 149 bytes and messages to 1,400 bytes, with MD4 and three other digest and block sizes | 3% faster at 1,400 bytes, about 15% faster at 40 bytes | C |
+| `mathlib.c` | Bit-identical for 300,000 random inputs per function, 1,000,000 random numbers and all tables | Random numbers 67%, boxes around points 42% and directions 51% faster; angles equal; `BoxOnPlaneSide` about 12% slower | C |
+| `matrixlib.c` | Bit-identical for 200,000 random inputs per function, including matrices without an inverse and the uses where input and output are the same | Combining matrices and transforming points over 60% faster, inverses 16 to 20%; packing bone poses 49% slower | C |
 | `mdfour.c` | Equal for lengths 0 to 1000, about 1 MiB and about 512 MiB; RFC 1320 vectors | 1 to 4% faster from 1 KiB; 25% faster at 16 bytes | C |
+| `mod_skeletal_animatevertices_generic.c` | Bit-identical vertices, normals and texture axes for 2,000 random models with up to 40 bones, in poses mixed from up to 8 frames or made by a game, each with all 16 choices of what to calculate | 44 to 56% faster | C |
+| `mod_skeletal_animatevertices_sse.c` | The same tests | 2 to 11% slower with normals, 17 to 29% slower for positions alone | C |
 | `polygon.c` | Bit-identical on 200,000 random cases per function and precision | Brush faces within 5% either way; single triangles about 40% faster | C |
-| `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 20% slower; changes 55% faster | C |
+| `portals.c` | Same leafs, surfaces, triangles and boxes in the same order for 64,000 searches in 6,400 random maps, some with rooms that lead back to themselves or too many openings for the buffer | 9 to 10% faster | C |
+| `com_infostring.c` | Same results, buffers and console messages for 700,000 random strings, including damaged ones | Lookups about 45% slower; changes 53% faster | C |
+| `com_msg.c` | Same bytes, results and errors for 1,200,000 random writes and as many reads, over all protocols, with full and damaged messages | Writing over 40% faster with DP7, up to 30% slower with Quake's protocol; reading about 45%, strings 75% faster | C |
 | `curves.c` | Bit-identical on 5,000 random surfaces, 50,000 tessellation factors and 50,000 pairs of neighbours | Points 14 to 38% faster, triangle lists 17% faster; choosing the tessellation 16% slower | C |
 | `svbsp.c` | Bit-identical trees, results, fragments and counters on 20,000 random scenes, a fifth of them with too few nodes | Adding occluders within 10% either way; queries about 36% slower | C |
+| `utf8lib.c` | Same results for 120,000 random texts, valid and damaged, at every position, and for all texts of up to 4 bytes from 19 that matter; every character written to every size of buffer; every letter's case | Reading characters about 65% faster, padding over 50%; visible length equal; lower case 80% slower | C |
 
-Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
+Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
 ## Engine checks
 
@@ -34,23 +46,49 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 - Negative lengths count as zero. In C they read or write out of bounds.
 - `CRC_Block_CaseInsensitive` only lowers ASCII letters. The C file follows the process locale, which the engine never sets.
 
+- `EntityFrame_FetchFrame` and `EntityFrame_AckFrame` treat a damaged history as if it had at most 64 frames, and frames as at most 65,536 entities. In C they access memory out of bounds. The engine never makes such a history.
+- `EntityFrame4_GetReferenceEntity` treats negative numbers as zero. In C it reads out of bounds. No caller passes one.
+- `stringlistsort` keeps the order of strings that only differ in case, or keeps the first of them. In C it depends on the C library which one comes first.
+- `listdirectory` has no limit for the length of paths. In C, longer ones are cut off. Android's replacement for listing directories isn't supported.
+- On Windows, `listdirectory` only lists directories. In C, a path without `/` at the end lists everything that begins with its last part. No caller passes one.
+- `matchpattern` takes time in proportion to the lengths of text and pattern. In C, a pattern with many `*` can take practically forever.
 - Curved surfaces with an even number of columns or rows are ignored. The map loader rejects them first; in C the functions would read past the end of the grid.
 - `BIH_GetTriangleListForBox` stops at a child that doesn't come after its parent. That only happens in a tree that ran out of nodes, where C never returns.
 - `BIH_Build` without leafs makes an empty root node. In C it reads out of bounds. The engine never does this.
+- 13 functions of `mathlib.c` don't exist in the Rust build: the four `BoxPlaneCorner` ones, `Math_RandomSeed_Reset`, `Math_rand64`, both `Math_randomrange` ones, `R_ConcatRotations`, both `RadiusFromBounds` ones, `RotatePointAroundVector` and `VectorVectorsDouble`. Nothing calls them.
+- 10 functions of `matrixlib.c` don't exist in the Rust build: `Matrix4x4_Blend`, `Matrix4x4_CopyRotateOnly`, `Matrix4x4_CopyTranslateOnly`, `Matrix4x4_FromArrayDoubleGL`, `Matrix4x4_SimpleUntransform`, three of the `Matrix4x4_ToArray` ones, `Matrix4x4_ToOrigin3Quat4Float` and `Matrix4x4_Transpose`. Nothing else calls them.
+- The setting `MATRIX4x4_OPENGLORIENTATION` in `matrixlib.h`, which no build uses, isn't supported.
+- `identitymatrix`, `vec3_origin`, `ixtable` and `m_bytenormals` are read-only, so writing to them crashes. No C code does. `ixtable` is filled at build time, not by `Mathlib_Init`.
+- `Mathlib_Init` no longer tests the random number generator at each start. The differential tests cover it.
+- `LoopingFrameNumberFromDouble` with a result that doesn't fit in an `int` gives the nearest one that does. C leaves this undefined.
+- `noise4f` with coordinates beyond 2^31 gives some value. C leaves this undefined.
 - Info strings with an empty last key or value: the C functions can step past the end of the string and go on in whatever follows it. The Rust ones stop.
 - `InfoString_SetValue` no longer cuts off text after the changed key beyond 16 KiB. No caller has a buffer that large.
+- `MSG_ReadString` and `MSG_ReadString_len` keep to the size of the buffer. In C a string that is too long puts a zero behind it, and is stored with one character more.
+- Positions and angles that are too large for an `int` are sent as 0 in 8 or 16 bits, as C does on x86. C leaves this undefined.
+- On Windows, `fromwtf8` also ends the text if it returns an error. In C the buffer then has no end, and most callers don't check for the error.
+- `u8_mbstowcs`, `u8_wcstombs`, `utf8_lengths` and `utf8_range` don't exist in the Rust build. Nothing else uses them.
+- `u8_quake2utf8map` is read-only, so writing to it crashes. No C code does.
+- `Mod_Skeletal_AnimateVertices_Generic` and `Mod_Skeletal_AnimateVertices_SSE` run the same code. It treats bones and frames that don't exist as having no influence, or as the pose without any movement. In C it reads whatever is there. A model with bones whose vertices don't follow any leaves the vertices as they were; C crashes. Negative values of `r_skeletal_debugbonecomponent` count from the end; C writes out of bounds.
+- `Portal_CheckPolygon` and `Portal_CheckBox` don't exist in the Rust build. Nothing calls them.
+- `Portal_Visibility` ignores the corners of an opening beyond 256, and planes beyond 1,024. In C they are written out of bounds. If the model is damaged, the engine stops with a message instead of accessing memory out of bounds.
 - `SVBSP_AddPolygon`: a fragment callback must not access the tree. No caller passes one.
 - `SVBSP_Init` with space for fewer than three nodes reports that it ran out, and polygons are ignored. In C it writes out of bounds.
 
 ## Benchmarks over 10% slower
 
-- `InfoString_GetValue`: about 0.02 microseconds more for the last key of a player's string. It runs when a player joins or changes a setting, and for each server in the server list.
+- `InfoString_GetValue`: about 0.05 microseconds more for the last key of a player's string. It runs when a player joins or changes a setting, and for each server in the server list.
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
+- `MSG_Write` with Quake's protocol: about 0.2 microseconds more for 32 entities, partly to check for numbers that don't fit. The C code takes between 0.65 and 0.9 microseconds, depending on where the linker puts it; the Rust code always takes 0.87. DP7, the default, is faster than C.
+- `Matrix4x4_ToBonePose7s`: about 6 nanoseconds more per bone, partly to check for numbers that don't fit, which C leaves undefined. It runs when a model is loaded, and when a server sends a skeleton that QuakeC controls.
+- `Mod_Skeletal_AnimateVertices_SSE`, positions alone: about 1.3 to 3 microseconds more for a model with 60 bones and 4,000 vertices. It runs for shots at such models, for example; drawing them happens in a shader, unless `r_glsl_skeletal` is off.
+- `BoxOnPlaneSide`: about 0.3 nanoseconds more per call. It runs many times per frame, for what is in view, so 100,000 calls cost 0.03 milliseconds more. An earlier version of this page said 3 to 8% slower; repeated runs of the same code show 10 to 14% on a quiet machine.
 - `SVBSP_AddPolygon`, queries: about 0.07 microseconds more per triangle. Clearing the space for cut polygons, which C doesn't do, is part of it; the rest isn't explained. It runs when a light with shadows is loaded, not every frame, unless `r_shadow_realtime_dlight_svbspculling` is on (off by default).
+- `u8_tolower` and `u8_toupper`: about 2 nanoseconds more per letter beyond ASCII. The C version is a list of all 2,084 letters, the Rust one looks for the range that a letter is in. Only QuakeC uses them, to convert text.
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). `fractalnoise.c` and `mathlib.c`.
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 and 2 are complete. Next is stage 3, collision and world, see the [roadmap](ROADMAP.md#stages).
 
 ## Reproducing the analysis
 

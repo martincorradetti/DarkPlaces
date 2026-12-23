@@ -10,6 +10,7 @@ vector trace_endpos, trace_plane_normal;
 float trace_plane_dist;
 string trace_dphittexturename;
 entity trace_ent;
+vector v_forward, v_up, v_right;
 void end_sys_globals;
 
 .float modelindex;
@@ -24,9 +25,13 @@ void end_sys_globals;
 .float flags;
 .vector view_ofs, v_angle;
 .float fixangle, health;
+.float frame, frame2, lerpfrac;
 void end_sys_fields;
 
+void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
+void(entity e, string m) setmodel = #3;
+string(string s) precache_model = #20;
 void(entity e, vector lo, vector hi) setsize = #4;
 entity() spawn = #14;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
@@ -34,13 +39,34 @@ string(float f) ftos = #26;
 float(float f) floor = #37;
 string(vector v) vtos = #27;
 void(string command) localcmd = #46;
+vector(vector direction) vectoangles = #51;
+vector(string s) stov = #117;
+void(vector direction) vectorvectors = #432;
 void(vector a, vector lo, vector hi, vector b, float nomonsters, entity ignore) tracebox = #90;
 void(string s, ...) print = #339;
 string(string info, string key, string value, ...) infoadd = #226;
 string(string info, string key) infoget = #227;
 float(float ignorecase, string s, ...) crc16 = #494;
 string(string digest, string s, ...) digest_hex = #639;
+float(string pattern, float ignorecase, float quiet) search_begin = #444;
+void(float search) search_end = #445;
+float(float search) search_getsize = #446;
+string(float search, float index) search_getfilename = #447;
+float(string s, string pattern, float rule) matchpattern = #538;
 string(string format, ...) sprintf = #627;
+void(string name, string value) cvar_set = #72;
+void(entity client, string s, ...) centerprint = #73;
+float(string s) strlen = #114;
+string(string s, float start, float length) substring = #116;
+float(string s, float index) str2chr = #222;
+string(float c, ...) chr2str = #223;
+string(float chars, string s) strpad = #225;
+string(string s, ...) strcat = #115;
+float(string s) strlennocol = #476;
+string(string s) strtolower = #480;
+string(string s) strtoupper = #481;
+void(float to, float value) WriteByte = #52;
+void(float to, float value) WriteCoord = #56;
 
 float seed;
 float frames;
@@ -81,6 +107,57 @@ void() infostrings =
 	print("SMOKE info ", infoadd(info, "team", ""), " ", infoget(info, "missing"), "\n");
 };
 
+// Looks for files. The pattern has to match directories and names, in any case.
+void() files =
+{
+	local float search, i;
+	search = search_begin("M?ps/*.*", 1, 1);
+	i = 0;
+	while (i < search_getsize(search))
+	{
+		print("SMOKE file ", search_getfilename(search, i), "\n");
+		i = i + 1;
+	}
+	search_end(search);
+	print("SMOKE match ", ftos(matchpattern("a/smoke.bsp", "?/*KE.b*", 5)), " ", ftos(matchpattern("a/smoke.bsp", "*.bsp", 5)), "\n");
+};
+
+// Takes text apart and changes it. The second one has a cut off character.
+void(string s) text =
+{
+	local float i;
+	print("SMOKE text ", ftos(strlen(s)), " ", ftos(strlennocol(s)), " [", strpad(24, s));
+	print("] [", strpad(-24, s), "] ", strtoupper(s), " ", strtolower(s), "\n");
+	i = 0;
+	while (i < strlen(s))
+	{
+		print("SMOKE character ", ftos(str2chr(s, i)), " ", chr2str(str2chr(s, i)), " ", substring(s, i, 2), "\n");
+		i = i + 1;
+	}
+	print("SMOKE end ", substring(s, -3, 2), "\n");
+};
+
+void() texts =
+{
+	text("^1Größe ^x0F8大^7");
+	text(strcat("Жи ^z", substring("Ж", 0, 1), "zn"));
+};
+
+void() vectors =
+{
+	float i;
+	vector v;
+	for (i = 0; i < 20; i = i + 1)
+	{
+		v = rndpoint();
+		makevectors(v);
+		print("SMOKE vectors ", sprintf("%.9v %.9v %.9v ", v_forward, v_right, v_up));
+		print(sprintf("%.9v ", vectoangles(v)));
+		vectorvectors(v);
+		print(sprintf("%.9v %.9v ", v_right, v_up), sprintf("%.9v\n", stov(vtos(v))));
+	}
+};
+
 void() traces =
 {
 	float i;
@@ -96,6 +173,62 @@ void() traces =
 		print("SMOKE trace ", sprintf("%d %d %.9g %.9v", trace_allsolid, trace_startsolid, trace_fraction, trace_endpos));
 		print(sprintf(" %.9v %.9g %s\n", trace_plane_normal, trace_plane_dist, trace_dphittexturename));
 	}
+};
+
+entity worm;
+
+// Shoots at a model with bones that is between two of its poses.
+void(float first, float second, float part) shoot =
+{
+	local float i, hits;
+	local vector a, b;
+	worm.frame = first;
+	worm.frame2 = second;
+	worm.lerpfrac = part;
+	hits = 0;
+	for (i = 0; i < 60; i = i + 1)
+	{
+		a_x = worm.origin_x + rnd() * 160;
+		a_y = worm.origin_y + rnd() * 120 - 60;
+		a_z = worm.origin_z + 100;
+		b_x = worm.origin_x + rnd() * 160;
+		b_y = worm.origin_y + rnd() * 120 - 60;
+		b_z = worm.origin_z - 100;
+		if (i < 40)
+			traceline(a, b, 4, world); // MOVE_HITMODEL
+		else
+			tracebox(a, '-2 -2 -2', '2 2 2', b, 4, world);
+		if (trace_ent == worm)
+		{
+			hits = hits + 1;
+			print("SMOKE hit ", sprintf("%.9g %.9v %.9v\n", trace_fraction, trace_endpos, trace_plane_normal));
+		}
+	}
+	print("SMOKE hits ", ftos(hits), "\n");
+};
+
+void() worms =
+{
+	worm = spawn();
+	worm.classname = "worm";
+	precache_model("progs/worm.iqm");
+	setmodel(worm, "progs/worm.iqm");
+	worm.solid = 2; // SOLID_BBOX
+	setorigin(worm, '-480 -400 170');
+	setsize(worm, '-170 -170 -170', '170 170 170');
+	shoot(1, 0, 0);
+	shoot(2, 0, 0);
+	shoot(1, 2, 0.4);
+	cvar_set("r_skeletal_use_sse", "0");
+	shoot(1, 2, 0.4);
+	shoot(2, 1, 0.7);
+	cvar_set("r_skeletal_use_sse", "1");
+	// Out of the way of the ball, but in sight of the client.
+	worm.solid = 0;
+	worm.frame = 1;
+	worm.frame2 = 0;
+	worm.lerpfrac = 0;
+	setorigin(worm, worm.origin);
 };
 
 void() ball_touch =
@@ -118,7 +251,14 @@ void() worldspawn =
 	print("SMOKE map ", mapname, "\n");
 	hashes();
 	infostrings();
+	files();
+	texts();
+	cvar_set("utf8_enable", "1");
+	texts();
+	cvar_set("utf8_enable", "0");
+	vectors();
 	traces();
+	worms();
 	ball = spawn();
 	ball.classname = "ball";
 	ball.movetype = 10; // MOVETYPE_BOUNCE
@@ -136,7 +276,7 @@ void() StartFrame = {};
 // Everything below only runs when a client joins: it looks across the map from
 // a corner, takes a screenshot once the ball is done, and quits.
 
-float shot;
+float shot, exploded;
 
 void() SetNewParms = {};
 void() SetChangeParms = {};
@@ -159,11 +299,26 @@ void() PutClientInServer =
 
 void() PlayerPostThink =
 {
+	if (frames >= 10 && !exploded)
+	{
+		exploded = 1;
+		WriteByte(0, 23); // MSG_BROADCAST, svc_temp_entity
+		WriteByte(0, 3); // TE_EXPLOSION
+		WriteCoord(0, -250);
+		WriteCoord(0, -250);
+		WriteCoord(0, 120);
+	}
 	if (frames < 40)
 		return;
 	shot = shot + 1;
 	if (shot == 1)
+		centerprint(self, "^1Text ^x0F8on^7 screen");
+	if (shot == 10)
 		localcmd("screenshot smoke.tga\n");
-	if (shot == 20)
+	if (shot == 12)
+		localcmd("r_skeletal_use_sse 0; r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
+	if (shot == 24)
+		localcmd("screenshot portals.tga\n");
+	if (shot == 36)
 		localcmd("quit\n");
 };

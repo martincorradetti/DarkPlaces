@@ -199,8 +199,8 @@ def input_script(demo):
 
 
 def record(demo, client, game, folder):
-    arguments = [*CLIENT_ARGUMENTS, *demo.cvars, "+sv_cheats", "1", "+skill", "1", "+sv_autodemo_perclient", "2",
-                 "+sv_autodemo_perclient_nameformat", "recorded", "+map", demo.level, "+exec", "input.cfg"]
+    arguments = ["-difftest_recordinput", *CLIENT_ARGUMENTS, *demo.cvars, "+sv_cheats", "1", "+skill", "1",
+                 "+sv_autodemo_perclient", "2", "+sv_autodemo_perclient_nameformat", "recorded", "+map", demo.level, "+exec", "input.cfg"]
     data = Run(folder, client, game, arguments, files=[("input.cfg", input_script(demo).encode())]).recorded()
     moves = sum(from_client for from_client, _ in demo_messages(data))
     if moves < demo.seconds * 32:

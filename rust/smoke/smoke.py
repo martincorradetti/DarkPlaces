@@ -5,14 +5,17 @@
 
 The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
-Two lights with shadows exercise the shadow volume tree in the client.
+Two lights with shadows exercise the shadow volume tree in the client, an
+explosion and a reflecting surface the noise functions. A worm with four bones
+exercises the skeletal animation. Then the client finds what the lights reach a
+second time, through the portals between the rooms.
 The server program (smoke.qc) prints hashes, trace results and a bouncing ball.
 
 By default the executables are dedicated servers. The harness then also logs in
 over the network with an HMAC-MD4 signed rcon command and a wrongly signed one.
 With --client they are SDL clients, which host the map, join it and render it.
 The ball is left out of that comparison because its path depends on the frame
-rate, and a screenshot is compared instead, pixel for pixel. The client needs a
+rate, and two screenshots are compared instead, pixel for pixel. The client needs a
 display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
@@ -99,8 +102,9 @@ def pack_vertex(point, normal):
 
 
 def build_surfaces(brushes):
-    """The vertex, triangle and face lumps: every brush side, and a curved sheet."""
-    vertices, triangles, faces = [], [], []
+    """The vertex, triangle and face lumps: every brush side, and a curved sheet. Also
+    the space that each face takes."""
+    vertices, triangles, faces, bounds = [], [], [], []
     for brush in brushes:
         for index, plane in enumerate(brush):
             points = brush_face(brush, index)
@@ -111,15 +115,43 @@ def build_surfaces(brushes):
                                      -1, 0, 0, 0, 0, *[0] * 14))
             vertices += [pack_vertex(point, plane[:3]) for point in points]
             triangles += fan
+            bounds.append(([min(axis) for axis in zip(*points)], [max(axis) for axis in zip(*points)]))
     size = 5
     lo, hi = (-500.0, -500.0, -260.0), (500.0, 500.0, 260.0)
     faces.append(struct.pack("<12i3i6f3i2i", 1, -1, 2, len(vertices), size * size, 0, 0,
                              -1, 0, 0, 0, 0, 0, 0, 0, *lo, *hi, 0, 0, 0, size, size))
+    bounds.append((lo, hi))
     for row in range(size):
         for column in range(size):
             height = (-250.0, 250.0)[(row + column) % 2] * (1 + row) / size
             vertices.append(pack_vertex([-500.0 + 250 * column, -500.0 + 250 * row, height], [0.0, 0.0, 1.0]))
-    return b"".join(vertices), struct.pack(f"<{len(triangles)}i", *triangles), b"".join(faces), len(faces)
+    return b"".join(vertices), struct.pack(f"<{len(triangles)}i", *triangles), b"".join(faces), bounds
+
+
+CUTS = -400.0, 200.0  # between the rooms of the map, along both axes; the first is in sight of a light
+CLOSED = 2, 0  # the room that doesn't count as part of the map, so that nothing is seen through it
+
+
+def build_tree(first_plane):
+    """Planes and nodes that divide the map into 3x3 rooms, and the column and row
+    of each room."""
+    planes = [(float(axis == 0), float(axis == 1), 0.0, dist) for axis in range(2) for dist in CUTS]
+    nodes, rooms = [], []
+
+    def divide(axis, child):
+        """Cuts off the last third, and then the second one."""
+        index = len(nodes)
+        nodes.extend([None, None])
+        nodes[index] = (first_plane + 2 * axis + 1, child(2), index + 1)
+        nodes[index + 1] = (first_plane + 2 * axis, child(1), child(0))
+        return index
+
+    def room(column, row):
+        rooms.append((column, row))
+        return -len(rooms)
+
+    divide(0, lambda column: divide(1, lambda row: room(column, row)))
+    return planes, nodes, rooms
 
 
 def build_map():
@@ -144,16 +176,29 @@ def build_map():
 
     lo, hi = (-size, -size, -height), (size, size, height)
     leaf_brushes = struct.pack(f"<{len(brushes)}i", *range(len(brushes)))
-    vertices, triangles, faces, nfaces = build_surfaces(brushes)
-    leaf = struct.pack("<12i", 0, 0, *lo, *hi, 0, nfaces, 0, len(brushes))
+    vertices, triangles, faces, bounds = build_surfaces(brushes)
+    nfaces = len(bounds)
+    cuts, nodes, rooms = build_tree(nplanes)
+    planes += b"".join(struct.pack("<4f", *plane) for plane in cuts)
+    edges = -size, *CUTS, size
+    leafs, leaf_faces = b"", []
+    for column, row in rooms:
+        # What is in the closed room is only drawn because its neighbour has it too.
+        last = 2 if (column + 1, row) == CLOSED else column
+        room_lo, room_hi = (edges[column], edges[row]), (edges[last + 1], edges[row + 1])
+        inside = [face for face, (face_lo, face_hi) in enumerate(bounds)
+                  if all(face_lo[i] <= room_hi[i] and face_hi[i] >= room_lo[i] for i in range(2))]
+        leafs += struct.pack("<12i", -1 if (column, row) == CLOSED else 0, 0, *lo, *hi,
+                             len(leaf_faces), len(inside), 0, len(brushes))
+        leaf_faces += inside
     lumps = [
         b'{\n"classname" "worldspawn"\n}\n\0',
         struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
         + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1),
         planes,
-        struct.pack("<9i", 0, -1, -2, *lo, *hi),
-        leaf + leaf,
-        struct.pack(f"<{nfaces}i", *range(nfaces)),
+        b"".join(struct.pack("<9i", *node, *lo, *hi) for node in nodes),
+        leafs,
+        struct.pack(f"<{len(leaf_faces)}i", *leaf_faces),
         leaf_brushes,
         struct.pack("<6f4i", *lo, *hi, 0, nfaces, 0, len(brushes)),
         brush_lump,
@@ -166,6 +211,87 @@ def build_map():
         header += struct.pack("<2i", offset + len(body), len(lump))
         body += lump + b"\0" * (-len(lump) % 4)
     return header.ljust(offset, b"\0") + body
+
+
+# --- model -------------------------------------------------------------------
+
+BONES, BONE_LENGTH = 4, 40.0
+
+
+def quaternion(axis, angle):
+    half = math.radians(angle) / 2
+    return [math.sin(half) * x for x in axis] + [math.cos(half)]
+
+
+def build_model():
+    """An Inter-Quake Model of a worm along the x axis: a tube with a bone in each
+    fourth of it, and one frame for each of three poses."""
+    sides, rings, radius = 8, 17, 14.0
+    positions, texcoords, normals, tangents, indexes, weights = (b"" for _ in range(6))
+    for ring in range(rings):
+        along = ring / (rings - 1) * BONES
+        bone = min(int(along), BONES - 1)
+        # Next to a joint, vertices follow the two bones there, and the first bone too.
+        part = along - bone
+        if bone > 0 and part < 0.5:
+            follow, share = (bone, bone - 1, 0, 0), (140, 85, 30, 0)
+        else:
+            follow, share = (bone, 0, 0, 0), (255, 0, 0, 0)
+        for side in range(sides):
+            angle = 2 * math.pi * side / (sides - 1)
+            y, z = math.cos(angle), math.sin(angle)
+            positions += struct.pack("<3f", along * BONE_LENGTH, radius * y, radius * z)
+            texcoords += struct.pack("<2f", along / 2, side / (sides - 1))
+            normals += struct.pack("<3f", 0, y, z)
+            tangents += struct.pack("<4f", 1, 0, 0, 1)
+            indexes += bytes(follow)
+            weights += bytes(share)
+    triangles = []
+    for ring in range(rings - 1):
+        for side in range(sides - 1):
+            a = ring * sides + side
+            triangles += [a, a + 1, a + sides, a + 1, a + sides + 1, a + sides]
+
+    text = b"\0body\0worm\0bone\0pose\0"
+    names = {name: text.index(b"\0" + name + b"\0") + 1 for name in (b"body", b"worm", b"bone", b"pose")}
+    joints, poses, frames, anims = (b"" for _ in range(4))
+    # Seven channels for each bone, position and rotation, packed into 16 bits each.
+    low = [-50.0] * 3 + [-1.0] * 4
+    step = [-2 * x / 65535 for x in low]
+    for bone in range(BONES):
+        origin = (BONE_LENGTH if bone else 0.0, 0.0, 0.0)
+        joints += struct.pack("<Ii3f4f3f", names[b"bone"], bone - 1, *origin, 0, 0, 0, 1, 1, 1, 1)
+        poses += struct.pack("<iI10f10f", bone - 1, 0x7f, *low, 1, 1, 1, *step, 0, 0, 0)
+    turns = ((0, 0, 1), 0), ((0, 0, 1), 35), ((0.6, 0.8, 0), -50)
+    for frame, turn in enumerate(turns):
+        anims += struct.pack("<3IfI", names[b"pose"], frame, 1, 10, 1)
+        for bone in range(BONES):
+            channels = [BONE_LENGTH if bone else 0.0, 0.0, 0.0] + quaternion(*turn)
+            frames += struct.pack("<7H", *(round((x - a) / b) for x, a, b in zip(channels, low, step)))
+
+    header_size, count = 16 + 27 * 4, rings * sides
+    body = b""
+
+    def add(data):
+        nonlocal body
+        offset = header_size + len(body)
+        body += data + b"\0" * (-len(data) % 4)
+        return offset
+
+    arrays = b"".join(
+        struct.pack("<5I", kind, 0, form, size, add(data)) for kind, form, size, data in (
+            (0, 7, 3, positions), (1, 7, 2, texcoords), (2, 7, 3, normals), (3, 7, 4, tangents),
+            (4, 1, 4, indexes), (5, 1, 4, weights)))  # 7 is IQM_FLOAT and 1 is IQM_UBYTE
+    fields = [
+        len(text), add(text),
+        1, add(struct.pack("<6I", names[b"body"], names[b"worm"], 0, count, 0, len(triangles) // 3)),
+        6, count, add(arrays),
+        len(triangles) // 3, add(struct.pack(f"<{len(triangles)}I", *triangles)), 0,
+        BONES, add(joints), BONES, add(poses), len(turns), add(anims),
+        len(turns), 7 * BONES, add(frames), 0,
+        0, 0, 0, 0,
+    ]
+    return struct.pack("<16s3I24I", b"INTERQUAKEMODEL\0", 2, header_size + len(body), 0, *fields) + body
 
 
 # --- rcon --------------------------------------------------------------------
@@ -223,12 +349,25 @@ def run(binary, gamedir, client):
     if client:
         # Nothing on screen but the world, at a size that renders quickly in software.
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
+                    "+r_glsl_skeletal", "0",  # animate models here, not in a shader
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
+                    # Random textures and shapes have to come out the same each time.
+                    "+sv_random_seed", "1",
+                    "+r_cullentities_trace", "0", "+sv_cullentities_trace_prediction", "0",
+                    "+r_shadow_culllights_trace", "0",
+                    # An explosion whose shell stays as it is, and nothing else of it.
+                    "+cl_particles_explosions_shell", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_shadow_realtime_dlight", "0", "+r_explosionclip", "0",
+                    "+cl_explosions_lifetime", "1000", "+cl_explosions_alpha_start", "1", "+cl_explosions_alpha_end", "1",
+                    "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
                     # Light the world with shadows, and report how they were found.
-                    "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1"]
+                    # smoke.qc switches from the shadow volume tree to portals for the second screenshot.
+                    "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1",
+                    "+mod_bsp_portalize", "1", "+r_shadow_realtime_world_compileportalculling", "0"]
     else:
         command += ["+host_maxwait", "0"]
     command += ["+map", "smoke"]
+    if client:
+        command += ["+r_restart"]  # makes the textures again, now that the random sequence is known
     with log.open("wb") as out:
         engine = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir)
 
@@ -274,9 +413,12 @@ def run(binary, gamedir, client):
     return lines
 
 
-def read_screenshot(gamedir):
+SCREENSHOTS = "smoke", "portals"
+
+
+def read_screenshot(gamedir, name):
     """Width, height and pixels of the uncompressed TGA that the client wrote."""
-    files = list(gamedir.rglob("smoke.tga"))
+    files = list(gamedir.rglob(name + ".tga"))
     if len(files) != 1:
         raise SystemExit(f"expected one screenshot, found {files}")
     data = files[0].read_bytes()
@@ -304,10 +446,18 @@ def write_data(root):
     game = root / "id1"
     (game / "maps").mkdir(parents=True)
     (game / "maps" / "smoke.bsp").write_bytes(build_map())
+    (game / "progs").mkdir()
+    (game / "progs" / "worm.iqm").write_bytes(build_model())
     # Larger lights would need more nodes than the engine first allocates. It then
     # tries again without any occluders, because of a bug in gl_rsurf.c.
     # x y z radius red green blue style
     (game / "maps" / "smoke.rtlights").write_text("-420 -300 200 170 2 2 2 0\n300 100 0 130 2 1 0.4 0\n")
+    # Bends the normals of the curved surface by noise that doesn't change over time,
+    # and draws a reflection to show them.
+    (game / "scripts").mkdir()
+    (game / "scripts" / "smoke.shader").write_text(
+        "textures/smoke/curve\n{\n\tdeformVertexes normal 0.8 0\n"
+        "\t{\n\t\tmap textures/smoke/curve\n\t\ttcGen environment\n\t}\n}\n")
     (game / "quake.rc").write_text("stuffcmds\n")
     shutil.copy(HERE / "smoke.qc", root / "smoke.qc")
     (root / "progs.src").write_text("id1/progs.dat\nsmoke.qc\n")
@@ -348,29 +498,29 @@ def main():
             print(f"{binary}: ok, {len(lines)} lines, traces hit {hits['wall']} brushes and {hits['curve']} curves")
             if not all(hits.values()):
                 raise SystemExit(f"{binary}: the traces missed a kind of surface")
-            image = None
-            if args.client:
-                image = read_screenshot(root)
+            images = [read_screenshot(root, name) for name in SCREENSHOTS] if args.client else []
+            for name, image in zip(SCREENSHOTS, images):
                 colours = len(set(image[2]))
                 print(f"{binary}: rendered {image[0]}x{image[1]} pixels in {colours} colours")
                 if colours < 50:
                     raise SystemExit(f"{binary}: the screenshot is nearly blank")
                 if args.screenshots:
                     args.screenshots.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(next(root.rglob("smoke.tga")), args.screenshots / f"{index}.tga")
-            results.append((lines, image))
+                    shutil.copy(next(root.rglob(name + ".tga")), args.screenshots / f"{name}-{index}.tga")
+            results.append((lines, images))
 
     if len(results) == 2:
-        (a, image_a), (b, image_b) = results
+        (a, images_a), (b, images_b) = results
         for x, y in zip(a, b):
             if x != y:
                 raise SystemExit(f"first difference:\n  reference: {x}\n  candidate: {y}")
         if len(a) != len(b):
             raise SystemExit(f"different line counts: {len(a)} and {len(b)}")
-        if image_a != image_b:
-            different = sum(x != y for x, y in zip(image_a[2], image_b[2]))
-            raise SystemExit(f"the screenshots differ in {different} pixels")
-        print(f"identical: {len(a)} lines" + (" and the screenshot" if args.client else ""))
+        for name, image_a, image_b in zip(SCREENSHOTS, images_a, images_b):
+            if image_a != image_b:
+                different = sum(x != y for x, y in zip(image_a[2], image_b[2]))
+                raise SystemExit(f"the screenshots {name}.tga differ in {different} pixels")
+        print(f"identical: {len(a)} lines" + (f" and {len(images_a)} screenshots" if args.client else ""))
 
 
 if __name__ == "__main__":

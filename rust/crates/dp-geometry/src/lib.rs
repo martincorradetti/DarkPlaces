@@ -9,4 +9,5 @@
 pub mod bih;
 pub mod patch;
 pub mod polygon;
+pub mod portals;
 pub mod shadow;

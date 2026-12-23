@@ -15,11 +15,84 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "com_ents.c",
+        &[
+            "EntityFrame_AllocDatabase",
+            "EntityFrame_FreeDatabase",
+            "EntityFrame_ClearDatabase",
+            "EntityFrame_Clear",
+            "EntityFrame_AckFrame",
+            "EntityFrame_FetchFrame",
+        ],
+    ),
+    (
+        "com_ents4.c",
+        &[
+            "EntityFrame4_AllocDatabase",
+            "EntityFrame4_FreeDatabase",
+            "EntityFrame4_ResetDatabase",
+            "EntityFrame4_GetReferenceEntity",
+            "EntityFrame4_AddCommitEntity",
+            "EntityFrame4_AckFrame",
+        ],
+    ),
+    (
         "com_infostring.c",
         &[
             "InfoString_GetValue",
             "InfoString_SetValue",
             "InfoString_Print",
+        ],
+    ),
+    (
+        "com_msg.c",
+        &[
+            "BuffBigFloat",
+            "BuffBigLong",
+            "BuffBigShort",
+            "StoreBigLong",
+            "StoreBigShort",
+            "BuffLittleFloat",
+            "BuffLittleLong",
+            "BuffLittleShort",
+            "StoreLittleLong",
+            "StoreLittleShort",
+            "MSG_WriteChar",
+            "MSG_WriteByte",
+            "MSG_WriteShort",
+            "MSG_WriteLong",
+            "MSG_WriteFloat",
+            "MSG_WriteString",
+            "MSG_WriteUnterminatedString",
+            "MSG_WriteCoord13i",
+            "MSG_WriteCoord16i",
+            "MSG_WriteCoord32f",
+            "MSG_WriteCoord",
+            "MSG_WriteVector",
+            "MSG_WriteAngle8i",
+            "MSG_WriteAngle16i",
+            "MSG_WriteAngle32f",
+            "MSG_WriteAngle",
+            "MSG_InitReadBuffer",
+            "MSG_BeginReading",
+            "MSG_ReadLittleShort",
+            "MSG_ReadLittleLong",
+            "MSG_ReadLittleFloat",
+            "MSG_ReadBigShort",
+            "MSG_ReadBigLong",
+            "MSG_ReadBigFloat",
+            "MSG_ReadString",
+            "MSG_ReadString_len",
+            "MSG_ReadBytes",
+            "MSG_ReadCoord13i",
+            "MSG_ReadCoord16i",
+            "MSG_ReadCoord32f",
+            "MSG_ReadCoord",
+            "MSG_ReadVector",
+            "MSG_ReadAngle8i",
+            "MSG_ReadAngle16i",
+            "MSG_ReadAngle32f",
+            "MSG_ReadAngle",
         ],
     ),
     (
@@ -33,10 +106,122 @@ const FILES: &[(&str, &[&str])] = &[
             "Q3PatchAdjustTesselation",
         ],
     ),
+    (
+        "filematch.c",
+        &[
+            "matchpattern",
+            "matchpattern_with_separator",
+            "stringlistinit",
+            "stringlistfreecontents",
+            "stringlistappend",
+            "stringlistsort",
+            "listdirectory",
+        ],
+    ),
+    (
+        "fractalnoise.c",
+        &["fractalnoise", "fractalnoisequick", "noise4f"],
+    ),
     ("hmac.c", &["hmac"]),
+    (
+        "mathlib.c",
+        &[
+            "VectorVectors",
+            "CeilPowerOf2",
+            "PlaneClassify",
+            "BoxOnPlaneSide",
+            "AngleVectors",
+            "AngleVectorsFLU",
+            "AngleVectorsDuke3DFLU",
+            "AnglesFromVectors",
+            "VectorNormalizeLength",
+            "R_ConcatTransforms",
+            "Mathlib_Init",
+            "Matrix4x4_Print",
+            "Math_atov",
+            "BoxFromPoints",
+            "LoopingFrameNumberFromDouble",
+            "Math_RandomSeed_FromInts",
+            "Math_randomf",
+            "Math_crandomf",
+            "vec3_origin",
+            "ixtable",
+            "m_bytenormals",
+        ],
+    ),
+    (
+        "matrixlib.c",
+        &[
+            "identitymatrix",
+            "Matrix4x4_Abs",
+            "Matrix4x4_Accumulate",
+            "Matrix4x4_AdjustOrigin",
+            "Matrix4x4_Blend",
+            "Matrix4x4_Clear",
+            "Matrix4x4_Concat",
+            "Matrix4x4_ConcatRotate",
+            "Matrix4x4_ConcatScale",
+            "Matrix4x4_ConcatScale3",
+            "Matrix4x4_ConcatTranslate",
+            "Matrix4x4_Copy",
+            "Matrix4x4_CopyRotateOnly",
+            "Matrix4x4_CopyTranslateOnly",
+            "Matrix4x4_CreateFromQuakeEntity",
+            "Matrix4x4_CreateIdentity",
+            "Matrix4x4_CreateRotate",
+            "Matrix4x4_CreateScale",
+            "Matrix4x4_CreateScale3",
+            "Matrix4x4_CreateTranslate",
+            "Matrix4x4_FromArray12FloatD3D",
+            "Matrix4x4_FromArray12FloatGL",
+            "Matrix4x4_FromArrayDoubleD3D",
+            "Matrix4x4_FromArrayDoubleGL",
+            "Matrix4x4_FromArrayFloatD3D",
+            "Matrix4x4_FromArrayFloatGL",
+            "Matrix4x4_FromBonePose7s",
+            "Matrix4x4_FromDoom3Joint",
+            "Matrix4x4_FromOriginQuat",
+            "Matrix4x4_FromVectors",
+            "Matrix4x4_Interpolate",
+            "Matrix4x4_Invert_Full",
+            "Matrix4x4_Invert_Simple",
+            "Matrix4x4_Normalize",
+            "Matrix4x4_Normalize3",
+            "Matrix4x4_OriginFromMatrix",
+            "Matrix4x4_QuakeToDuke3D",
+            "Matrix4x4_Reflect",
+            "Matrix4x4_Scale",
+            "Matrix4x4_ScaleFromMatrix",
+            "Matrix4x4_SetOrigin",
+            "Matrix4x4_SimpleUntransform",
+            "Matrix4x4_ToArray12FloatD3D",
+            "Matrix4x4_ToArray12FloatGL",
+            "Matrix4x4_ToArrayDoubleD3D",
+            "Matrix4x4_ToArrayDoubleGL",
+            "Matrix4x4_ToArrayFloatD3D",
+            "Matrix4x4_ToArrayFloatGL",
+            "Matrix4x4_ToBonePose7s",
+            "Matrix4x4_ToOrigin3Quat4Float",
+            "Matrix4x4_ToVectors",
+            "Matrix4x4_Transform",
+            "Matrix4x4_Transform3x3",
+            "Matrix4x4_Transform4",
+            "Matrix4x4_TransformPositivePlane",
+            "Matrix4x4_TransformStandardPlane",
+            "Matrix4x4_Transpose",
+        ],
+    ),
     (
         "mdfour.c",
         &["mdfour", "Com_BlockChecksum", "Com_BlockFullChecksum"],
+    ),
+    (
+        "mod_skeletal_animatevertices_generic.c",
+        &["Mod_Skeletal_AnimateVertices_Generic"],
+    ),
+    (
+        "mod_skeletal_animatevertices_sse.c",
+        &["Mod_Skeletal_AnimateVertices_SSE"],
     ),
     (
         "polygon.c",
@@ -49,7 +234,61 @@ const FILES: &[(&str, &[&str])] = &[
             "PolygonD_Divide",
         ],
     ),
+    (
+        "portals.c",
+        &[
+            "Portal_CheckPolygon",
+            "Portal_CheckBox",
+            "Portal_Visibility",
+        ],
+    ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
+    (
+        "utf8lib.c",
+        &[
+            "utf8_enable",
+            "u8_quake2utf8map",
+            "u8_Init",
+            "u8_strlen",
+            "u8_strnlen",
+            "u8_bytelen",
+            "u8_byteofs",
+            "u8_charidx",
+            "u8_prevbyte",
+            "u8_getchar_utf8_enabled",
+            "u8_getnchar_utf8_enabled",
+            "u8_fromchar",
+            "u8_encodech",
+            "u8_COM_StringLengthNoColors",
+            "u8_strpad",
+            "u8_strpad_colorcodes",
+            "u8_toupper",
+            "u8_tolower",
+            "towtf8",
+            "fromwtf8",
+            "wstrlen",
+        ],
+    ),
+];
+
+/// Parts of files that the C code needs, when the rest of the file would need half
+/// of the engine: from the first text up to the next occurrence of the second.
+const PARTS: &[(&str, &str, &str)] = &[
+    ("protocol.c", "entity_state_t defaultstate", "\n};\n"),
+    ("common.c", "void SZ_Clear (sizebuf_t *buf)\n", "\n}\n"),
+    ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
+    ("common.c", "void SZ_Write (", "\n}\n"),
+    ("common.c", "size_t\nCOM_StringLengthNoColors(", "\n}\n"),
+    (
+        "model_alias.c",
+        "cvar_t r_skeletal_debugbone =",
+        "\"r_skeletal_debugtranslatez\", \"1\", \"development cvar for testing skeletal model code\"};\n",
+    ),
+    (
+        "model_alias.c",
+        "void Mod_Skeletal_BuildTransforms(",
+        "\n}\n",
+    ),
 ];
 
 fn main() {
@@ -77,6 +316,21 @@ fn main() {
     println!("cargo::rerun-if-changed={services}");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
+
+    // `engine.c` includes these. In a file of their own, the linker wouldn't find
+    // them either.
+    let mut parts = String::new();
+    for (file, start, end) in PARTS {
+        let path = engine.join(file);
+        println!("cargo::rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let (_, rest) = text.split_once(start).expect("the start of a part");
+        let (part, _) = rest.split_once(end).expect("the end of a part");
+        parts += &[start, part, end].concat();
+    }
+    let out = std::env::var("OUT_DIR").unwrap();
+    std::fs::write(Path::new(&out).join("parts.h"), parts).unwrap();
+    build.include(out);
 
     for (file, symbols) in FILES {
         let path = engine.join(file);
