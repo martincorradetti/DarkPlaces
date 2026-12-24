@@ -76,6 +76,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [93](#93) | `loadsky` with a wrong name | `r_sky.c` | It says that the sky is set | By reading | Same as C |
 | [94](#94) | `r_speeds_graph 1` | `gl_draw.c`, `r_stats.c` | Flat parts are invisible | Reproduced | Same as C |
 | [95](#95) | Extreme settings of the graph | `r_stats.c` | No lines, or a place outside of the screen | By reading | Same as C |
+| [103](#103) | `playvideo` | `cl_video.c` | A checkerboard instead of the picture | Reproduced | Not migrated |
+| [104](#104) | The end of a video | `dpvsimpledecode.c` | Another sound can stop | By reading | Same as C |
+| [105](#105) | Incomplete videos | `dpvsimpledecode.c` | No error | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -676,6 +679,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `r_stats.c`. `r_speeds_graph_maxtimedelta 0` divides by 0 (line 488), and a graph that is wider than the screen begins to the left of it (line 430).
 - **Reproduce:** set `r_speeds_graph 1`, and one of these. Not tried.
 - **Solution:** at least 1 for the first one, and at least 0 for the start.
+- **In Rust:** the same as in C.
+
+## 103
+
+**Videos are played without their picture**
+
+- **Location:** `cl_video.c`, `LinkVideoTexture`. It calls `Draw_NewPic` without pixels, and then `R_SkinFrame_LoadInternalBGRA` (`gl_rmain.c`, line 2574) doesn't make a texture that could be updated.
+- **Reproduce:** put any DPV file into `video/x.dpv` and enter `playvideo x`. Its sound is played, but a checkerboard is shown. Seen in screenshots.
+- **Solution:** give `video->imagedata` to `Draw_NewPic`. It is already there and cleared.
+- **In Rust:** not migrated. `dpvsimpledecode.c` only makes the picture.
+
+## 104
+
+**Closing a video can stop another sound**
+
+- **Location:** `dpvsimpledecode.c`, `dpvsimpledecode_close`. It stops the channel in which the sound of the video began. If that sound has ended, the channel can play something else by now.
+- **Reproduce:** close a video whose sound is much shorter than its picture while many sounds play. Not tried.
+- **Solution:** check that the channel still has the same sound.
+- **In Rust:** the same as in C.
+
+## 105
+
+**Incomplete videos give no error**
+
+- **Location:** `dpvsimpledecode.c`. The result of `hz_bitstream_read_blocks_read` isn't used, so what is missing in a frame doesn't change the picture, and nobody is told.
+- **Reproduce:** cut off the end of a DPV file and play it. Compared in a test.
+- **Solution:** use the result.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

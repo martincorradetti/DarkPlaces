@@ -282,7 +282,7 @@ fn sound_matches() {
                 }
                 kind => {
                     let more = if kind == 11 { rng.below(6) as u32 } else { 0 };
-                    // Less than the ring has space for.
+                    // Up to half a second.
                     Action::Play(rng.below(capacity as usize - 6) as u32, more)
                 }
             })

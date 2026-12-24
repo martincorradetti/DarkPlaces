@@ -39,7 +39,6 @@ OBJ_COMMON= \
 	csprogs.o \
 	cvar.o \
 	difftest.o \
-	dpvsimpledecode.o \
 	fs.o \
 	ft2.o \
 	gl_backend.o \

@@ -192,6 +192,19 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "dpvsimpledecode.c",
+        &[
+            "dpvsimpledecode_open",
+            "dpvsimpledecode_close",
+            "dpvsimpledecode_error",
+            "dpvsimpledecode_getwidth",
+            "dpvsimpledecode_getheight",
+            "dpvsimpledecode_getframerate",
+            "dpvsimpledecode_getaspectratio",
+            "dpvsimpledecode_video",
+        ],
+    ),
+    (
         "filematch.c",
         &[
             "matchpattern",

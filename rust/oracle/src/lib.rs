@@ -559,6 +559,98 @@ pub mod curves {
     }
 }
 
+/// `dpvsimpledecode.c`, and videos to test it with.
+pub mod dpvsimpledecode {
+    use super::*;
+    use dp_ffi::dpvsimpledecode::Video;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_dpvsimpledecode_open(
+            video: *mut Video,
+            filename: *mut c_char,
+            errorstring: *mut *const c_char,
+        ) -> *mut c_void;
+        pub fn oracle_video_layout(out: *mut c_int) -> c_int;
+        /// The channel for the sound of a video. -1 if it can't be played, and -2 if there
+        /// is none.
+        pub fn oracle_set_video_channel(channel: c_int);
+    }
+
+    /// The header of a file. The frame rate is in 1/65536 frames per second.
+    pub fn header(width: u16, height: u16, rate: u32) -> Vec<u8> {
+        let size = [width.to_be_bytes(), height.to_be_bytes()].concat();
+        [b"DPVideo\0\0\x01", &size[..], &rate.to_be_bytes(), &[0; 4]].concat()
+    }
+
+    /// The header of a frame, and what follows it.
+    pub fn frame(data: &[u8]) -> Vec<u8> {
+        [b"VID0", &(data.len() as u32).to_be_bytes(), data].concat()
+    }
+
+    /// Writes bits, from the highest one of each byte.
+    #[derive(Debug, Default)]
+    pub struct Bits {
+        /// The complete bytes.
+        pub bytes: Vec<u8>,
+        store: u64,
+        count: u32,
+    }
+
+    impl Bits {
+        /// Adds the lowest bits of a number.
+        pub fn put(&mut self, value: u32, count: u32) {
+            self.store = self.store << count | u64::from(value) & ((1 << count) - 1);
+            self.count += count;
+            while self.count >= 8 {
+                self.count -= 8;
+                self.bytes.push((self.store >> self.count) as u8);
+            }
+        }
+
+        /// Fills the last byte with zeros.
+        pub fn finish(mut self) -> Vec<u8> {
+            self.put(0, (8 - self.count) % 8);
+            self.bytes
+        }
+    }
+
+    /// Changes some blocks of a picture. Returns the data of the frame for that. `change` is
+    /// how likely it is, from 0 to 1. `most` is for the number of colors in a block: 0 for 1
+    /// color, up to 7 for 128.
+    pub fn change_picture(
+        rng: &mut Rng,
+        picture: &mut [u32],
+        width: usize,
+        change: f64,
+        most: u32,
+    ) -> Vec<u8> {
+        let mut bits = Bits::default();
+        for rows in picture.chunks_mut(width * 8) {
+            for left in (0..width).step_by(8) {
+                let does_change = rng.signed().abs() < change;
+                bits.put(does_change.into(), 1);
+                if !does_change {
+                    continue;
+                }
+                let size = rng.below(most as usize + 1) as u32;
+                bits.put(size, 3);
+                let colors: Vec<_> = (0..1 << size).map(|_| rng.bits() as u32 >> 8).collect();
+                for &color in &colors {
+                    bits.put(color, 24);
+                }
+                for row in rows.chunks_mut(width) {
+                    for pixel in &mut row[left..width.min(left + 8)] {
+                        let number = rng.below(colors.len());
+                        *pixel = colors[number];
+                        bits.put(number as u32, size);
+                    }
+                }
+            }
+        }
+        bits.finish()
+    }
+}
+
 /// `filematch.c`
 pub mod filematch {
     use super::*;

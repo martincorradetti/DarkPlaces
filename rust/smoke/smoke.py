@@ -23,10 +23,11 @@ over the network with an HMAC-MD4 signed rcon command and a wrongly signed one.
 With --client they are SDL clients, which host the map, join it and render it.
 The ball is left out of that comparison because its path depends on the frame
 rate, and screenshots are compared instead, pixel for pixel. Then the client runs
-twice more to play sounds: once it records them in a video, and once SDL's disk driver
-mixes them in a thread and writes them to a file. Last, it joins a small QuakeWorld
-server that is a part of this script, because the engine can't host one. The client needs a
-display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
+twice more to play sounds: once it records them in a video, with that of a video which it
+plays, and once SDL's disk driver mixes them in a thread and writes them to a file. Last,
+it joins a small QuakeWorld server that is a part of this script, because the engine can't
+host one. The client needs a display with OpenGL 3.2 or newer. Mesa's software renderer in
+Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
 
@@ -515,6 +516,31 @@ def build_sounds():
     }
 
 
+def build_video():
+    """A DPV file that is over so soon that the client always reads all of it for its next frame,
+    however fast it is. The frames change blocks of all kinds. The engine reads them, but because
+    of a bug (see KNOWN_BUGS.md) it doesn't show them."""
+    rng = random.Random(500)
+    width, height, frames, rate = 62, 45, 8, 60000
+    data = [b"DPVideo\0\0\1", struct.pack(">2H2I", width, height, rate << 16, 0)]
+    for number in range(frames):
+        bits = ""
+        for y in range(0, height, 8):
+            for x in range(0, width, 8):
+                if number and rng.random() < 0.6:
+                    bits += "0"
+                    continue
+                size = rng.randrange(8)
+                bits += f"1{size:03b}" + "".join(f"{rng.getrandbits(24):024b}" for _ in range(1 << size))
+                if size:
+                    pixels = min(8, width - x) * min(8, height - y)
+                    bits += "".join(f"{rng.getrandbits(size):0{size}b}" for _ in range(pixels))
+        bits += "0" * (-len(bits) % 8)
+        frame = int(bits, 2).to_bytes(len(bits) // 8, "big")
+        data.append(b"VID0" + struct.pack(">I", len(frame)) + frame)
+    return b"".join(data)
+
+
 # Runs in the client, in a map full of water. While it records a video, each frame of the
 # game is a frame of the video, however long it takes. So the sound doesn't depend on the
 # speed of the machine.
@@ -543,6 +569,9 @@ wait
 play2 smoke/cut smoke/short smoke/empty smoke/head smoke/float smoke/many smoke/text smoke/missing smoke/outside
 wait; wait
 soundlist
+stopsound
+playvideo smoke
+wait; wait; wait; wait; wait; wait
 echo SOUND done
 cl_capturevideo 0
 wait
@@ -1061,6 +1090,10 @@ def write_data(root):
     # Found last, because it isn't in the folder for sounds.
     (game / "smoke").mkdir()
     (game / "smoke" / "outside.wav").write_bytes(build_wave(random.Random(8000), 8000, 1, 16, 8000))
+    # Its sound is longer, but stops with the video.
+    (game / "video").mkdir()
+    (game / "video" / "smoke.dpv").write_bytes(build_video())
+    (game / "video" / "smoke.wav").write_bytes(build_wave(random.Random(22050), 22050, 1, 16, 4 * 22050))
     (game / "sound.cfg").write_text(SOUND_SCRIPT)
     (game / "thread.cfg").write_text(THREAD_SCRIPT)
     (game / "progs").mkdir()

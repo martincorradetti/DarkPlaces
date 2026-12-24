@@ -25,7 +25,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, the characters of Windows, and the games that the engine knows by name. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, the updates of Quake's and DarkPlaces' protocols, and the entities that games send to client programs. No `unsafe`. Needs `dp-math`, for bones. |
-| `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD), sprites. No `unsafe`, no dependencies. |
+| `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD), sprites, videos. No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |

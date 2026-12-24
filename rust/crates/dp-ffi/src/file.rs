@@ -100,11 +100,16 @@ impl OpenFile {
         unsafe { FS_Seek(self.0.as_ptr(), position, SEEK_SET) == 0 }
     }
 
-    /// Fills a buffer from the file. Returns whether there was enough.
-    pub fn read_exact(&mut self, buffer: &mut [u8]) -> bool {
+    /// Fills a buffer from the file, or the start of it. Returns how much there was.
+    pub fn read(&mut self, buffer: &mut [u8]) -> usize {
         // SAFETY: the file is open, and the buffer has this size.
         let read = unsafe { FS_Read(self.0.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len()) };
-        usize::try_from(read) == Ok(buffer.len())
+        usize::try_from(read).map_or(0, |read| read.min(buffer.len()))
+    }
+
+    /// Fills a buffer from the file. Returns whether there was enough.
+    pub fn read_exact(&mut self, buffer: &mut [u8]) -> bool {
+        self.read(buffer) == buffer.len()
     }
 
     /// The size of the whole file.

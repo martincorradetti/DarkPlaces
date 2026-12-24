@@ -9,6 +9,7 @@
 #include "image.h"
 #include "meshqueue.h"
 #include "snd_main.h"
+#include "cl_video.h"
 #include <ctype.h>
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
@@ -875,6 +876,11 @@ void oracle_set_underwater(qbool underwater, double frametime)
 
 void S_StopChannel(unsigned int channel_ind, qbool lockmutex, qbool freesfx)
 {
+	if (lockmutex && freesfx) // from dpvsimpledecode.c
+	{
+		Con_Printf("stop channel %u\n", channel_ind);
+		return;
+	}
 	if (lockmutex || freesfx || stopped >= 64)
 		abort();
 	stopped_channels[stopped++] = channel_ind;
@@ -2962,4 +2968,46 @@ float DrawQ_String(float x, float y, const char *text, size_t maxlen, float scal
 	Con_Printf("forced %i, text \"%.*s\", %i %i %i %i, ", r_draw2d_force, maxlen ? (int)maxlen : (int)strlen(text), text, maxlen != 0, outcolor != NULL, ignorecolorcodes, fnt == &font);
 	print_floats("at", values, 9);
 	return 0;
+}
+
+// For dpvsimpledecode.c.
+
+static _Thread_local int video_channel; // for its sound, or -2 if there is none
+
+void oracle_set_video_channel(int channel)
+{
+	video_channel = channel;
+}
+
+int oracle_video_layout(int *out)
+{
+	const int layout[] =
+	{
+		sizeof(clvideo_t), offsetof(clvideo_t, state), offsetof(clvideo_t, stream), offsetof(clvideo_t, starttime),
+		offsetof(clvideo_t, framenum), offsetof(clvideo_t, framerate), offsetof(clvideo_t, imagedata), offsetof(clvideo_t, cachepic),
+		offsetof(clvideo_t, name), offsetof(clvideo_t, width), offsetof(clvideo_t, height), offsetof(clvideo_t, close),
+		offsetof(clvideo_t, getwidth), offsetof(clvideo_t, getheight), offsetof(clvideo_t, getframerate),
+		offsetof(clvideo_t, getaspectratio), offsetof(clvideo_t, decodeframe), offsetof(clvideo_t, lasttime),
+		offsetof(clvideo_t, suspended), offsetof(clvideo_t, filename), sizeof(((clvideo_t *)NULL)->filename),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+sfx_t *S_PrecacheSound(const char *name, qbool complain, qbool levelsound)
+{
+	static sfx_t sound;
+
+	Con_Printf("sound %s, %i %i\n", name, complain, levelsound);
+	return video_channel == -2 ? NULL : &sound;
+}
+
+int S_StartSound(int entnum, int entchannel, sfx_t *sfx, vec3_t origin, float fvol, float attenuation)
+{
+	float values[] = {origin[0], origin[1], origin[2], fvol, attenuation};
+
+	Con_Printf("start %i %i, ", entnum, entchannel);
+	print_floats("at", values, 5);
+	return video_channel;
 }

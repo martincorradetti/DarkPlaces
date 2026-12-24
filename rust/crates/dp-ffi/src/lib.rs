@@ -44,7 +44,9 @@ pub mod curves;
 pub mod database;
 #[cfg(any(feature = "cl_ents4", feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
-#[cfg(any(feature = "palette", feature = "wad"))]
+#[cfg(feature = "dpvsimpledecode")]
+pub mod dpvsimpledecode;
+#[cfg(any(feature = "dpvsimpledecode", feature = "palette", feature = "wad"))]
 mod file;
 #[cfg(feature = "filematch")]
 pub mod filematch;
