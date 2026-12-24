@@ -14,6 +14,7 @@
 #include <ctype.h>
 #ifndef WIN32
 #include <dlfcn.h>
+#include <sched.h>
 #endif
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
@@ -3223,7 +3224,11 @@ SDL_bool SDL_AtomicTryLock(SDL_SpinLock *lock)
 void SDL_AtomicLock(SDL_SpinLock *lock)
 {
 	while (!SDL_AtomicTryLock(lock))
-		;
+	{
+#ifndef WIN32
+		sched_yield(); // SDL lets other threads run, too
+#endif
+	}
 }
 
 void SDL_AtomicUnlock(SDL_SpinLock *lock)

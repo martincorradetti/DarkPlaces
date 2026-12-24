@@ -9,7 +9,6 @@
 
 use core::cell::UnsafeCell;
 use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
-use core::hint;
 use core::ptr::{self, NonNull};
 use core::sync::atomic::{
     AtomicBool, AtomicI32, AtomicPtr, AtomicUsize,
@@ -218,10 +217,12 @@ unsafe extern "C" fn work(worker: *mut c_void) -> c_int {
                 execute(task);
                 worker.tasks.remove();
             }
-            if worker.quit.load(Acquire) {
+            // With the lock, as in C: SDL lets other threads run while one waits for it.
+            // Otherwise, threads without tasks would slow down everything else if there
+            // are more of them than processors.
+            if WAITING.with(|_| worker.quit.load(Acquire)) {
                 return 0;
             }
-            hint::spin_loop();
         }
     }
 }

@@ -675,6 +675,13 @@ void(entity thing) rearrange =
 		setmodel(thing, ""); // it disappears
 };
 
+// The engine runs several frames of the server for each picture if it is slow, and a system can
+// show pictures later than they are drawn. So wait until some were drawn since the last change.
+void(string name) screenshot =
+{
+	localcmd("wait; wait; wait; wait; screenshot ", name, ".tga\n");
+};
+
 void(float next) begin_round =
 {
 	if (next == 5)
@@ -794,7 +801,7 @@ void() later_round =
 	}
 	// There are several of these for each picture that the client draws.
 	if (shot == 35)
-		localcmd("screenshot ", protocol_name(round), ".tga\n");
+		screenshot(protocol_name(round));
 	if (shot == 50)
 	{
 		localcmd("developer_networkentities 0; sv_cullentities_stats 0\n");
@@ -858,11 +865,11 @@ void() PlayerPostThink =
 	if (shot == 1)
 		centerprint(self, "^1Text ^x0F8on^7 screen");
 	if (shot == 10)
-		localcmd("screenshot smoke.tga\n");
+		screenshot("smoke");
 	if (shot == 12)
 		localcmd("loadsky dawn; r_skeletal_use_sse 0; r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
 	if (shot == 24)
-		localcmd("screenshot portals.tga\n");
+		screenshot("portals");
 	if (shot == 26)
 		localcmd("r_speeds_graph 0\n");
 	if (shot == 36)

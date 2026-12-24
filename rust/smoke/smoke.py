@@ -1027,7 +1027,7 @@ def new_lines(lines):
     return new
 
 
-def run(binary, gamedir, client):
+def run(binary, gamedir, client, threads=0):
     port = free_port()
     log = gamedir / "smoke.log"
     command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(port),
@@ -1100,9 +1100,8 @@ def run(binary, gamedir, client):
     elif client != "thread":
         command += ["+map", "flooded" if client in ("sound", "module") else "smoke"]
     if client is True:
-        # Makes the textures again, now that the random sequence is known. Light that bounces is
-        # calculated by other threads.
-        command += ["+r_restart", "+taskqueue_minthreads", "4"]
+        # Makes the textures again, now that the random sequence is known.
+        command += ["+r_restart", "+taskqueue_minthreads", str(threads)]
     # Only for "thread": the audio library calls the mixer and writes what it gets to a
     # file, faster than it would be played.
     environment = {**os.environ, "SDL_AUDIODRIVER": "disk", "SDL_DISKAUDIOFILE": DISK, "SDL_DISKAUDIODELAY": "2"}
@@ -1440,7 +1439,9 @@ def main():
         for index, binary in enumerate(args.executables):
             root = Path(tmp) / str(index)
             shutil.copytree(data, root)
-            lines = run(binary, root, args.client)
+            # The tasks for light that bounces are done by other threads in the second one, which
+            # has to give the same results.
+            lines = run(binary, root, args.client, threads=4 * index)
             for prefix in EXPECTED + (EXPECTED_FROM_CLIENT if args.client else []):
                 if not any(line.startswith(prefix) for line in lines):
                     raise SystemExit(f"{binary}: no line starts with {prefix!r}, the last ones are:\n" + "\n".join(lines[-60:]))
