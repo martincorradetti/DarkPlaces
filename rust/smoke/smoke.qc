@@ -63,6 +63,8 @@ float(float f) floor = #37;
 float(vector v) vlen = #12;
 string(vector v) vtos = #27;
 void(string command, ...) localcmd = #46;
+vector(vector place) getlight = #92;
+float(vector place, entity e) checkpvs = #240;
 vector(vector direction) vectoangles = #51;
 vector(string s) stov = #117;
 void(vector direction) vectorvectors = #432;
@@ -253,6 +255,22 @@ void() traces =
 		print("SMOKE trace ", sprintf("%d %d %.9g %.9v", trace_allsolid, trace_startsolid, trace_fraction, trace_endpos));
 		print(sprintf(" %.9v %.9g %s\n", trace_plane_normal, trace_plane_dist, trace_dphittexturename));
 	}
+};
+
+// How light it is, and from where things may be visible.
+void() places =
+{
+	local entity thing;
+	float i;
+	thing = spawn();
+	for (i = 0; i < 100; i = i + 1)
+	{
+		setorigin(thing, rndpoint());
+		setsize(thing, '-1 -1 -1' * i, '1 1 1' * i);
+		print("SMOKE place ", sprintf("%.9v ", getlight(rndpoint())));
+		print(sprintf("%.9v ", getlight(rndpoint() * 2)), sprintf("%d\n", checkpvs(rndpoint(), thing)));
+	}
+	remove(thing);
 };
 
 // A second hall: the map itself, turned, as a door would be.
@@ -777,6 +795,7 @@ void() worldspawn =
 	cvar_set("utf8_enable", "0");
 	vectors();
 	traces();
+	places();
 	turned();
 	crowd();
 	monsters();

@@ -144,6 +144,20 @@ void _Mem_Free(void *data, const char *filename, int fileline);
 int oracle_locks(void);
 static void *resize_queue(void *data, size_t size);
 
+// The sizes of the last blocks, for what needs Mem_Size.
+static _Thread_local struct { void *memory; size_t size; } blocks[16];
+static _Thread_local unsigned int block;
+
+size_t oracle_memory_size(void *data)
+{
+	unsigned int i;
+
+	for (i = 1;i <= 16;i++)
+		if (blocks[(block - i) % 16].memory == data)
+			return blocks[(block - i) % 16].size;
+	abort();
+}
+
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
 	// Large blocks are only cleared where something uses them.
@@ -161,6 +175,8 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 	}
 	if (!memory)
 		abort();
+	blocks[block % 16].memory = memory;
+	blocks[block++ % 16].size = size;
 	if (resizes)
 	{
 		if (data)
@@ -475,6 +491,49 @@ size_t oracle_trace_layout(size_t *out)
 		offsetof(model_t, brush.data_collisionvertex3f), offsetof(model_t, brush.data_collisionelement3i),
 		offsetof(model_t, num_textures), offsetof(model_t, data_textures),
 		sizeof(texture_t), offsetof(texture_t, supercontents), offsetof(texture_t, surfaceflags),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For what finds places in a map.
+
+cvar_t mod_q3bsp_tracelineofsight_brushes;
+cvar_t r_novis;
+cvar_t r_trippy;
+float mod_md3_sin[320];
+
+void oracle_place_settings(int novis, int trippy, int brushes)
+{
+	r_novis.integer = novis;
+	r_trippy.integer = trippy;
+	mod_q3bsp_tracelineofsight_brushes.integer = brushes;
+}
+
+// As at the start of the engine.
+void oracle_fill_sine(void)
+{
+	int i;
+
+	for (i = 0;i < 320;i++)
+		mod_md3_sin[i] = sin(i * M_PI * 2.0f / 256.0);
+}
+
+size_t oracle_place_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(model_t, brush.submodel), offsetof(model_t, brush.num_planes), offsetof(model_t, brush.data_planes),
+		offsetof(model_t, brush.num_nodes), offsetof(model_t, brush.data_nodes), offsetof(model_t, brush.num_leafs),
+		offsetof(model_t, brush.data_leafs), offsetof(model_t, brush.num_leafsurfaces), offsetof(model_t, brush.data_leafsurfaces),
+		offsetof(model_t, brush.num_pvsclusters), offsetof(model_t, brush.num_pvsclusterbytes), offsetof(model_t, brush.data_pvsclusters),
+		offsetof(model_t, brushq1), offsetof(model_t, brushq1.hulls), sizeof(hull_t), offsetof(hull_t, firstclipnode),
+		offsetof(model_t, brushq3), offsetof(model_t, brushq3.num_lightgrid), offsetof(model_t, brushq3.data_lightgrid),
+		offsetof(model_t, brushq3.num_lightgrid_isize), offsetof(model_t, brushq3.num_lightgrid_indexfromworld),
+		offsetof(model_t, TraceLine), sizeof(q3dlightgrid_t), offsetof(q3dlightgrid_t, diffusergb),
+		offsetof(q3dlightgrid_t, diffusepitch), offsetof(q3dlightgrid_t, diffuseyaw),
+		offsetof(mleaf_t, ambient_sound_level), offsetof(msurface_t, texture),
 	};
 
 	memcpy(out, layout, sizeof(layout));
@@ -1322,7 +1381,9 @@ void VM_changeyaw(prvm_prog_t *prog)
 
 const char *oracle_forced_game; // null, as in a build without FORCEGAME
 #define FORCEGAME oracle_forced_game
+#define Mem_Size oracle_memory_size
 #include "../../bridge_common.c"
+#undef Mem_Size
 
 cvar_t sv_gameplayfix_nudgeoutofsolid_separation;
 cvar_t cl_gameplayfix_nudgeoutofsolid_separation;

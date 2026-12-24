@@ -119,6 +119,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [166](#166) | A message about broken triangles | `model_shared.c` | Counts the wrong list | By reading | Not migrated |
 | [167](#167) | Traces of a point against surfaces | `model_brush.c` | Use the brushes instead | By reading | Same as C |
 | [169](#169) | QuakeC programs with many texts | `prvm_edict.c` | Use more and more memory | Reproduced in a test | Same as C |
+| [172](#172) | Places near walls | `model_brush.c` | The nearest place outside of a wall is calculated wrongly | By reading | Same as C |
 | [174](#174) | Sounds in client programs | `csprogs.c` | The names of sounds fill the buffer for temporary texts | Compared with C | Same as C |
 
 ## 1
@@ -1107,6 +1108,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `prvm_edict.c`, `PRVM_NewKnownString`. When the lists for texts are full, they are copied to new ones with space for 128 more. The old ones stay in the memory of the program until it ends.
 - **Reproduce:** a program that keeps many texts with `strzone`. With 10,000 texts, about 3.5 MB are lost, and with 100,000 about 350 MB.
 - **Solution:** free the old lists after copying them, and make the new ones twice as large.
+- **In Rust:** the same as in C.
+
+## 172
+
+**The nearest place outside of a wall is calculated wrongly**
+
+- **Location:** `model_brush.c`, `Mod_BSP_FindNonSolidLocation_r_Triangle`. For a sphere that touches a triangle, it compares all three edges with the corners of the first edge, uses a point on an edge without taking it relative to the center, and away from the edges only looks at one corner.
+- **Reproduce:** a light close to the corner of a wall is moved less or in another direction than intended. Not tried in a game.
+- **Solution:** use the corners of each edge, subtract the center, and look at the nearest corner.
 - **In Rust:** the same as in C.
 
 ## 174

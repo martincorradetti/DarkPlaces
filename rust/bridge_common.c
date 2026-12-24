@@ -2,6 +2,7 @@
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // cl_collision.c for what traces can hit, cl_demo.c for the state of the client, com_game.c for how the engine is built,
 // model_sprite.c for whether it is a server,
+// model_brush.c for the size of memory,
 // csprogs.c for what the client's program gets from the client,
 // cvar.c for the source of a command and for QuakeC programs, r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
@@ -17,6 +18,7 @@ int Bridge_MaxClients(void);
 prvm_prog_t *Bridge_Programs(int *count);
 const char *Bridge_ForcedGame(void);
 qbool Bridge_IsDedicated(void);
+size_t Bridge_MemorySize(void *data);
 
 // Where the client keeps what it knows about entities. Described again in client.rs.
 typedef struct clientview_s
@@ -536,6 +538,12 @@ const char *Bridge_ForcedGame(void)
 qbool Bridge_IsDedicated(void)
 {
 	return cls.state == ca_dedicated;
+}
+
+// The size of memory from Mem_Alloc.
+size_t Bridge_MemorySize(void *data)
+{
+	return Mem_Size(data);
 }
 
 // Where effects are added to the scene, its time, and from where it is seen.

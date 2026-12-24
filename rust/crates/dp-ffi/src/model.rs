@@ -11,6 +11,12 @@ use dp_geometry::bih;
 use dp_geometry::polygon::{Plane, Vec3};
 use dp_geometry::portals::Bounds;
 
+/// `SUPERCONTENTS_VISBLOCKERMASK`
+pub const BLOCKS_VIEW: c_int = 0x1000;
+/// `MATERIALFLAGMASK_TRANSLUCENT`: water with alpha, sky, what isn't drawn, alpha tests,
+/// blending, water shaders and refraction.
+pub const TRANSLUCENT: c_int = 0x10 | 0x80 | 0x200 | 0x800 | 0x1000 | 0x4_0000 | 0x8_0000;
+
 /// `mplane_t`. The type is the axis that the normal points along, or 3 and more.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -83,7 +89,8 @@ pub struct Surface {
     pub first_triangle: c_int,
     pub vertex_count: c_int,
     pub first_vertex: c_int,
-    pub textures: [*const c_void; 3],
+    pub texture: *const Texture,
+    pub light_textures: [*const c_void; 2],
     pub bounds: Bounds,
     pub lightmap: *const c_void,
     pub effect: *const c_void,
@@ -144,31 +151,37 @@ struct List {
     first: *const c_void,
 }
 
-/// The start of `model_brush_t`.
+/// `model_brush_t`
 #[repr(C)]
 #[derive(Debug)]
 pub struct Brush {
     formats: [bool; 6],
     entities: *const c_char,
     parent: *const Model,
-    submodel: c_int,
+    /// The number of the part of a map that this is, 0 for the whole map.
+    pub submodel: c_int,
     submodel_count: c_int,
     submodels: *const *const Model,
-    plane_count: c_int,
-    planes: *const MapPlane,
+    pub plane_count: c_int,
+    pub planes: *const MapPlane,
     pub node_count: c_int,
     pub nodes: *const Node,
     pub visible_leaf_count: c_int,
     pub leaf_count: c_int,
     pub leafs: *const Leaf,
-    /// Numbers and arrays of what leafs refer to, and portals.
-    parts: [List; 4],
+    leaf_brushes: List,
+    /// The numbers of the surfaces in all leafs.
+    pub leaf_surface_count: c_int,
+    pub leaf_surfaces: *const c_int,
+    portals: [List; 2],
     pub brush_count: c_int,
     pub brushes: *const MapBrush,
     brush_sides: List,
-    cluster_count: c_int,
-    cluster_size: c_int,
-    clusters: *const u8,
+    /// For each cluster of leafs, which others may be visible from there, one bit for each.
+    pub cluster_count: c_int,
+    /// How many bytes that is for one cluster.
+    pub cluster_size: c_int,
+    pub clusters: *const u8,
     // Always 0.
     collision_counts: [c_int; 2],
     /// A simpler version of curved surfaces, for collisions.
@@ -185,6 +198,62 @@ pub struct Brush {
     ambient_function: *const c_void,
     /// Only for maps that know a few sizes of boxes.
     pub round_up_box: Option<RoundUpBox>,
+    sight_function: *const c_void,
+    sky: [c_char; 128],
+    sky_skins: [*const SkinFrame; 2],
+    water_alpha: bool,
+    checksums: [c_int; 2],
+}
+
+/// `hull_t`: a tree for boxes of one size.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Hull {
+    nodes: *const c_void,
+    planes: *const MapPlane,
+    /// The node at the top. For the first hull, this is one of the nodes that are drawn.
+    pub first_node: c_int,
+    last_node: c_int,
+    /// The box, as its lowest and highest corner and its size.
+    size: [Vec3<f32>; 3],
+}
+
+/// `model_brushq1_t`. The other formats use the first hull, too.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Quake1 {
+    submodels: *const c_void,
+    /// What is only needed to load it.
+    parts: [List; 5],
+    pub hulls: [Hull; 16],
+    compressed_clusters: List,
+    light_data: List,
+    light_directions: *const u8,
+    light_styles: List,
+    light_updates: *const u8,
+    first_render: bool,
+}
+
+/// The start of `model_brushq3_t`.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Quake3 {
+    models: List,
+    vertex_count: c_int,
+    vertices: [*const f32; 5],
+    triangles: List,
+    effects: List,
+    lightmap_counts: [c_int; 6],
+    lightmaps: [*const c_void; 2],
+    /// The light at any place (`q3dlightgrid_t`).
+    pub light_count: c_int,
+    pub light_samples: *const c_void,
+    light_cell: [Vec3<f32>; 2],
+    light_bounds: [[c_int; 3]; 2],
+    /// How many samples there are along each axis.
+    pub light_size: [c_int; 3],
+    /// From a position to the place in this grid.
+    pub light_place: [[f32; 4]; 4],
 }
 
 /// `q3mbrush_t`
@@ -462,4 +531,6 @@ pub struct Model {
     pub sprite_type: c_int,
     pub sprite_frames: *const SpriteFrame,
     pub brush: Brush,
+    pub quake1: Quake1,
+    pub quake3: Quake3,
 }

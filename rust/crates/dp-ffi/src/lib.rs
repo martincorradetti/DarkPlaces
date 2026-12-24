@@ -132,6 +132,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "csprogs",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
+    feature = "model_brush_bsp",
     feature = "model_sprite",
     feature = "portals",
     feature = "r_lightning",
@@ -140,6 +141,8 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "sv_ents5"
 ))]
 pub mod model;
+#[cfg(feature = "model_brush_bsp")]
+pub mod model_brush_bsp;
 #[cfg(feature = "model_brush_trace")]
 pub mod model_brush_trace;
 #[cfg(feature = "model_sprite")]
@@ -247,6 +250,8 @@ pub mod utf8lib;
 pub mod vorbis;
 #[cfg(feature = "wad")]
 pub mod wad;
+#[cfg(any(feature = "model_brush_bsp", feature = "model_brush_trace"))]
+mod waiting;
 #[cfg(feature = "world")]
 pub mod world;
 
@@ -438,6 +443,12 @@ mod engine {
         pub static mut mod_q3bsp_curves_collisions: Setting;
         /// Whether boxes without a size are traced as lines.
         pub static mut mod_q3bsp_optimizedtraceline: Setting;
+        /// Whether the brushes of a map block the view, and not only its leafs.
+        pub static mut mod_q3bsp_tracelineofsight_brushes: Setting;
+        /// Whether everything counts as visible.
+        pub static mut r_novis: Setting;
+        /// Whether to draw everything in a strange way.
+        pub static mut r_trippy: Setting;
         /// The smallest size of a cell of the grid for finding entities.
         pub static mut sv_areagrid_mingridsize: Setting;
         /// The highest step that something can go up.

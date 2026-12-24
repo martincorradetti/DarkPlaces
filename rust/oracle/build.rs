@@ -821,6 +821,23 @@ const FILES: &[(&str, &[&str])] = &[
 const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     (
         "model_brush.c",
+        "model_brush_bsp",
+        &[
+            "Mod_BSP_BoxTouchingLeafPVS",
+            "Mod_BSP_BoxTouchingPVS",
+            "Mod_BSP_BoxTouchingVisibleLeafs",
+            "Mod_BSP_FatPVS",
+            "Mod_BSP_FindBoxClusters",
+            "Mod_BSP_FindNonSolidLocation",
+            "Mod_BSP_GetPVS",
+            "Mod_BSP_PointInLeaf",
+            "Mod_Q1BSP_AmbientSoundLevelsForPoint",
+            "Mod_Q3BSP_LightPoint",
+            "Mod_Q3BSP_TraceLineOfSight",
+        ],
+    ),
+    (
+        "model_brush.c",
         "model_brush_trace",
         &[
             "Mod_CollisionBIH_PointSuperContents",
@@ -1088,6 +1105,18 @@ fn main() {
                 .split_once(&format!("#else // {name}\n"))
                 .map_or(part, |(part, _)| part);
             code += part;
+        }
+        // Functions that only the file itself uses aren't visible to the tests.
+        for symbol in *symbols {
+            let named = format!(" {symbol}(");
+            let named = [named.clone(), named.replacen(' ', " *", 1)];
+            let lines = code
+                .split_inclusive('\n')
+                .map(|line| match line.strip_prefix("static ") {
+                    Some(rest) if named.iter().any(|name| line.contains(name)) => rest,
+                    _ => line,
+                });
+            code = lines.collect();
         }
         let path = Path::new(&out).join(format!("{part}.c"));
         std::fs::write(&path, code).unwrap();

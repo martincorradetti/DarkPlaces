@@ -175,7 +175,7 @@ def build_tree(first_plane):
     return planes, nodes, rooms
 
 
-def build_map(flooded=False):
+def build_map(flooded=False, lit=False):
     rng = random.Random(1996)
     size, wall, height = 640, 32, 320
     brushes = []
@@ -214,6 +214,8 @@ def build_map(flooded=False):
         leafs += struct.pack("<12i", -1 if (column, row) == CLOSED else 0, 0, *lo, *hi,
                              len(leaf_faces), len(inside), 0, len(brushes))
         leaf_faces += inside
+    # A grid with a sample of light for each 64x64x128 units.
+    light = rng.randbytes(21 * 21 * 5 * 8) if lit else b""
     lumps = [
         b'{\n"classname" "worldspawn"\n}\n\0',
         struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
@@ -228,7 +230,7 @@ def build_map(flooded=False):
         struct.pack("<6f4i", *lo, *hi, 0, nfaces, 0, len(brushes)),
         brush_lump,
         sides,
-        vertices, triangles, b"", faces, b"", b"", b"",
+        vertices, triangles, b"", faces, b"", light, b"",
     ]
     offset = 8 + 8 * 18  # the engine's header struct always has room for 18 lumps
     header, body = struct.pack("<4si", b"IBSP", 46), b""
@@ -1467,14 +1469,15 @@ defer 18 "stopdemo; startdemos; quit"
 """
 
 
-def write_data(root):
+def write_data(root, client):
     """The files the engine reads: a map, a server program and an empty config."""
     fteqcc = shutil.which("fteqcc") or shutil.which("fteqcc64")
     if not fteqcc:
         raise SystemExit("fteqcc not found (Debian/Ubuntu: apt install fteqcc)")
     game = root / "id1"
     (game / "maps").mkdir(parents=True)
-    (game / "maps" / "smoke.bsp").write_bytes(build_map())
+    # Shaded by random light, a pixel of a screenshot is sometimes rounded differently.
+    (game / "maps" / "smoke.bsp").write_bytes(build_map(lit=not client))
     (game / "maps" / "flooded.bsp").write_bytes(build_map(flooded=True))
     (game / "sound" / "smoke").mkdir(parents=True)
     for name, data in build_sounds().items():
@@ -1539,7 +1542,7 @@ def main():
         data = args.data
         if not data:
             data = Path(tmp) / "data"
-            write_data(data)
+            write_data(data, args.client)
         for index, binary in enumerate(args.executables):
             root = Path(tmp) / str(index)
             shutil.copytree(data, root)

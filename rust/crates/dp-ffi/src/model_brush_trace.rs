@@ -12,7 +12,7 @@ use core::mem::MaybeUninit;
 use core::ptr::NonNull;
 
 use dp_collision::brush::boxes_touch;
-use dp_collision::tree::{Around, Point, SPACE, Shape, Stack, Tree, Way};
+use dp_collision::tree::{Around, Point, Shape, Tree, Way};
 use dp_geometry::bih::Leaf;
 use dp_math::vector::Vec3;
 
@@ -23,8 +23,9 @@ use crate::collision::{
     collision_bih_fullrecursion,
 };
 use crate::engine::{mod_q3bsp_curves_collisions, mod_q3bsp_optimizedtraceline};
-use crate::model::{Bih, MapBrush, Model, Texture};
+use crate::model::{BLOCKS_VIEW, Bih, MapBrush, Model, TRANSLUCENT, Texture};
 use crate::raw;
+use crate::waiting::Waiting;
 
 /// `BIH_BRUSH`
 const BRUSH: i32 = 4;
@@ -32,48 +33,6 @@ const BRUSH: i32 = 4;
 const COLLISION_TRIANGLE: i32 = 5;
 /// `BIH_RENDERTRIANGLE`
 const RENDER_TRIANGLE: i32 = 6;
-
-/// `SUPERCONTENTS_VISBLOCKERMASK`
-const BLOCKS_VIEW: c_int = 0x1000;
-/// `MATERIALFLAGMASK_TRANSLUCENT`: water with alpha, sky, what isn't drawn, alpha tests,
-/// blending, water shaders and refraction.
-const TRANSLUCENT: c_int = 0x10 | 0x80 | 0x200 | 0x800 | 0x1000 | 0x4_0000 | 0x8_0000;
-
-/// Nodes that wait for their turn. Clearing the space would take longer than most traces.
-struct Waiting<T> {
-    count: usize,
-    values: [MaybeUninit<T>; SPACE],
-}
-
-impl<T: Copy> Waiting<T> {
-    #[inline(always)]
-    const fn new() -> Self {
-        Self {
-            count: 0,
-            values: [const { MaybeUninit::uninit() }; SPACE],
-        }
-    }
-}
-
-impl<T: Copy> Stack<T> for Waiting<T> {
-    #[inline(always)]
-    fn len(&self) -> usize {
-        self.count
-    }
-
-    #[inline(always)]
-    fn push(&mut self, value: T) {
-        self.values[self.count] = MaybeUninit::new(value);
-        self.count += 1;
-    }
-
-    #[inline(always)]
-    fn pop(&mut self) -> Option<T> {
-        self.count = self.count.checked_sub(1)?;
-        // SAFETY: `push` has written everything up to the old count.
-        Some(unsafe { self.values[self.count].assume_init() })
-    }
-}
 
 /// What the trees of a model refer to.
 struct Contents<'a> {

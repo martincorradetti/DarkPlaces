@@ -75,7 +75,11 @@ static texture_t mod_q1bsp_texture_lava;
 static texture_t mod_q1bsp_texture_slime;
 static texture_t mod_q1bsp_texture_water;
 
+#ifndef DP_RUST_MODEL_BRUSH_BSP
 static qbool Mod_Q3BSP_TraceLineOfSight(struct model_s *model, const vec3_t start, const vec3_t end, const vec3_t acceptmins, const vec3_t acceptmaxs);
+#else // DP_RUST_MODEL_BRUSH_BSP
+qbool Mod_Q3BSP_TraceLineOfSight(struct model_s *model, const vec3_t start, const vec3_t end, const vec3_t acceptmins, const vec3_t acceptmaxs);
+#endif // DP_RUST_MODEL_BRUSH_BSP
 
 void Mod_BrushInit(void)
 {
@@ -148,6 +152,8 @@ void Mod_BrushInit(void)
 	mod_q1bsp_texture_water.supercontents = SUPERCONTENTS_WATER;
 }
 
+// replaced by rust/crates/dp-ffi/src/model_brush_bsp.rs
+#ifndef DP_RUST_MODEL_BRUSH_BSP
 static mleaf_t *Mod_BSP_PointInLeaf(model_t *model, const vec3_t p)
 {
 	mnode_t *node;
@@ -626,6 +632,15 @@ static void Mod_BSP_FindNonSolidLocation(model_t *model, const vec3_t in, vec3_t
 	while (info.bestdist < radius && ++i < 10);
 	VectorCopy(info.center, out);
 }
+#else // DP_RUST_MODEL_BRUSH_BSP
+mleaf_t *Mod_BSP_PointInLeaf(model_t *model, const vec3_t p);
+void Mod_Q1BSP_AmbientSoundLevelsForPoint(model_t *model, const vec3_t p, unsigned char *out, int outsize);
+int Mod_BSP_FindBoxClusters(model_t *model, const vec3_t mins, const vec3_t maxs, int maxclusters, int *clusterlist);
+int Mod_BSP_BoxTouchingPVS(model_t *model, const unsigned char *pvs, const vec3_t mins, const vec3_t maxs);
+int Mod_BSP_BoxTouchingLeafPVS(model_t *model, const unsigned char *pvs, const vec3_t mins, const vec3_t maxs);
+int Mod_BSP_BoxTouchingVisibleLeafs(model_t *model, const unsigned char *visibleleafs, const vec3_t mins, const vec3_t maxs);
+void Mod_BSP_FindNonSolidLocation(model_t *model, const vec3_t in, vec3_t out, float radius);
+#endif // DP_RUST_MODEL_BRUSH_BSP
 
 int Mod_Q1BSP_SuperContentsFromNativeContents(int nativecontents)
 {
@@ -3780,6 +3795,8 @@ static void Mod_BSP_MakePortals(void)
 	Mem_ExpandableArray_FreeArray(&portalarray);
 }
 
+// replaced by rust/crates/dp-ffi/src/model_brush_bsp.rs
+#ifndef DP_RUST_MODEL_BRUSH_BSP
 //Returns PVS data for a given point
 //(note: can return NULL)
 static unsigned char *Mod_BSP_GetPVS(model_t *model, const vec3_t p)
@@ -3844,6 +3861,10 @@ static size_t Mod_BSP_FatPVS(model_t *model, const vec3_t org, vec_t radius, uns
 	Mod_BSP_FatPVS_RecursiveBSPNode(model, org, radius, *pvsbuffer, bytes, model->brush.data_nodes + model->brushq1.hulls[0].firstclipnode);
 	return bytes;
 }
+#else // DP_RUST_MODEL_BRUSH_BSP
+unsigned char *Mod_BSP_GetPVS(model_t *model, const vec3_t p);
+size_t Mod_BSP_FatPVS(model_t *model, const vec3_t org, vec_t radius, unsigned char **pvsbuffer, mempool_t *pool, qbool merge);
+#endif // DP_RUST_MODEL_BRUSH_BSP
 
 static void Mod_Q1BSP_RoundUpToHullSize(model_t *cmodel, const vec3_t inmins, const vec3_t inmaxs, vec3_t outmins, vec3_t outmaxs)
 {
@@ -6640,6 +6661,8 @@ static void Mod_Q3BSP_LoadPVS(lump_t *l)
 	memcpy(loadmodel->brush.data_pvsclusters, (unsigned char *)(in + 1), totalchains);
 }
 
+// replaced by rust/crates/dp-ffi/src/model_brush_bsp.rs
+#ifndef DP_RUST_MODEL_BRUSH_BSP
 static void Mod_Q3BSP_LightPoint(model_t *model, const vec3_t p, vec3_t ambientcolor, vec3_t diffusecolor, vec3_t diffusenormal)
 {
 	int i, j, k, index[3];
@@ -6787,6 +6810,9 @@ static qbool Mod_Q3BSP_TraceLineOfSight(struct model_s *model, const vec3_t star
 		return BoxesOverlap(traceendpos, traceendpos, acceptmins, acceptmaxs);
 	}
 }
+#else // DP_RUST_MODEL_BRUSH_BSP
+void Mod_Q3BSP_LightPoint(model_t *model, const vec3_t p, vec3_t ambientcolor, vec3_t diffusecolor, vec3_t diffusenormal);
+#endif // DP_RUST_MODEL_BRUSH_BSP
 
 // replaced by rust/crates/dp-ffi/src/model_brush_trace.rs
 #ifndef DP_RUST_MODEL_BRUSH_TRACE

@@ -21,7 +21,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | --- | --- |
 | `crates/dp-audio` | Finding and reading sound files, mixing sounds, and what the audio device plays. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
-| `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, finding those in the tree of a model, a cache for traces, the grid for finding objects, which of them get in the way. No `unsafe`, needs `dp-geometry` and `dp-math`. |
+| `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, finding those in the tree of a model, the rooms of a map and what is near a place, a cache for traces, the grid for finding objects, which of them get in the way. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, the characters of Windows, the games that the engine knows by name, and how saved games are written. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, the updates of Quake's and DarkPlaces' protocols, the entities that games send to client programs, the messages in demos, and how fast demos are played. No `unsafe`. Needs `dp-math`, for bones. |
@@ -29,7 +29,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
-| `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, the sky, how sprites are turned, and the statistics with their graph. No `unsafe`, needs only `dp-math`. |
+| `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, the sky, how sprites are turned, the light at a place of a map, and the statistics with their graph. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-tasks` | The queues that tasks wait in until a thread works on them, and how many threads there should be. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file or part of one. |
 | `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |

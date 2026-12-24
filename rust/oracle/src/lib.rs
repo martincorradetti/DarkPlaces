@@ -6,6 +6,7 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 
 pub mod maps;
+pub mod places;
 pub mod skeletons;
 pub mod solids;
 pub mod updates;
@@ -1658,6 +1659,90 @@ pub mod prvm_edict_strings {
         pub fn Host_Error(format: *const c_char, ...) -> !;
         /// Whether both versions print wrong numbers, and much more for developers.
         pub fn oracle_text_settings(debug: bool, insane: bool);
+    }
+}
+
+/// What finds places in a map, in `model_brush.c`.
+pub mod model_brush_bsp {
+    use super::*;
+    use dp_ffi::model::{Leaf, Model};
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_BSP_PointInLeaf(model: *mut Model, p: *const Vec3) -> *const Leaf;
+        pub fn c_Mod_Q1BSP_AmbientSoundLevelsForPoint(
+            model: *mut Model,
+            p: *const Vec3,
+            out: *mut u8,
+            outsize: c_int,
+        );
+        pub fn c_Mod_BSP_FindBoxClusters(
+            model: *mut Model,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            maxclusters: c_int,
+            clusterlist: *mut c_int,
+        ) -> c_int;
+        pub fn c_Mod_BSP_BoxTouchingPVS(
+            model: *mut Model,
+            pvs: *const u8,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_BSP_BoxTouchingLeafPVS(
+            model: *mut Model,
+            pvs: *const u8,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_BSP_BoxTouchingVisibleLeafs(
+            model: *mut Model,
+            visibleleafs: *const u8,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_BSP_FindNonSolidLocation(
+            model: *mut Model,
+            in_: *const Vec3,
+            out: *mut Vec3,
+            radius: f32,
+        );
+        pub fn c_Mod_BSP_GetPVS(model: *mut Model, p: *const Vec3) -> *const u8;
+        pub fn c_Mod_BSP_FatPVS(
+            model: *mut Model,
+            org: *const Vec3,
+            radius: f32,
+            pvsbuffer: *mut *mut u8,
+            pool: *mut c_void,
+            merge: bool,
+        ) -> usize;
+        pub fn c_Mod_Q3BSP_LightPoint(
+            model: *mut Model,
+            p: *const Vec3,
+            ambientcolor: *mut Vec3,
+            diffusecolor: *mut Vec3,
+            diffusenormal: *mut Vec3,
+        );
+        pub fn c_Mod_Q3BSP_TraceLineOfSight(
+            model: *mut Model,
+            start: *const Vec3,
+            end: *const Vec3,
+            acceptmins: *const Vec3,
+            acceptmaxs: *const Vec3,
+        ) -> bool;
+
+        /// Like `oracle_model_layout`.
+        pub fn oracle_place_layout(out: *mut usize) -> usize;
+        /// `r_novis`, `r_trippy` and `mod_q3bsp_tracelineofsight_brushes`, for both versions.
+        pub fn oracle_place_settings(novis: c_int, trippy: c_int, brushes: c_int);
+        /// Fills the table that both versions use for the direction of light.
+        pub fn oracle_fill_sine();
+        /// A memory pool.
+        pub fn oracle_pool() -> *mut c_void;
+        /// Frees memory from a pool.
+        pub fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
+        /// The number of blocks of memory that this thread has.
+        pub fn oracle_allocations() -> c_int;
     }
 }
 

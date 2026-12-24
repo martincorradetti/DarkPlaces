@@ -4,6 +4,7 @@
 
 pub mod appearance;
 pub mod explosion;
+pub mod light_grid;
 pub mod lightning;
 pub mod modules;
 pub mod sky;

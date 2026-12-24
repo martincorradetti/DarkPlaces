@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod brush;
+pub mod bsp;
 pub mod cache;
 pub mod compile;
 pub mod grid;
