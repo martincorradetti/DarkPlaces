@@ -498,11 +498,12 @@ quit
 
 # Runs in the client without a map. The thread of the audio library mixes the sound, so
 # when each one starts isn't known. They are too far apart to overlap, unless the machine
-# is very busy.
+# is very busy. On Windows, the library writes hardly faster than it would play, and
+# `stereo` takes almost a second.
 THREAD_SCRIPT = """
 alias first "play2 smoke/low; defer 1 second"
-alias second "play2 smoke/stereo; defer 1 third"
-alias third "snd_softclip 1; playvol smoke/stereo 9; defer 1 fourth"
+alias second "play2 smoke/stereo; defer 2 third"
+alias third "snd_softclip 1; playvol smoke/stereo 9; defer 2 fourth"
 alias fourth "play smoke/wide; defer 2 last"
 alias last "echo SOUND done; quit"
 echo SOUND start
