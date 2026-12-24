@@ -20,7 +20,9 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends fteqcc
-          python3 rust/smoke/smoke.py --write-data smoke-data
+          python3 rust/smoke/smoke.py --write-data smoke-data/old
+          cp rust/smoke/new.qc rust/smoke/smoke.qc
+          python3 rust/smoke/smoke.py --write-data smoke-data/new
       - uses: actions/upload-artifact@v7
         with:
           name: smoke-data
@@ -55,9 +57,9 @@ jobs:
           all="$(sed -n 's/^MIGRATED=//p;s/^MIGRATED_CLIENT=//p' makefile | tr '\n' ' ')"
           build() {
             make -j"$(nproc)" sdl-release DP_MAKE_TARGET=mingw DP_LINK_JPEG=dlopen DP_RUST="$2" CC=gcc STRIP=true > "$1.log" 2>&1 || { tail -30 "$1.log"; exit 1; }
-            mkdir "$1"
-            cp darkplaces-sdl.exe "$1"
-            cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll "$1"
+            mkdir -p "builds/$1"
+            cp darkplaces-sdl.exe "builds/$1"
+            cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll "builds/$1"
           }
           build c disabled
           build rust enabled
@@ -65,5 +67,8 @@ jobs:
           build c-but-threads thread_sdl
       - name: Run
         run: |
-          GALLIUM_DRIVER=llvmpipe python rust/smoke/diagnose.py smoke-data c/darkplaces-sdl.exe rust/darkplaces-sdl.exe \
-            rust-but-threads/darkplaces-sdl.exe c-but-threads/darkplaces-sdl.exe
+          export GALLIUM_DRIVER=llvmpipe
+          python rust/smoke/diagnose.py smoke-data/old builds/c/darkplaces-sdl.exe builds/rust/darkplaces-sdl.exe \
+            builds/rust-but-threads/darkplaces-sdl.exe builds/c-but-threads/darkplaces-sdl.exe
+          echo With the new program
+          python rust/smoke/diagnose.py smoke-data/new builds/c/darkplaces-sdl.exe builds/rust/darkplaces-sdl.exe
