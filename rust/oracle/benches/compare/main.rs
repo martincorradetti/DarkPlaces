@@ -40,6 +40,7 @@ mod r_lightning;
 mod r_modules;
 mod r_sky;
 mod r_sprites;
+mod r_stats;
 mod snd_mem;
 mod snd_mix;
 mod snd_sdl;
@@ -128,6 +129,7 @@ fn main() {
     r_modules::run(&bench);
     r_sprites::run(&bench);
     r_sky::run(&bench);
+    r_stats::run(&bench);
     snd_mem::run(&bench);
     snd_mix::run(&bench);
     snd_sdl::run(&bench);

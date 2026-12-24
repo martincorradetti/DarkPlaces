@@ -1,9 +1,10 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // com_game.c for how the engine is built, model_sprite.c for whether it is a server, and
-// r_explosion.c, r_lightning.c, r_sky.c and r_sprites.c for the scene.
+// r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene.
 
 #include "quakedef.h"
+#include "sbar.h"
 
 prvm_prog_t *Bridge_ClientProgram(void);
 qbool Bridge_WorldHasHulls(qbool client);
@@ -154,6 +155,40 @@ skyview_t;
 skyview_t Bridge_Sky(void);
 int Bridge_ArgumentCount(cmd_state_t *cmd);
 const char *Bridge_Argument(cmd_state_t *cmd, int arg);
+
+// Where the statistics of the renderer and their graph are. Described again in r_stats.rs.
+typedef struct statisticsview_s
+{
+	int *stats;
+	double realtime;
+	float quality;
+	int status_lines;
+	const dp_font_t *font;
+	int *graph_length;
+	int *graph_current;
+	int **graph_data;
+	int *graph_min;
+	int *graph_max;
+	mempool_t *pool;
+}
+statisticsview_t;
+
+// What is shown with the statistics. Described again in r_stats.rs.
+typedef struct sceneview_s
+{
+	const char *location;
+	double time;
+	vec3_t viewer;
+	vec3_t forward;
+	float colorscale;
+	int particles;
+	const model_t *world;
+	const mleaf_t *leaf;
+}
+sceneview_t;
+
+statisticsview_t Bridge_Statistics(void);
+sceneview_t Bridge_StatisticsScene(void);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -342,4 +377,34 @@ int Bridge_ArgumentCount(cmd_state_t *cmd)
 const char *Bridge_Argument(cmd_state_t *cmd, int arg)
 {
 	return Cmd_Argv(cmd, arg);
+}
+
+statisticsview_t Bridge_Statistics(void)
+{
+	statisticsview_t view =
+	{
+		r_refdef.stats, host.realtime, r_refdef.view.quality, sb_lines, FONT_DEFAULT,
+		&cls.r_speeds_graph_length, &cls.r_speeds_graph_current, &cls.r_speeds_graph_data,
+		cls.r_speeds_graph_datamin, cls.r_speeds_graph_datamax, cls.permanentmempool,
+	};
+
+	return view;
+}
+
+// Has the name of the player's location, and the part of the map that has the viewer.
+sceneview_t Bridge_StatisticsScene(void)
+{
+	model_t *world = r_refdef.scene.worldmodel;
+	const cl_locnode_t *location = CL_Locs_FindNearest(cl.movement_origin);
+	sceneview_t view;
+
+	view.location = location ? location->name : NULL;
+	view.time = cl.time;
+	VectorCopy(r_refdef.view.origin, view.viewer);
+	VectorCopy(r_refdef.view.forward, view.forward);
+	view.colorscale = r_refdef.view.colorscale;
+	view.particles = cl.num_particles;
+	view.world = world;
+	view.leaf = world && world->brush.PointInLeaf ? world->brush.PointInLeaf(world, r_refdef.view.origin) : NULL;
+	return view;
 }

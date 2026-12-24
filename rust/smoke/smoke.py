@@ -7,7 +7,7 @@ The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. Lightning strikes between some
-places. The sky is where the ceiling would be. A worm with four bones
+places. The sky is where the ceiling would be, behind a graph of statistics. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
 some in the colours of a player. There are sprites of each game. Others are turned in
 all ways, and some are labels that are out of view. Archives in two formats have more pictures, for a
@@ -864,6 +864,14 @@ def run(binary, gamedir, client):
                     "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
                     # Beams of lightning that don't move.
                     "+r_lightningbeam_scroll", "0", "+r_lightningbeam_thickness", "12", "+r_lightningbeam_color_red", "0.6",
+                    # A graph of statistics that stay as they are. It only shows a short time, so what was
+                    # before that doesn't matter. smoke.qc turns it off after two screenshots.
+                    "+r_speeds_graph", "1", "+r_speeds_graph_seconds", "0.1", "+r_speeds_graph_maxdefault", "200",
+                    "+r_speeds_graph_x", "1000", "+r_speeds_graph_y", "8", "+r_speeds_graph_height", "100",
+                    "+r_speeds_graph_filter_r", "quality", "+r_speeds_graph_filter_g", "world_surfaces",
+                    "+r_speeds_graph_filter_b", "nothing", "+r_speeds_graph_filter_y", "entities",
+                    "+r_speeds_graph_filter_c", "world_triangles", "+r_speeds_graph_filter_m", "lights",
+                    "+r_speeds_graph_filter_w", "world_leafs", "+r_speeds_graph_filter_o", "renders",
                     # Light the world with shadows, and report how they were found.
                     # smoke.qc switches from the shadow volume tree to portals for the second screenshot.
                     "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1",

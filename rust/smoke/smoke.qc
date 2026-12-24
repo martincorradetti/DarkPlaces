@@ -851,6 +851,8 @@ void() PlayerPostThink =
 		localcmd("loadsky dawn; r_skeletal_use_sse 0; r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
 	if (shot == 24)
 		localcmd("screenshot portals.tga\n");
+	if (shot == 26)
+		localcmd("r_speeds_graph 0\n");
 	if (shot == 36)
 		begin_round(1);
 };

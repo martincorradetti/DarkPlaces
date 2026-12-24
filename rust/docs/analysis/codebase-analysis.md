@@ -112,6 +112,7 @@ What the first candidates own and touch:
 | `r_explosion` | 64 shells and one texture, now in Rust's memory. Registers a part of the renderer | Migrated. The queue of transparent surfaces calls it back. `rust/bridge_common.c` tells it the time of the client |
 | `r_sprites` | Nothing of its own | Migrated. The queue of transparent surfaces calls it back. `rust/bridge_common.c` tells it the view and what it needs from the entity |
 | `r_sky` | Six textures and the name of the sky, now in Rust's memory. `gl_rmain.c` reads and writes two of its variables. Registers a part of the renderer | Migrated. `rust/bridge_common.c` tells it the view and the textures of the map |
+| `r_stats` | The settings and the text. The statistics stay in `r_refdef`, where all of the renderer writes to them, and the data of the graph in `cls` | Migrated. `rust/bridge_common.c` tells it where they are |
 
 ## How a frame runs
 

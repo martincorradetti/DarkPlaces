@@ -7,4 +7,5 @@ pub mod lightning;
 pub mod modules;
 pub mod sky;
 pub mod sprite;
+pub mod stats;
 pub mod transparent;

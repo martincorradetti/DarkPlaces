@@ -1718,6 +1718,62 @@ pub mod r_sky {
     }
 }
 
+/// `r_stats.c`
+pub mod r_stats {
+    use super::*;
+    use dp_math::vector::Vec3;
+    use dp_render::stats::{COUNT, Statistics};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_TimeReport(desc: *const c_char);
+        pub fn c_R_TimeReport_BeginFrame();
+        pub fn c_R_TimeReport_EndFrame();
+        pub static mut c_r_timereport_active: c_int;
+        pub static c_r_stat_name: [*const c_char; COUNT];
+        // The settings, as `cvar_t`. The first one has 8 of them.
+        pub static mut c_r_speeds_graph_filter: u8;
+        pub static mut c_r_speeds_graph: u8;
+        pub static mut c_r_speeds_graph_length: u8;
+        pub static mut c_r_speeds_graph_seconds: u8;
+        pub static mut c_r_speeds_graph_x: u8;
+        pub static mut c_r_speeds_graph_y: u8;
+        pub static mut c_r_speeds_graph_width: u8;
+        pub static mut c_r_speeds_graph_height: u8;
+        pub static mut c_r_speeds_graph_maxtimedelta: u8;
+        pub static mut c_r_speeds_graph_maxdefault: u8;
+
+        /// What the renderer has counted.
+        pub fn oracle_set_statistics(values: *const Statistics);
+        pub fn oracle_count_statistics() -> c_int;
+        /// Forgets the ranges of the graph, which are still there after it is gone.
+        pub fn oracle_forget_ranges();
+        /// The time of the clock, and a number for how fast it runs.
+        pub fn oracle_set_clock(now: f64, seed: c_uint);
+        /// How much to show, the size of the screen, and the height of the status bar.
+        pub fn oracle_set_screen(speeds: c_int, width: f32, height: f32, lines: c_int);
+        /// The scene that was drawn. The viewer is in one of 4 leafs, or -1 for none, -2 if
+        /// the world can't tell, and -3 without a world.
+        pub fn oracle_set_scene(
+            realtime: f64,
+            time: f64,
+            viewer: *const Vec3,
+            forward: *const Vec3,
+            quality: f32,
+            brightness: f32,
+            particles: c_int,
+            location: *const c_char,
+            leaf: c_int,
+        );
+        /// Prints what the engine has of the graph, and how many statistics aren't 0.
+        pub fn oracle_print_graph();
+        /// Prints how many lines were drawn since the last time, and a hash of them.
+        pub fn oracle_print_lines();
+        /// Changes the text of a `cvar_t`.
+        pub fn oracle_change_text(setting: *mut c_void, text: *const c_char);
+        pub fn oracle_setting_size() -> usize;
+    }
+}
+
 /// `snd_mix.c`. Its functions, and what they work on, are the same for all threads.
 pub mod mixer {
     use super::*;

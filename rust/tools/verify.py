@@ -60,6 +60,8 @@ NOT_REPLACED = {
     "portals": {"Portal_CheckBox", "Portal_CheckPolygon"},
     "protocol": {"protocolversioninfo"},
     "r_modules": {"rendermodule"},
+    "r_stats": {"r_speeds_longestitem", "r_speeds_timestring", "r_stat_name", "r_timereport_current",
+                "r_timereport_start", "r_timereport_temp", "speedstringcount"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
     "world": {"World_ClearLink", "World_InsertLinkBefore", "World_RemoveLink"},
     "sv_ents": {"EntityFrame_AddFrame_Server", "EntityFrame_WriteFrame", "EntityState_DeltaBits",

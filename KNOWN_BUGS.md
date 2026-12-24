@@ -74,6 +74,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [91](#91) | `snd_restart` | `snd_sdl.c` | The audio library is never closed | By reading | Same as C |
 | [92](#92) | Skies with images that aren't square | `r_sky.c` | Garbled | By reading | Same as C |
 | [93](#93) | `loadsky` with a wrong name | `r_sky.c` | It says that the sky is set | By reading | Same as C |
+| [94](#94) | `r_speeds_graph 1` | `gl_draw.c`, `r_stats.c` | Flat parts are invisible | Reproduced | Same as C |
+| [95](#95) | Extreme settings of the graph | `r_stats.c` | No lines, or a place outside of the screen | By reading | Same as C |
 
 ## 1
 
@@ -656,6 +658,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `r_sky.c`, `R_SetSkyBox`. It keeps the name even if no file was found, and returns true for the same name. Names over 127 characters are cut off before they are compared, so they are loaded again each time.
 - **Reproduce:** `loadsky missing` twice. First it fails, then it says that the sky is set.
 - **Solution:** forget the name after a failure.
+- **In Rust:** the same as in C.
+
+## 94
+
+**Flat parts of the graph are invisible**
+
+- **Location:** `gl_draw.c`, `DrawQ_Line`, which `r_stats.c` calls from right to left. The triangles of a line that is wider than high face away then, and aren't drawn. Other callers that draw from right to left should have the same problem.
+- **Reproduce:** `r_speeds_graph 1; r_speeds_graph_filter_r quality; r_speeds_graph_maxdefault 200`. Seen in a screenshot.
+- **Solution:** `DrawQ_Line` should set `MATERIALFLAG_NOCULLFACE`, or order the ends.
+- **In Rust:** `r_stats.c` draws in the same order as C. `gl_draw.c` isn't migrated.
+
+## 95
+
+**Extreme settings of the graph don't work**
+
+- **Location:** `r_stats.c`. `r_speeds_graph_maxtimedelta 0` divides by 0 (line 488), and a graph that is wider than the screen begins to the left of it (line 430).
+- **Reproduce:** set `r_speeds_graph 1`, and one of these. Not tried.
+- **Solution:** at least 1 for the first one, and at least 0 for the start.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

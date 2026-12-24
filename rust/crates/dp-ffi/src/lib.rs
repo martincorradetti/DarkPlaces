@@ -97,6 +97,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "portals",
     feature = "r_lightning",
     feature = "r_sprites",
+    feature = "r_stats",
     feature = "sv_ents5"
 ))]
 pub mod model;
@@ -133,6 +134,8 @@ pub mod r_modules;
 pub mod r_sky;
 #[cfg(feature = "r_sprites")]
 pub mod r_sprites;
+#[cfg(feature = "r_stats")]
+pub mod r_stats;
 #[cfg(any(
     feature = "protocol",
     feature = "sv_ents",

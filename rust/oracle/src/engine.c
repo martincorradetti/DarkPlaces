@@ -765,10 +765,12 @@ cvar_t r_transparent_sortarraysize;
 cvar_t r_transparent_sortmindist;
 cvar_t r_transparent_sortmaxdist;
 
+void oracle_change_value(cvar_t *variable, float value);
+
 void Cvar_SetValueQuick(cvar_t *variable, float value)
 {
 	Con_Printf("%s to %f\n", variable->name ? variable->name : variable == &r_transparent_sortarraysize ? "size" : variable == &r_transparent_sortmindist ? "nearest" : "farthest", value);
-	oracle_change_setting(variable, value);
+	oracle_change_value(variable, value);
 }
 
 void oracle_set_sorting(int planar, int size, int nearest, int farthest)
@@ -2806,4 +2808,158 @@ void GL_Scissor(int x, int y, int width, int height)
 void GL_ScissorTest(int state)
 {
 	Con_Printf("scissor test %i\n", state);
+}
+
+// For r_stats.c.
+
+host_static_t host;
+cvar_t r_speeds;
+int sb_lines;
+qbool r_draw2d_force;
+static dp_font_t font;
+dp_fonts_t dp_fonts = {&font, 1};
+static struct { double now; unsigned int seed; int leaf; cl_locnode_t location; mleaf_t leafs[4]; } report;
+static struct { unsigned int hash; int count; } drawn_lines; // since the last time they were printed
+
+// What the renderer has counted.
+void oracle_set_statistics(const int *values)
+{
+	memcpy(r_refdef.stats, values, sizeof(r_refdef.stats));
+}
+
+int oracle_count_statistics(void)
+{
+	return r_stat_count;
+}
+
+// Forgets the ranges of the graph, which are still there after it is gone.
+void oracle_forget_ranges(void)
+{
+	memset(cls.r_speeds_graph_datamin, 0, sizeof(cls.r_speeds_graph_datamin));
+	memset(cls.r_speeds_graph_datamax, 0, sizeof(cls.r_speeds_graph_datamax));
+}
+
+// The time of the clock, and a number for how fast it runs.
+void oracle_set_clock(double now, unsigned int seed)
+{
+	report.now = now;
+	report.seed = seed;
+}
+
+// How much to show, the size of the screen, and the height of the status bar.
+void oracle_set_screen(int speeds, float width, float height, int lines)
+{
+	oracle_change_value(&r_speeds, speeds);
+	oracle_change_value(&vid_conwidth, width);
+	oracle_change_value(&vid_conheight, height);
+	sb_lines = lines;
+}
+
+// Prints what the engine has of the graph, and how many statistics aren't 0.
+void oracle_print_graph(void)
+{
+	size_t size = cls.r_speeds_graph_length * sizeof(r_refdef.stats);
+	int i, counted = 0;
+
+	for (i = 0;i < r_stat_count;i++)
+		counted += r_refdef.stats[i] != 0;
+	Con_Printf("%i counted, forced %i, graph of %i, last %i, %x, from %x to %x\n", counted, r_draw2d_force, cls.r_speeds_graph_length, cls.r_speeds_graph_current,
+		cls.r_speeds_graph_data ? hash_bytes(cls.r_speeds_graph_data, size) : 0,
+		hash_bytes(cls.r_speeds_graph_datamin, sizeof(cls.r_speeds_graph_datamin)), hash_bytes(cls.r_speeds_graph_datamax, sizeof(cls.r_speeds_graph_datamax)));
+}
+
+static mleaf_t *report_leaf(model_t *model, const vec3_t p)
+{
+	print_floats("leaf at", p, 3);
+	return report.leaf < 0 ? NULL : &report.leafs[report.leaf];
+}
+
+// The scene that was drawn. The viewer is in one of 4 leafs, or -1 for none, -2 if the world
+// can't tell, and -3 without a world.
+void oracle_set_scene(double realtime, double time, const float *viewer, const float *forward, float quality, float brightness, int particles, const char *location, int leaf)
+{
+	static model_t world;
+	static msurface_t surfaces[8];
+	static int visible[8] = {7, 0, 3, 3, 1, 6, 2, 5};
+	int i;
+
+	host.realtime = realtime;
+	cl.time = time;
+	VectorCopy(viewer, r_refdef.view.origin);
+	VectorCopy(forward, r_refdef.view.forward);
+	VectorCopy(viewer, cl.movement_origin);
+	r_refdef.view.quality = quality;
+	r_refdef.view.colorscale = brightness;
+	cl.num_particles = particles;
+	report.location.name = (char *)location;
+	report.leaf = leaf;
+	for (i = 0;i < 8;i++)
+		surfaces[i].num_triangles = 1 << i;
+	for (i = 0;i < 4;i++)
+	{
+		report.leafs[i].clusterindex = 100 + i;
+		report.leafs[i].areaindex = 10 + i;
+		report.leafs[i].numleafbrushes = 20 + i;
+		report.leafs[i].numleafsurfaces = i * 2;
+		report.leafs[i].firstleafsurface = visible + i / 2;
+	}
+	world.brush.data_leafs = report.leafs;
+	world.brush.PointInLeaf = leaf > -2 ? report_leaf : NULL;
+	world.num_surfaces = 8;
+	world.data_surfaces = surfaces;
+	r_refdef.scene.worldmodel = leaf > -3 ? &world : NULL;
+}
+
+cl_locnode_t *CL_Locs_FindNearest(const vec3_t point)
+{
+	print_floats("location of", point, 3);
+	return report.location.name ? &report.location : NULL;
+}
+
+double Sys_DirtyTime(void)
+{
+	Con_Printf("clock\n");
+	report.seed = report.seed * 1664525 + 1013904223;
+	return report.now += (report.seed >> 8) * 1e-9;
+}
+
+void GL_Finish(void)
+{
+	Con_Printf("finish\n");
+}
+
+void DrawQ_Line(float width, float x1, float y1, float x2, float y2, float r, float g, float b, float alpha, int flags)
+{
+	float line[] = {width, x1, y1, x2, y2, r, g, b, alpha, flags};
+
+	if (!drawn_lines.count++)
+		print_floats("line", line, 10);
+	drawn_lines.hash = hash_floats(drawn_lines.hash, line, 10);
+}
+
+void oracle_print_lines(void)
+{
+	if (drawn_lines.count)
+		Con_Printf("%i lines: %x\n", drawn_lines.count, drawn_lines.hash);
+	drawn_lines.count = drawn_lines.hash = 0;
+}
+
+void DrawQ_Fill(float x, float y, float width, float height, float red, float green, float blue, float alpha, int flags)
+{
+	float area[] = {x, y, width, height, red, green, blue, alpha, flags};
+
+	oracle_print_lines();
+	r_refdef.stats[r_stat_draws]++;
+	Con_Printf("forced %i, ", r_draw2d_force);
+	print_floats("fill", area, 9);
+}
+
+float DrawQ_String(float x, float y, const char *text, size_t maxlen, float scalex, float scaley, float basered, float basegreen, float baseblue, float basealpha, int flags, int *outcolor, qbool ignorecolorcodes, const dp_font_t *fnt)
+{
+	float values[] = {x, y, scalex, scaley, basered, basegreen, baseblue, basealpha, flags};
+
+	oracle_print_lines();
+	Con_Printf("forced %i, text \"%.*s\", %i %i %i %i, ", r_draw2d_force, maxlen ? (int)maxlen : (int)strlen(text), text, maxlen != 0, outcolor != NULL, ignorecolorcodes, fnt == &font);
+	print_floats("at", values, 9);
+	return 0;
 }
