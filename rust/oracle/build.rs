@@ -544,6 +544,23 @@ const FILES: &[(&str, &[&str])] = &[
     ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
+        "taskqueue.c",
+        &[
+            "taskqueue_minthreads",
+            "taskqueue_maxthreads",
+            "taskqueue_tasksperthread",
+            "TaskQueue_Init",
+            "TaskQueue_Shutdown",
+            "TaskQueue_Frame",
+            "TaskQueue_Enqueue",
+            "TaskQueue_Yield",
+            "TaskQueue_IsDone",
+            "TaskQueue_WaitForTaskDone",
+            "TaskQueue_Setup",
+            "TaskQueue_Task_CheckTasksDone",
+        ],
+    ),
+    (
         "utf8lib.c",
         &[
             "utf8_enable",

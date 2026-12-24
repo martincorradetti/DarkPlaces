@@ -30,6 +30,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, the sky, how sprites are turned, and the statistics with their graph. No `unsafe`, needs only `dp-math`. |
+| `crates/dp-tasks` | The queues that tasks wait in until a thread works on them, and how many threads there should be. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |

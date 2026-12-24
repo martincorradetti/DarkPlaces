@@ -53,6 +53,7 @@ mod sv_ents_csqc;
 mod sv_ents_nq;
 mod sv_move;
 mod svbsp;
+mod taskqueue;
 mod utf8lib;
 mod wad;
 mod world;
@@ -143,6 +144,7 @@ fn main() {
     sv_ents_nq::run(&bench);
     sv_move::run(&bench);
     svbsp::run(&bench);
+    taskqueue::run(&bench);
     utf8lib::run(&bench);
     wad::run(&bench);
     world::run(&bench);

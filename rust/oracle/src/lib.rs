@@ -1866,6 +1866,72 @@ pub mod r_stats {
     }
 }
 
+/// `taskqueue.c`
+pub mod taskqueue {
+    use super::*;
+    use dp_ffi::taskqueue::{Function, Task};
+
+    /// What a thread does, with its argument.
+    pub type Work = unsafe extern "C" fn(*mut c_void) -> c_int;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        // The settings, as `cvar_t`.
+        pub static mut c_taskqueue_minthreads: u8;
+        pub static mut c_taskqueue_maxthreads: u8;
+        pub static mut c_taskqueue_tasksperthread: u8;
+        pub fn c_TaskQueue_Init();
+        pub fn c_TaskQueue_Shutdown();
+        pub fn c_TaskQueue_Frame(shutdown: bool);
+        pub fn c_TaskQueue_Enqueue(numtasks: c_int, tasks: *mut Task);
+        pub fn c_TaskQueue_Yield(t: *mut Task);
+        pub fn c_TaskQueue_IsDone(t: *mut Task) -> bool;
+        pub fn c_TaskQueue_WaitForTaskDone(t: *mut Task);
+        pub fn c_TaskQueue_Setup(
+            t: *mut Task,
+            preceding: *mut Task,
+            func: Option<Function>,
+            i0: usize,
+            i1: usize,
+            p0: *mut c_void,
+            p1: *mut c_void,
+        );
+        pub fn c_TaskQueue_Task_CheckTasksDone(t: *mut Task);
+
+        /// How to start a thread, and how to wait for its end.
+        pub fn oracle_set_threads(
+            start: unsafe extern "C" fn(Work, *mut c_void) -> *mut c_void,
+            wait: unsafe extern "C" fn(*mut c_void) -> c_int,
+        );
+        /// How often the lock was taken and not given back.
+        pub fn oracle_locks() -> c_int;
+        pub fn oracle_task_size() -> usize;
+    }
+
+    /// Starts a real thread.
+    ///
+    /// # Safety
+    ///
+    /// The other thread must be able to do this with `data`.
+    pub unsafe extern "C" fn start_thread(work: Work, data: *mut c_void) -> *mut c_void {
+        let data = data as usize;
+        // SAFETY: the caller guarantees this.
+        let thread = std::thread::spawn(move || unsafe { work(data as *mut c_void) });
+        Box::into_raw(Box::new(thread)).cast()
+    }
+
+    /// Waits for the end of a thread.
+    ///
+    /// # Safety
+    ///
+    /// It must come from [`start_thread`], and this can only be called once for it.
+    pub unsafe extern "C" fn wait_for_thread(thread: *mut c_void) -> c_int {
+        // SAFETY: the caller guarantees this.
+        let thread = unsafe { Box::from_raw(thread.cast::<std::thread::JoinHandle<c_int>>()) };
+        thread.join().unwrap()
+    }
+}
+
 /// `snd_mix.c`. Its functions, and what they work on, are the same for all threads.
 pub mod mixer {
     use super::*;

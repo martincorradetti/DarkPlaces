@@ -126,13 +126,18 @@ mempool_t *_Mem_AllocPool(const char *name, unsigned flags, mempool_t *parent, c
 }
 
 void _Mem_Free(void *data, const char *filename, int fileline);
+int oracle_locks(void);
+static void *resize_queue(void *data, size_t size);
 
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
 	// Large blocks are only cleared where something uses them.
 	qbool large = size > 1 << 20;
-	void *memory = large ? calloc(size, 1) : malloc(size);
+	void *memory;
 
+	if (oracle_locks()) // only taskqueue.c does this with a lock
+		return resize_queue(data, size);
+	memory = large ? calloc(size, 1) : malloc(size);
 	if (!size)
 	{
 		free(memory);
@@ -3010,4 +3015,77 @@ int S_StartSound(int entnum, int entchannel, sfx_t *sfx, vec3_t origin, float fv
 	Con_Printf("start %i %i, ", entnum, entchannel);
 	print_floats("at", values, 5);
 	return video_channel;
+}
+
+// For taskqueue.c. Threads come from the test, see lib.rs.
+
+#include "taskqueue.h"
+
+typedef int (*threadfunction_t)(void *);
+
+static struct { void *(*start)(threadfunction_t, void *); int (*wait)(void *); int locks; } threads;
+
+void oracle_set_threads(void *(*start)(threadfunction_t, void *), int (*wait)(void *))
+{
+	threads.start = start;
+	threads.wait = wait;
+}
+
+// How often the lock was taken and not given back.
+int oracle_locks(void)
+{
+	return threads.locks;
+}
+
+size_t oracle_task_size(void)
+{
+	return sizeof(taskqueue_task_t);
+}
+
+void _Thread_AtomicLock(Thread_SpinLock *lock, const char *filename, int fileline)
+{
+	while (__atomic_exchange_n(lock, 1, __ATOMIC_ACQUIRE))
+		;
+	threads.locks++; // only the thread with the lock does this
+}
+
+void _Thread_AtomicUnlock(Thread_SpinLock *lock, const char *filename, int fileline)
+{
+	threads.locks--;
+	__atomic_store_n(lock, 0, __ATOMIC_RELEASE);
+}
+
+void *_Thread_CreateThread(threadfunction_t function, void *data, const char *filename, int fileline)
+{
+	return threads.start(function, data);
+}
+
+int _Thread_WaitThread(void *thread, int result, const char *filename, int fileline)
+{
+	Con_Printf("wait, or %i\n", result);
+	return threads.wait(thread);
+}
+
+double Sys_Sleep(double time)
+{
+	Con_Printf("sleep %f\n", time);
+	return time;
+}
+
+// The memory of a queue. This keeps what was there, and clears the rest.
+static void *resize_queue(void *data, size_t size)
+{
+	static struct { void *data; size_t size; } queues[2]; // of C and of Rust
+	int i = queues[0].data == data ? 0 : 1;
+
+	if (queues[i].data != data)
+		abort();
+	allocations += !data;
+	last_allocation = size;
+	if (!(data = realloc(data, size)))
+		abort();
+	memset((char *)data + queues[i].size, 0, size - queues[i].size);
+	queues[i].data = data;
+	queues[i].size = size;
+	return data;
 }

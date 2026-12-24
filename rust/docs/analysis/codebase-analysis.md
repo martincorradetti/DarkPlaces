@@ -114,6 +114,7 @@ What the first candidates own and touch:
 | `r_sky` | Six textures and the name of the sky, now in Rust's memory. `gl_rmain.c` reads and writes two of its variables. Registers a part of the renderer | Migrated. `rust/bridge_common.c` tells it the view and the textures of the map |
 | `r_stats` | The settings and the text. The statistics stay in `r_refdef`, where all of the renderer writes to them, and the data of the graph in `cls` | Migrated. `rust/bridge_common.c` tells it where they are |
 | `dpvsimpledecode` | One block for each video, which `cl_video.c` holds and frees through function pointers | Migrated. Plays the sound of the video through `snd_main.c` |
+| `taskqueue` | The queue and the threads. The tasks belong to those who add them, such as `r_shadow.c` | Migrated. Rust only has pointers to the tasks, because other threads change them |
 
 ## How a frame runs
 

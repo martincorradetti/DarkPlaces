@@ -71,7 +71,6 @@ OBJ_COMMON= \
 	sv_user.o \
 	svvm_cmds.o \
 	sys_shared.o \
-	taskqueue.o \
 	vid_shared.o \
 	view.o \
 	zone.o \

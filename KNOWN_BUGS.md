@@ -79,6 +79,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [103](#103) | `playvideo` | `cl_video.c` | A checkerboard instead of the picture | Reproduced | Not migrated |
 | [104](#104) | The end of a video | `dpvsimpledecode.c` | Another sound can stop | By reading | Same as C |
 | [105](#105) | Incomplete videos | `dpvsimpledecode.c` | No error | Reproduced in a test | Same as C |
+| [106](#106) | Several threads for tasks | `taskqueue.c` | Only the first one works | By reading | Same as C |
+| [107](#107) | Threads for tasks | `taskqueue.c` | They use a processor without work | By reading | Same as C |
+| [108](#108) | A thread that can't be started | `taskqueue.c` | The engine waits forever | By reading | Same as C |
+| [109](#109) | Tasks that are done | `r_shadow.c` | Results could be seen too early | By reading | Not migrated |
 
 ## 1
 
@@ -707,6 +711,42 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** cut off the end of a DPV file and play it. Compared in a test.
 - **Solution:** use the result.
 - **In Rust:** the same as in C.
+
+## 106
+
+**Only the first thread gets tasks**
+
+- **Location:** `taskqueue.c`, `TaskQueue_DistributeTasks`. `enqueuethread` never changes, so all tasks go to the thread with this number. More threads don't make anything faster.
+- **Reproduce:** `taskqueue_minthreads 4`. By reading.
+- **Solution:** go on to the next thread after each task.
+- **In Rust:** the same as in C.
+
+## 107
+
+**Threads without work never sleep**
+
+- **Location:** `taskqueue.c`, `TaskQueue_ThreadFunc`. `sleepcounter` is set back to 0 in each round (line 100), so it never reaches the number at which a thread sleeps.
+- **Reproduce:** `taskqueue_minthreads 1`, and look at the use of the processor. Not tried.
+- **Solution:** only set it back after a task, or after sleeping.
+- **In Rust:** the same as in C.
+
+## 108
+
+**If a thread can't be started, its tasks are never done**
+
+- **Location:** `taskqueue.c`, `TaskQueue_Frame`. The number of threads grows even if `Thread_CreateThread` fails, so tasks are given to a thread that doesn't exist, and `TaskQueue_WaitForTaskDone` waits for them.
+- **Reproduce:** needs a system that refuses new threads. By reading.
+- **Solution:** only count threads that were started.
+- **In Rust:** the same as in C.
+
+## 109
+
+**Tasks say that they are done without a memory barrier**
+
+- **Location:** `r_shadow.c`, where tasks set `done` to 1. On processors that reorder writes, such as ARM, another thread can see this before it sees the results.
+- **Reproduce:** needs threads and such a processor. Not tried.
+- **Solution:** an atomic write with release semantics.
+- **In Rust:** `taskqueue.c` reads it with acquire semantics, but the write is still in C.
 
 ## Not a bug in the engine
 

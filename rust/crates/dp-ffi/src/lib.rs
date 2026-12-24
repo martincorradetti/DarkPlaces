@@ -175,6 +175,8 @@ pub mod sv_ents_nq;
 pub mod sv_move;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
+#[cfg(feature = "taskqueue")]
+pub mod taskqueue;
 #[cfg(feature = "utf8lib")]
 pub mod utf8lib;
 #[cfg(feature = "wad")]
@@ -441,6 +443,23 @@ mod engine {
                 line as c_int,
             )
         }
+    }
+
+    /// Changes the size of memory from [`allocate`], which moves. What is new is cleared.
+    /// If `data` is null, this allocates memory.
+    ///
+    /// # Safety
+    ///
+    /// As for [`allocate`] and [`free`].
+    pub unsafe fn reallocate(
+        pool: *mut c_void,
+        data: *mut c_void,
+        size: usize,
+        file: &'static CStr,
+        line: u32,
+    ) -> *mut c_void {
+        // SAFETY: the caller guarantees this.
+        unsafe { _Mem_Alloc(pool, data, size, 16, file.as_ptr(), line as c_int) }
     }
 
     /// Frees memory from [`allocate`].
