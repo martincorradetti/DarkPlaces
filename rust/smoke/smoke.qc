@@ -14,6 +14,12 @@ entity trace_ent;
 vector v_forward, v_up, v_right;
 void end_sys_globals;
 
+// Settings, whose values the engine writes here. See SETTINGS_COMMANDS.
+float autocvar_smoke_number;
+vector autocvar_smoke_vector;
+string autocvar_smoke_text = "from the program";
+float autocvar_sv_gravity;
+
 .float modelindex;
 .vector absmin, absmax;
 .float movetype, solid;

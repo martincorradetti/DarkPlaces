@@ -116,6 +116,7 @@ What the first candidates own and touch:
 | `dpvsimpledecode` | One block for each video, which `cl_video.c` holds and frees through function pointers | Migrated. Plays the sound of the video through `snd_main.c` |
 | `taskqueue` | The queue and the threads. The tasks belong to those who add them, such as `r_shadow.c` | Migrated. Rust only has pointers to the tasks, because other threads change them |
 | `thread_sdl` | Nothing of its own | Migrated. The engine only has pointers to SDL's threads and mutexes. `rust/bridge_sdl.c` starts the threads |
+| `cvar` | The list of settings, their texts, and the places of their values in the QuakeC programs | Migrated. Each setting stays a C structure, because every file of the engine has some |
 | `sv_save` | Nothing of its own. Reads and changes the whole state of the game | Migrated. Reading words, entities and lists of texts are still in C. Errors leave with `longjmp`. `rust/bridge_common.c` tells it what is saved |
 | `cap_avi` | The state of a recorded video is in `cls.capturevideo`, with memory for the index | Migrated. `cl_screen.c` calls it through function pointers. `rust/bridge.c` tells it where the state is |
 | `cap_ogg` | The functions of four libraries, and 10 settings. The state of a recorded video is in `cls.capturevideo` | Migrated. Shares `Bridge_Recording` with `cap_avi`, and the structures of libvorbis with `snd_ogg` |

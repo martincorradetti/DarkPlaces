@@ -2,6 +2,7 @@
 // benchmarks. Both the C files and their Rust replacements use these.
 
 #include "quakedef.h"
+#include <malloc.h>
 #include "protocol.h"
 #include <setjmp.h>
 #include "utf8lib.h"
@@ -113,6 +114,7 @@ mempool_t *zonemempool = (mempool_t *)&pools[0];
 static _Thread_local int allocations;
 static _Thread_local size_t last_allocation;
 static _Thread_local qbool clear_temporary; // for a file that relies on it
+static _Thread_local qbool resizes; // for a file that needs what was in a block that grows
 
 void *oracle_pool(void)
 {
@@ -147,7 +149,7 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 
 	if (oracle_locks()) // only taskqueue.c does this with a lock
 		return resize_queue(data, size);
-	memory = large ? calloc(size, 1) : malloc(size);
+	memory = large || resizes ? calloc(size, 1) : malloc(size); // calloc clears the whole block
 	if (!size)
 	{
 		free(memory);
@@ -156,6 +158,18 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 	}
 	if (!memory)
 		abort();
+	if (resizes)
+	{
+		if (data)
+		{
+			memcpy(memory, data, min(size, malloc_usable_size(data)));
+			_Mem_Free(data, filename, fileline);
+		}
+		else if (pool == tempmempool)
+			memset(memory, 0xa5, size);
+		allocations++;
+		return memory;
+	}
 	if (data)
 	{
 		// No caller needs what was there, and nothing should depend on it.
@@ -5645,4 +5659,162 @@ float S_GetChannelPosition(unsigned int ch_ind)
 {
 	Con_Printf("place of channel %u\n", ch_ind);
 	return music.position;
+}
+
+// For cvar.c: the console of a player on a server, with three programs that have settings as
+// global variables.
+
+char *_Mem_strdup(mempool_t *pool, const char *s, const char *filename, int fileline)
+{
+	size_t size = strlen(s) + 1;
+
+	return memcpy(_Mem_Alloc(pool, NULL, size, 16, filename, fileline), s, size);
+}
+
+cvar_t sv_disablenotify = {CF_SERVER, "sv_disablenotify", "0", ""};
+
+qbool Cmd_Exists(cmd_state_t *cmd, const char *cmd_name)
+{
+	return cmd == cmd_local && !strncmp(cmd_name, "cmd", 3);
+}
+
+void SV_BroadcastPrintf(const char *fmt, ...)
+{
+	va_list args;
+	char text[1 << 15];
+
+	va_start(args, fmt);
+	vsnprintf(text, sizeof(text), fmt, args);
+	va_end(args);
+	Con_Printf("everyone: %s", text);
+}
+
+void CL_SetInfo(const char *key, const char *value, qbool send, qbool allowstarkey, qbool allowmodel, qbool quiet)
+{
+	Con_Printf("info %s = %s, %i %i %i %i\n", key, value, send, allowstarkey, allowmodel, quiet);
+}
+
+const char *PRVM_ChangeEngineString(prvm_prog_t *prog, int i, const char *s)
+{
+	Con_Printf("%s gets text %i: %s\n", prog->name, i, s);
+	return s;
+}
+
+#define SETTING_GLOBALS 16
+static prvm_vec_t setting_globals[2][SETTING_GLOBALS]; // one for each version
+
+// Which programs are loaded, whether there is a server, and whether it is quiet.
+void oracle_setting_state(int version, unsigned int loaded, qbool active, int quiet, int verbose)
+{
+	static const char *names[PRVM_PROG_MAX] = {"server", "client", "menu"};
+	static mdef_t defs[] =
+	{
+		{ev_void, 0}, {ev_float, 1}, {ev_vector, 2}, {ev_string, 5}, {ev_float | DEF_SAVEGLOBAL, 6},
+		{ev_vector | DEF_SAVEGLOBAL, 7}, {ev_string | DEF_SAVEGLOBAL, 10}, {ev_entity, 11},
+	};
+	int i;
+
+	for (i = 0;i < PRVM_PROG_MAX;i++)
+	{
+		prvm_prog_list[i].loaded = loaded >> i & 1;
+		prvm_prog_list[i].name = names[i];
+		prvm_prog_list[i].globaldefs = defs;
+		prvm_prog_list[i].globals.fp = setting_globals[version];
+	}
+	sv.active = active;
+	sv_disablenotify.integer = quiet;
+	resizes = true;
+	developer_extra.integer = verbose;
+}
+
+cvar_t *oracle_new_setting(unsigned int flags, const char *name, const char *string)
+{
+	cvar_t *setting = calloc(1, sizeof(*setting));
+
+	if (!setting)
+		abort();
+	setting->flags = flags;
+	setting->name = strdup(name);
+	setting->string = strdup(string);
+	setting->description = "of the engine";
+	return setting;
+}
+
+void oracle_use_setting(cvar_t *setting, int program, int definition, int text)
+{
+	setting->globaldefindex[program] = definition;
+	setting->globaldefindex_stringno[program] = text;
+}
+
+// A source of commands with these words.
+cmd_state_t *oracle_setting_command(cvar_state_t *cvars, unsigned int flags, int argc, const char *const *argv)
+{
+	static cmd_state_t command;
+	int i;
+
+	command.null_string = "";
+	command.cvars = cvars;
+	command.cvars_flagsmask = flags;
+	command.argc = argc;
+	for (i = 0;i < argc;i++)
+		command.argv[i] = argv[i];
+	return &command;
+}
+
+void oracle_local_settings(unsigned int flags)
+{
+	cmd_local->cvars_flagsmask = flags;
+}
+
+// Prints the list, and with links also the table.
+void oracle_print_settings(const cvar_state_t *cvars, int version, qbool links)
+{
+	const cvar_t *var;
+	const cvar_hash_t *hash;
+	int i;
+
+	for (var = cvars->vars;var;var = var->next)
+	{
+		Con_Printf("%s: %x \"%s\" \"%s\" %i %a [%s] \"%s\" %i", var->name, var->flags, var->string, var->defstring,
+			var->integer, var->value, var->description, var->initstring ? var->initstring : "none", var->aliases_size);
+		for (i = 0;i < var->aliases_size;i++)
+			Con_Printf(" %s", var->aliases[i]);
+		if (var->aliases && var->aliases[i])
+			Con_Printf(" no end");
+		for (i = 0;i < PRVM_PROG_MAX;i++)
+			Con_Printf(" %i:%i", var->globaldefindex[i], var->globaldefindex[i] < 0 ? 0 : var->globaldefindex_stringno[i]);
+		Con_Printf("%s\n", var->callback ? " calls" : "");
+	}
+	for (i = 0;i < SETTING_GLOBALS;i++)
+		Con_Printf("%x ", ((const unsigned int *)setting_globals[version])[i]);
+	for (i = 0;links && i < CVAR_HASHSIZE;i++)
+		for (hash = cvars->hashtable[i];hash;hash = hash->next)
+			Con_Printf("\n%i %s", i, hash->cvar->name);
+	Con_Printf("\n");
+}
+
+void oracle_forget_settings(cvar_state_t *cvars, int version)
+{
+	memset(cvars, 0, sizeof(*cvars));
+	memset(setting_globals[version], 0, sizeof(setting_globals[version]));
+}
+
+void oracle_print_setting(const cvar_t *setting)
+{
+	Con_Printf("changed %s to \"%s\" %i\n", setting->name, setting->string, setting->integer);
+}
+
+size_t oracle_setting_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(cvar_t), offsetof(cvar_t, name), offsetof(cvar_t, string), offsetof(cvar_t, description),
+		offsetof(cvar_t, integer), offsetof(cvar_t, value), offsetof(cvar_t, defstring), offsetof(cvar_t, callback),
+		offsetof(cvar_t, aliases), offsetof(cvar_t, aliases_size), offsetof(cvar_t, initstring),
+		offsetof(cvar_t, globaldefindex), offsetof(cvar_t, globaldefindex_stringno), offsetof(cvar_t, next),
+		sizeof(cvar_state_t), offsetof(cvar_state_t, hashtable), sizeof(cvar_hash_t), offsetof(cvar_hash_t, next),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

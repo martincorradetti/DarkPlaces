@@ -26,6 +26,7 @@ mod com_game;
 mod com_infostring;
 mod com_msg;
 mod curves;
+mod cvar;
 mod dpvsimpledecode;
 mod filematch;
 mod fractalnoise;
@@ -127,6 +128,7 @@ fn main() {
     com_infostring::run(&bench);
     com_msg::run(&bench);
     curves::run(&bench);
+    cvar::run(&bench);
     dpvsimpledecode::run(&bench);
     filematch::run(&bench);
     fractalnoise::run(&bench);

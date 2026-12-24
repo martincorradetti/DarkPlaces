@@ -110,6 +110,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [153](#153) | Modules that can't start | `snd_xmp.c` | Uses more and more memory | Reproduced in a test | Corrected |
 | [154](#154) | Barriers | `thread_sdl.c` | Threads can wait forever | By reading | Same as C |
 | [155](#155) | Barriers | `thread_sdl.c` | Their memory isn't freed | By reading | Same as C |
+| [156](#156) | Settings | `cvar.c` | A second name can equal the name of another setting | Compared with C | Same as C |
 
 ## 1
 
@@ -1016,6 +1017,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `thread_sdl.c`, `_Thread_DestroyBarrier`, which frees the mutex and the condition variable, but not the barrier itself.
 - **Reproduce:** destroy a barrier. Nothing in the engine uses them.
 - **Solution:** call `Z_Free(b)` at the end.
+- **In Rust:** the same as in C.
+
+## 156
+
+**A second name of a setting can equal the name of another setting**
+
+- **Location:** `cvar.c`, `Cvar_RegisterVirtual`. It looks for a setting with that name with `Cvar_FindVar(&cvars_all, name, 0)`. The flags 0 fit no setting, so it never finds one and doesn't warn.
+- **Reproduce:** `Cvar_RegisterVirtual(&sv_gravity, "sv_friction")` in the engine's code. It doesn't have such names at the moment.
+- **Solution:** look with `~0` as flags.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

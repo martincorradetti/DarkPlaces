@@ -5,7 +5,7 @@ Last updated: 2026-12-23
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2. Engine services | All 9 files migrated, C is still the default |
+| 2. Engine services | All 10 files migrated, C is still the default |
 | 3. Collision and world | 3 of 4 parts migrated: `collision.c`, `world.c` and `cl_collision.c`. Missing are the traces in `model_brush.c` |
 | 4. Files and formats | 7 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c`, `dpvsimpledecode.c`, `snd_ogg.c` |
 | 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
@@ -13,9 +13,9 @@ Last updated: 2026-12-23
 | 7. Server, client, sound | 13 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `sv_demo.c`, `cl_demo.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c` |
 | 8. Renderer | 7 files migrated: `meshqueue.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c` |
 
-61 of 118 C files have a Rust replacement: about 23,400 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+62 of 118 C files have a Rust replacement: about 24,200 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c` and `snd_ogg.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c`, `thread_sdl.c`.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c` and `snd_ogg.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c`, `thread_sdl.c`, `cvar.c`.
 
 ## Migrated files
 
@@ -82,6 +82,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `cap_ogg.c` | Same calls of the libraries with the same contents, and same bytes in the file, for 5,000 random videos and settings with made-up libraries, and 141 complete files with the real libogg 1.3.5, libtheora 1.1.1 and libvorbis 1.3.7. Libraries that are missing | Without the time that the libraries take: pictures 21% and sound 15% faster | C |
 | `snd_xmp.c` | Same samples, messages and calls to the library for 12,000 random files of a made-up library, and 200 modules with the real libxmp 4.6.0. Libraries that are missing or too old | Equal | C |
 | `thread_sdl.c` | Same calls to SDL and same results for 20,000 random sequences with a made-up SDL, and the same counts when real threads meet at a barrier and take turns | See the benchmarks. SDL does most of the work | C |
+| `cvar.c` | Same settings, messages, saved files and values in QuakeC programs for 4,000 random sequences of calls, 20,000 vectors, long texts and large numbers | See the benchmarks | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -98,6 +99,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 - `EntityFrameQW_AllocDatabase` and `EntityFrameQW_FreeDatabase` don't exist in the Rust build. Nothing else calls them.
 - Beams of lightning: if the place in the texture doesn't fit in an `int`, it is the nearest one that does. C leaves this undefined.
 - DPV videos: `dpvsimpledecode_error` doesn't exist in the Rust build. Nothing else uses it. The other functions can only be called through `clvideo_t`, as `cl_video.c` does.
+- `cvar.c`: `FILLALLCVARSWITHRUBBISH` in `cvar.c`, which is switched off, has no effect on the Rust version.
 - `thread_sdl.c`: `THREADDISABLE` and `THREADDEBUG` in `thread.h`, which are switched off, have no effect on the Rust version.
 - `snd_xmp.c`: only replaced if libxmp is loaded when the engine starts, which is the default (`DP_LINK_XMP=dlopen`). A player that can't start is freed.
 - `cap_ogg.c`: the list `mapping` can't be used by other files in the Rust build, which none does. If one of the libraries can't start to compress, recording stops with a message.

@@ -34,7 +34,6 @@ OBJ_COMMON= \
 	common.o \
 	console.o \
 	csprogs.o \
-	cvar.o \
 	difftest.o \
 	fs.o \
 	ft2.o \

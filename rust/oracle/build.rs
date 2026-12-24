@@ -250,6 +250,46 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "cvar.c",
+        &[
+            "cvar_dummy_description",
+            "cvars_all",
+            "cvars_null",
+            "Cvar_FindVar",
+            "Cvar_FindVarAfter",
+            "Cvar_VariableValueOr",
+            "Cvar_VariableValue",
+            "Cvar_VariableStringOr",
+            "Cvar_VariableString",
+            "Cvar_VariableDefString",
+            "Cvar_VariableDescription",
+            "Cvar_CompleteVariable",
+            "Cvar_CompleteCountPossible",
+            "Cvar_CompleteBuildList",
+            "Cvar_PrintHelp",
+            "Cvar_CompleteCvarPrint",
+            "Cvar_Set",
+            "Cvar_SetValue",
+            "Cvar_RegisterCallback",
+            "Cvar_RegisterVirtual",
+            "Cvar_Get",
+            "Cvar_Readonly",
+            "Cvar_Command",
+            "Cvar_UnlockDefaults",
+            "Cvar_LockDefaults_f",
+            "Cvar_SaveInitState",
+            "Cvar_RestoreInitState",
+            "Cvar_ResetToDefaults_All_f",
+            "Cvar_ResetToDefaults_NoSaveOnly_f",
+            "Cvar_ResetToDefaults_SaveOnly_f",
+            "Cvar_WriteVariables",
+            "Cvar_List_f",
+            "Cvar_Set_f",
+            "Cvar_SetA_f",
+            "Cvar_Del_f",
+        ],
+    ),
+    (
         "dpvsimpledecode.c",
         &[
             "dpvsimpledecode_open",
@@ -728,6 +768,7 @@ const FILES: &[(&str, &[&str])] = &[
 /// Parts of files that the C code needs, when the rest of the file would need half
 /// of the engine: from the first text up to the next occurrence of the second.
 const PARTS: &[(&str, &str, &str)] = &[
+    ("cmd.c", "qbool Cmd_QuoteString(", "\n}\n"),
     ("common.c", "void SZ_Clear (sizebuf_t *buf)\n", "\n}\n"),
     ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
     ("common.c", "void SZ_Write (", "\n}\n"),
@@ -822,6 +863,15 @@ const MODULES: &str = "#undef XMP_LoadModFile
 qbool oracle_load_module(const char *filename, struct sfx_s *sfx);
 ";
 
+/// Functions of `cvar.c` that `engine.c` also has, for the tests of other files.
+const SETTINGS: [&str; 5] = [
+    "Cvar_RegisterVariable",
+    "Cvar_SetQuick",
+    "Cvar_SetValueQuick",
+    "Cvar_Callback",
+    "Cvar_UpdateAllAutoCvars",
+];
+
 fn main() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut build = cc::Build::new();
@@ -895,6 +945,15 @@ fn main() {
             let (before, after) = text.split_once(include).expect("where it is declared");
             let path = Path::new(&out).join(file);
             std::fs::write(&path, [before, include, MODULES, after].concat()).unwrap();
+            build.file(path);
+        } else if *file == "cvar.c" {
+            // Other files use the functions of `engine.c` with these names.
+            let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            let include = "#include \"quakedef.h\"\n";
+            let (before, after) = text.split_once(include).expect("where it includes");
+            let names = SETTINGS.map(|name| format!("#define {name} c_{name}\n"));
+            let path = Path::new(&out).join(file);
+            std::fs::write(&path, [before, include, &names.concat(), after].concat()).unwrap();
             build.file(path);
         } else {
             build.file(path);

@@ -593,6 +593,121 @@ pub mod com_msg {
     }
 }
 
+/// `cvar.c`
+pub mod cvar {
+    use super::*;
+    use dp_ffi::cvar::*;
+
+    /// What a setting calls after a change.
+    pub type Callback = unsafe extern "C" fn(*mut Setting);
+
+    macro_rules! functions {
+        ($($c:ident $rust:ident($($name:ident: $type:ty),*) $(-> $result:ty)?;)*) => {
+            #[allow(missing_docs)]
+            unsafe extern "C" {
+                $(pub fn $c($($name: $type),*) $(-> $result)?;)*
+            }
+
+            /// All functions of one version.
+            #[allow(missing_docs, non_snake_case)]
+            #[derive(Debug)]
+            pub struct Functions {
+                $(pub $rust: unsafe extern "C" fn($($type),*) $(-> $result)?,)*
+            }
+
+            /// Those of the C file.
+            pub const C: Functions = Functions { $($rust: $c,)* };
+            /// Those of its replacement.
+            pub const RUST: Functions = Functions { $($rust,)* };
+        };
+    }
+
+    functions! {
+        c_Cvar_Callback Cvar_Callback(var: *mut Setting);
+        c_Cvar_Command Cvar_Command(cmd: *mut c_void) -> bool;
+        c_Cvar_CompleteBuildList Cvar_CompleteBuildList(cvars: *mut Settings, partial: *const c_char, neededflags: c_uint) -> *mut *const c_char;
+        c_Cvar_CompleteCountPossible Cvar_CompleteCountPossible(cvars: *mut Settings, partial: *const c_char, neededflags: c_uint) -> c_int;
+        c_Cvar_CompleteCvarPrint Cvar_CompleteCvarPrint(cvars: *mut Settings, partial: *const c_char, neededflags: c_uint);
+        c_Cvar_CompleteVariable Cvar_CompleteVariable(cvars: *mut Settings, partial: *const c_char, neededflags: c_uint) -> *const c_char;
+        c_Cvar_Del_f Cvar_Del_f(cmd: *mut c_void);
+        c_Cvar_FindVar Cvar_FindVar(cvars: *mut Settings, var_name: *const c_char, neededflags: c_uint) -> *mut Setting;
+        c_Cvar_FindVarAfter Cvar_FindVarAfter(cvars: *mut Settings, prev_var_name: *const c_char, neededflags: c_uint) -> *mut Setting;
+        c_Cvar_Get Cvar_Get(cvars: *mut Settings, name: *const c_char, value: *const c_char, flags: c_uint, newdescription: *const c_char) -> *mut Setting;
+        c_Cvar_List_f Cvar_List_f(cmd: *mut c_void);
+        c_Cvar_LockDefaults_f Cvar_LockDefaults_f(cmd: *mut c_void);
+        c_Cvar_PrintHelp Cvar_PrintHelp(cvar: *mut Setting, name: *const c_char, full: bool);
+        c_Cvar_Readonly Cvar_Readonly(var: *mut Setting, cmd_name: *const c_char) -> bool;
+        c_Cvar_RegisterCallback Cvar_RegisterCallback(variable: *mut Setting, callback: Option<unsafe extern "C" fn(*mut Setting)>);
+        c_Cvar_RegisterVariable Cvar_RegisterVariable(variable: *mut Setting);
+        c_Cvar_RegisterVirtual Cvar_RegisterVirtual(variable: *mut Setting, name: *const c_char);
+        c_Cvar_ResetToDefaults_All_f Cvar_ResetToDefaults_All_f(cmd: *mut c_void);
+        c_Cvar_ResetToDefaults_NoSaveOnly_f Cvar_ResetToDefaults_NoSaveOnly_f(cmd: *mut c_void);
+        c_Cvar_ResetToDefaults_SaveOnly_f Cvar_ResetToDefaults_SaveOnly_f(cmd: *mut c_void);
+        c_Cvar_RestoreInitState Cvar_RestoreInitState(cvars: *mut Settings);
+        c_Cvar_SaveInitState Cvar_SaveInitState(cvars: *mut Settings);
+        c_Cvar_Set Cvar_Set(cvars: *mut Settings, var_name: *const c_char, value: *const c_char);
+        c_Cvar_SetA_f Cvar_SetA_f(cmd: *mut c_void);
+        c_Cvar_SetQuick Cvar_SetQuick(var: *mut Setting, value: *const c_char);
+        c_Cvar_SetValue Cvar_SetValue(cvars: *mut Settings, var_name: *const c_char, value: f32);
+        c_Cvar_SetValueQuick Cvar_SetValueQuick(var: *mut Setting, value: f32);
+        c_Cvar_Set_f Cvar_Set_f(cmd: *mut c_void);
+        c_Cvar_UnlockDefaults Cvar_UnlockDefaults(cmd: *mut c_void);
+        c_Cvar_UpdateAllAutoCvars Cvar_UpdateAllAutoCvars(cvars: *mut Settings);
+        c_Cvar_VariableDefString Cvar_VariableDefString(cvars: *mut Settings, var_name: *const c_char, neededflags: c_uint) -> *const c_char;
+        c_Cvar_VariableDescription Cvar_VariableDescription(cvars: *mut Settings, var_name: *const c_char, neededflags: c_uint) -> *const c_char;
+        c_Cvar_VariableString Cvar_VariableString(cvars: *mut Settings, var_name: *const c_char, neededflags: c_uint) -> *const c_char;
+        c_Cvar_VariableStringOr Cvar_VariableStringOr(cvars: *mut Settings, var_name: *const c_char, def: *const c_char, neededflags: c_uint) -> *const c_char;
+        c_Cvar_VariableValue Cvar_VariableValue(cvars: *mut Settings, var_name: *const c_char, neededflags: c_uint) -> f32;
+        c_Cvar_VariableValueOr Cvar_VariableValueOr(cvars: *mut Settings, var_name: *const c_char, def: f32, neededflags: c_uint) -> f32;
+        c_Cvar_WriteVariables Cvar_WriteVariables(cvars: *mut Settings, f: *mut c_void);
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static mut c_cvars_all: Settings;
+
+        /// Which programs are loaded (as bits), whether a server runs and tells nobody about
+        /// changes, and whether everything is printed.
+        pub fn oracle_setting_state(
+            version: c_int,
+            loaded: c_uint,
+            active: bool,
+            quiet: c_int,
+            verbose: c_int,
+        );
+        /// A setting that isn't registered yet.
+        pub fn oracle_new_setting(
+            flags: c_uint,
+            name: *const c_char,
+            string: *const c_char,
+        ) -> *mut Setting;
+        /// Makes a setting belong to a variable of a program.
+        pub fn oracle_use_setting(
+            setting: *mut Setting,
+            program: c_int,
+            definition: c_int,
+            text: c_int,
+        );
+        /// A source of commands that has read these words.
+        pub fn oracle_setting_command(
+            cvars: *mut Settings,
+            flags: c_uint,
+            argc: c_int,
+            argv: *const *const c_char,
+        ) -> *mut c_void;
+        /// Which settings this program has.
+        pub fn oracle_local_settings(flags: c_uint);
+        /// Prints the list, and with `links` also the table.
+        pub fn oracle_print_settings(cvars: *const Settings, version: c_int, links: bool);
+        /// Makes the list and the table empty.
+        pub fn oracle_forget_settings(cvars: *mut Settings, version: c_int);
+        pub fn oracle_print_setting(setting: *const Setting);
+        pub fn oracle_setting_layout(out: *mut usize) -> usize;
+        pub fn oracle_allocations() -> c_int;
+        pub fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
+    }
+}
+
 /// `curves.c`
 pub mod curves {
     use super::*;

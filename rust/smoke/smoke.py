@@ -723,6 +723,61 @@ def read_saved_games(gamedir):
     return {str(path.relative_to(folder)).replace("\\", "/"): path.read_bytes().decode("latin-1") for path in files}
 
 
+SHOW_GLOBALS = [f"prvm_global server autocvar_{name}" for name in ("smoke_number", "smoke_vector", "smoke_text", "sv_gravity")]
+SETTINGS_COMMANDS = [
+    "echo SETTINGS start", "cvarlist", "map flooded", *SHOW_GLOBALS, "cvarlist smoke_",
+    # Those of the program, which can't be deleted now, and others.
+    "set smoke_number 2.5", 'smoke_vector " 1\t-2.5 3e2 4"', 'seta smoke_text "a \\"b\\" \\\\ c"', "sv_gravity 500", *SHOW_GLOBALS,
+    "unset smoke_number sv_gravity smoke_missing", "unset",
+    'set smoke_new 5 "What it is for"', "smoke_new", "smoke_new 6", "seta smoke_new 7", "smoke_new",
+    "set smoke_old 1", "unset smoke_old", "smoke_old", "set smoke_old", "seta", "set map 3", "set version 4",
+    # Another name, and a value that is limited.
+    "showfps 1", "cl_showfps", "showfps", "maxplayers 3", "sys_ticrate 5", "sys_ticrate",
+    "cvarlist sv_g", "cvarlist *cheat*", "cvarlist show", "cvarlist nothing", "cvarlist ?_*", "apropos smoke",
+    "saveconfig first.cfg", "cvar_lockdefaults", "smoke_new 8", "sv_friction 3", "cl_showfps 2", "saveconfig second.cfg",
+    "cvar_resettodefaults_nosaveonly", "cvarlist sv_", "cvar_resettodefaults_saveonly", "cvarlist cl_",
+    "smoke_new 9", "cvar_resettodefaults_all", "smoke_new", *SHOW_GLOBALS,
+    # Deletes those that didn't exist when the engine had started, if no program uses them.
+    "loadconfig", "cvarlist smoke_", *SHOW_GLOBALS, "exec first.cfg", "cvarlist", "echo SETTINGS done", "quit",
+]
+
+
+def run_settings(binary, gamedir, data, client):
+    """What the engine says about its settings, and the files that it saves them to."""
+    shutil.copytree(data, gamedir)
+    (gamedir / "id1" / "settings.cfg").write_text("\n".join([*SETTINGS_COMMANDS, ""]))
+    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(26123 + bool(client)), "+developer", "1"]
+    if client:
+        command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
+    else:
+        (gamedir / "id1" / "smoke.wad").unlink()  # see run
+    # Settings are only saved after the first frames. A server needs a map until then, see number 3
+    # in KNOWN_BUGS.md.
+    command += ["+map", "flooded", "+defer", "1", "exec settings.cfg"]
+    # Not through a pipe: the engine doesn't wait if that is full, and leaves out lines.
+    log = gamedir / "settings.log"
+    with log.open("wb") as out:
+        try:
+            done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise SystemExit(f"{binary}: timed out with settings\n" + log.read_text(errors="replace")[-3000:])
+    text = log.read_text(errors="replace")
+    if done.returncode:
+        raise SystemExit(f"{binary}: exit code {done.returncode} with settings\n" + text[-3000:])
+    lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+    lines = lines[lines.index("SETTINGS start"):lines.index("SETTINGS done")]
+    # Not the name of the executable, and a random number. Other messages can depend on the time.
+    words = ' is "', "cvar", "is a command", "Unknown command ", "wrong number ", "Saving config ", "execing "
+    lines = [line for line in lines if any(word in line for word in words) and not line.startswith(("cmdline is ", "qport is "))]
+    for expected in "smoke_new is \"7\" [\"5\"] What it is for", "unset: unable to delete cvar \"smoke_number\"", '3 cvars beginning with "smoke_"':
+        if not any(expected in line for line in lines):
+            raise SystemExit(f"{binary}: no line with {expected!r}:\n" + "\n".join(lines[-3000:]))
+    files = {path.name: path.read_text("latin-1").splitlines() for path in (gamedir / "user" / "id1").rglob("*.cfg")}
+    if set(files) != ({"first.cfg", "second.cfg", "config.cfg"} if client else set()):
+        raise SystemExit(f"{binary}: not the expected files: {sorted(files)}")
+    return {"messages about settings": lines, **{f"settings in messages of {name}": file for name, file in files.items()}}
+
+
 def saved_messages(lines):
     """What the engine says about saved games."""
     words = ("Loading game ", "Loading extended ", "Saving game ", "Savegame ", "done.", "save <", "Relative ", "ERROR: couldn't open",
@@ -1463,6 +1518,7 @@ def main():
                 sounds.update(run_quakeworld(binary, root / "quakeworld", data))
                 sounds.update(run_demos(binary, root / "demos", data))
             sounds.update(run_saved_games(binary, root / "saved", data, args.client))
+            sounds.update(run_settings(binary, root / "settings", data, args.client))
             results.append((lines, images, sounds))
         if args.client and len(results) == 2:
             threads = [sounds.pop("thread, samples") for _, _, sounds in results]

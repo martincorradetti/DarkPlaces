@@ -52,6 +52,8 @@ pub mod com_infostring;
 pub mod com_msg;
 #[cfg(feature = "curves")]
 pub mod curves;
+#[cfg(feature = "cvar")]
+pub mod cvar;
 #[cfg(any(feature = "cl_ents", feature = "com_ents", feature = "sv_ents"))]
 pub mod database;
 #[cfg(any(feature = "cl_ents4", feature = "com_ents4", feature = "sv_ents4"))]
@@ -241,23 +243,30 @@ mod engine {
     /// `cvar_t`, a setting. C code changes it when the user does.
     #[repr(C)]
     pub struct Setting {
-        flags: c_uint,
-        name: *const c_char,
+        pub(crate) flags: c_uint,
+        pub(crate) name: *const c_char,
         /// The value as it was entered.
         pub string: *const c_char,
-        description: *const c_char,
+        pub(crate) description: *const c_char,
         /// The value as a whole number.
         pub integer: c_int,
         /// The value.
         pub value: f32,
         vector: [f32; 3],
-        default: *const c_char,
-        callback: *const c_void,
-        aliases: *const c_void,
-        aliases_size: c_int,
-        initial: *const c_char,
-        program_fields: [[c_int; 3]; 2],
-        next: *const c_void,
+        pub(crate) default: *const c_char,
+        /// Called after each change.
+        pub(crate) callback: Option<unsafe extern "C" fn(*mut Setting)>,
+        /// Other names, and a null pointer after them. Null if there are none.
+        pub(crate) aliases: *mut *mut c_char,
+        pub(crate) aliases_size: c_int,
+        /// The value when the engine had started, or null.
+        pub(crate) initial: *const c_char,
+        /// For each QuakeC program the global variable that has the value, or -1.
+        pub(crate) definitions: [c_int; 3],
+        /// The numbers of their texts.
+        pub(crate) texts: [c_int; 3],
+        /// The list is sorted by name.
+        pub(crate) next: *mut Setting,
     }
 
     impl Setting {
@@ -294,12 +303,13 @@ mod engine {
                 value: 0.0,
                 vector: [0.0; 3],
                 default: ptr::null(),
-                callback: ptr::null(),
-                aliases: ptr::null(),
+                callback: None,
+                aliases: ptr::null_mut(),
                 aliases_size: 0,
                 initial: ptr::null(),
-                program_fields: [[0; 3]; 2],
-                next: ptr::null(),
+                definitions: [0; 3],
+                texts: [0; 3],
+                next: ptr::null_mut(),
             }))
         }
 

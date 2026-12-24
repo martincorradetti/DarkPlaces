@@ -128,7 +128,7 @@ def check_lists():
     features = re.search(r"^\[features\]\n(.*?)\n\n", (RUST / "crates/dp-ffi/Cargo.toml").read_text(), re.M | re.S)[1]
     oracle = (RUST / "oracle/build.rs").read_text()
     for place, found in {
-        "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default"},
+        "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default", "oracle"},
         "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
         "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)),
     }.items():

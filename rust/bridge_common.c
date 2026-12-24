@@ -2,7 +2,7 @@
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // cl_collision.c for what traces can hit, cl_demo.c for the state of the client, com_game.c for how the engine is built,
 // model_sprite.c for whether it is a server,
-// r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
+// cvar.c for the source of a command and for QuakeC programs, r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
 
 #include "quakedef.h"
@@ -211,6 +211,28 @@ typedef struct savedserver_s
 	double realtime;
 }
 savedserver_t;
+
+// What a source of commands knows about settings. Described again in cvar.rs.
+typedef struct settingsview_s
+{
+	cvar_state_t *settings;
+	unsigned int flags;
+}
+settingsview_t;
+
+// A global variable of a QuakeC program: its type, and where its value is.
+typedef struct programfield_s
+{
+	prvm_prog_t *program;
+	int type;
+	prvm_vec_t *value;
+}
+programfield_t;
+
+settingsview_t Bridge_CommandSettings(cmd_state_t *cmd);
+qbool Bridge_ServerTellsChanges(void);
+const char *Bridge_LoadedProgram(int index);
+programfield_t Bridge_ProgramGlobal(int index, int definition);
 
 savedserver_t Bridge_SavedServer(void);
 prvm_edict_t *Bridge_ActivePlayer(int client);
@@ -572,4 +594,34 @@ void Bridge_CloseSavedGame(qfile_t *file)
 #ifdef __EMSCRIPTEN__
 	js_syncFS(false);
 #endif
+}
+
+settingsview_t Bridge_CommandSettings(cmd_state_t *cmd)
+{
+	settingsview_t view = {cmd->cvars, cmd->cvars_flagsmask};
+
+	return view;
+}
+
+extern cvar_t sv_disablenotify;
+
+// Whether a server runs that tells the players which settings change.
+qbool Bridge_ServerTellsChanges(void)
+{
+	return sv.active && !sv_disablenotify.integer;
+}
+
+// The name of a QuakeC program, or NULL if it isn't loaded.
+const char *Bridge_LoadedProgram(int index)
+{
+	return prvm_prog_list[index].loaded ? prvm_prog_list[index].name : NULL;
+}
+
+programfield_t Bridge_ProgramGlobal(int index, int definition)
+{
+	prvm_prog_t *prog = prvm_prog_list + index;
+	const mdef_t *def = prog->globaldefs + definition;
+	programfield_t field = {prog, def->type & ~DEF_SAVEGLOBAL, prog->globals.fp + def->ofs};
+
+	return field;
 }
