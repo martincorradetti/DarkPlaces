@@ -12,6 +12,9 @@
 #include "cl_video.h"
 #include "difftest.h"
 #include <ctype.h>
+#ifndef WIN32
+#include <dlfcn.h>
+#endif
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
 char com_token[MAX_INPUTLINE];
@@ -674,7 +677,7 @@ unsigned char *FS_LoadFile(const char *path, mempool_t *pool, qbool quiet, fs_of
 
 	if (file_data)
 	{
-		// The engine has one zero behind the file. The original files read further than that.
+		// Some space behind the file, so that both versions find the same there.
 		data = (unsigned char *)Mem_Alloc(pool, file_size + 64);
 		memcpy(data, file_data, file_size);
 		if (filesizepointer)
@@ -2087,7 +2090,7 @@ void R_SkinFrame_Purge(void)
 	Con_Printf("purge\n");
 }
 
-// For snd_mem.c. WAV files are loaded by the original snd_wav.c or its replacement.
+// For snd_mem.c. WAV and Ogg files are loaded by the original files or their replacements.
 
 static qbool modules = true;
 
@@ -2099,27 +2102,19 @@ void oracle_set_sound(qbool buffer, qbool with_modules)
 }
 
 // Finds one of the files that a test makes up. If its contents start with an X, it is damaged.
-static qbool load_compressed(const char *kind, const char *filename, sfx_t *sfx)
+qbool XMP_LoadModFile(const char *filename, sfx_t *sfx)
 {
 	int i;
 
-	Con_Printf("%s of %s, peak %a, flags %u, loaded %i: ", kind, sfx->name, sfx->volume_peak, sfx->flags, sfx->fetcher != NULL);
+	if (!modules)
+		return false;
+	Con_Printf("module of %s, peak %a, flags %u, loaded %i: ", sfx->name, sfx->volume_peak, sfx->flags, sfx->fetcher != NULL);
 	i = find_file(filename, false);
 	if (i < 0 || files[i].data[0] == 'X')
 		return false;
 	sfx->volume_peak = 0.5;
 	sfx->fetcher_data = files;
 	return true;
-}
-
-qbool OGG_LoadVorbisFile(const char *filename, sfx_t *sfx)
-{
-	return load_compressed("ogg", filename, sfx);
-}
-
-qbool XMP_LoadModFile(const char *filename, sfx_t *sfx)
-{
-	return modules && load_compressed("module", filename, sfx);
 }
 
 void SCR_PushLoadingScreen(const char *msg, float len_in_parent)
@@ -4428,4 +4423,351 @@ size_t oracle_client_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For snd_ogg.c: a library with a format of its own, whose files say how it behaves. It
+// prints how it is used. The structures are those of snd_ogg.c.
+
+typedef struct madeup_s
+{
+	unsigned int magic, seed, channels, rate, frames, seek_errors, read_errors, odd_sizes;
+	int64_t total;
+	int tags; // -1 for a file for which the library has no list of tags
+}
+madeup_t;
+
+typedef struct tags_s
+{
+	vorbis_comment comment;
+	int count;
+	char text[4096];
+}
+tags_t;
+
+typedef struct decoder_s
+{
+	madeup_t file;
+	vorbis_info info;
+	tags_t tags;
+	unsigned int random;
+	int64_t frame;
+}
+decoder_t;
+
+cvar_t snd_streaming;
+cvar_t snd_streaming_length;
+static int library_mode;
+static qbool library_quiet;
+static int open_libraries;
+static _Thread_local int openings, open_decoders;
+
+size_t oracle_ogg_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(ov_callbacks), offsetof(ov_callbacks, read_func), offsetof(ov_callbacks, seek_func), offsetof(ov_callbacks, close_func), offsetof(ov_callbacks, tell_func),
+		sizeof(ogg_sync_state), offsetof(ogg_sync_state, storage), offsetof(ogg_sync_state, fill), offsetof(ogg_sync_state, returned),
+		offsetof(ogg_sync_state, unsynced), offsetof(ogg_sync_state, headerbytes), offsetof(ogg_sync_state, bodybytes),
+		sizeof(vorbis_info), offsetof(vorbis_info, channels), offsetof(vorbis_info, rate), offsetof(vorbis_info, bitrate_upper),
+		offsetof(vorbis_info, bitrate_nominal), offsetof(vorbis_info, bitrate_lower), offsetof(vorbis_info, bitrate_window), offsetof(vorbis_info, codec_setup),
+		sizeof(ogg_stream_state), offsetof(ogg_stream_state, body_storage), offsetof(ogg_stream_state, body_fill), offsetof(ogg_stream_state, body_returned),
+		offsetof(ogg_stream_state, lacing_vals), offsetof(ogg_stream_state, granule_vals), offsetof(ogg_stream_state, lacing_storage),
+		offsetof(ogg_stream_state, lacing_fill), offsetof(ogg_stream_state, lacing_packet), offsetof(ogg_stream_state, lacing_returned),
+		offsetof(ogg_stream_state, header), offsetof(ogg_stream_state, header_fill), offsetof(ogg_stream_state, e_o_s), offsetof(ogg_stream_state, b_o_s),
+		offsetof(ogg_stream_state, serialno), offsetof(ogg_stream_state, pageno), offsetof(ogg_stream_state, packetno), offsetof(ogg_stream_state, granulepos),
+		sizeof(vorbis_dsp_state), offsetof(vorbis_dsp_state, vi), offsetof(vorbis_dsp_state, pcm), offsetof(vorbis_dsp_state, pcmret),
+		offsetof(vorbis_dsp_state, pcm_storage), offsetof(vorbis_dsp_state, pcm_current), offsetof(vorbis_dsp_state, pcm_returned),
+		offsetof(vorbis_dsp_state, preextrapolate), offsetof(vorbis_dsp_state, eofflag), offsetof(vorbis_dsp_state, lW), offsetof(vorbis_dsp_state, W),
+		offsetof(vorbis_dsp_state, nW), offsetof(vorbis_dsp_state, centerW), offsetof(vorbis_dsp_state, granulepos), offsetof(vorbis_dsp_state, sequence),
+		offsetof(vorbis_dsp_state, glue_bits), offsetof(vorbis_dsp_state, time_bits), offsetof(vorbis_dsp_state, floor_bits),
+		offsetof(vorbis_dsp_state, res_bits), offsetof(vorbis_dsp_state, backend_state),
+		sizeof(oggpack_buffer), offsetof(oggpack_buffer, endbit), offsetof(oggpack_buffer, buffer), offsetof(oggpack_buffer, ptr), offsetof(oggpack_buffer, storage),
+		sizeof(vorbis_block), offsetof(vorbis_block, opb), offsetof(vorbis_block, lW), offsetof(vorbis_block, W), offsetof(vorbis_block, nW),
+		offsetof(vorbis_block, pcmend), offsetof(vorbis_block, mode), offsetof(vorbis_block, eofflag), offsetof(vorbis_block, granulepos),
+		offsetof(vorbis_block, sequence), offsetof(vorbis_block, vd), offsetof(vorbis_block, localstore), offsetof(vorbis_block, localtop),
+		offsetof(vorbis_block, localalloc), offsetof(vorbis_block, totaluse), offsetof(vorbis_block, reap), offsetof(vorbis_block, glue_bits),
+		offsetof(vorbis_block, time_bits), offsetof(vorbis_block, floor_bits), offsetof(vorbis_block, res_bits), offsetof(vorbis_block, internal),
+		sizeof(vorbis_comment), offsetof(vorbis_comment, comment_lengths), offsetof(vorbis_comment, comments), offsetof(vorbis_comment, vendor),
+		sizeof(OggVorbis_File), offsetof(OggVorbis_File, seekable), offsetof(OggVorbis_File, offset), offsetof(OggVorbis_File, end), offsetof(OggVorbis_File, oy),
+		offsetof(OggVorbis_File, links), offsetof(OggVorbis_File, offsets), offsetof(OggVorbis_File, dataoffsets), offsetof(OggVorbis_File, serialnos),
+		offsetof(OggVorbis_File, pcmlengths), offsetof(OggVorbis_File, vi), offsetof(OggVorbis_File, vc), offsetof(OggVorbis_File, pcm_offset),
+		offsetof(OggVorbis_File, ready_state), offsetof(OggVorbis_File, current_serialno), offsetof(OggVorbis_File, current_link),
+		offsetof(OggVorbis_File, bittrack), offsetof(OggVorbis_File, samptrack), offsetof(OggVorbis_File, os), offsetof(OggVorbis_File, vd),
+		offsetof(OggVorbis_File, vb), offsetof(OggVorbis_File, callbacks),
+		sizeof(ov_decode_t), sizeof(ogg_stream_persfx_t), sizeof(ogg_stream_perchannel_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+static unsigned int next_random(unsigned int *state)
+{
+	*state = *state * 1664525 + 1013904223;
+	return *state >> 8;
+}
+
+// All bytes of the structure count, so that it can't be smaller than the library thinks.
+static decoder_t *decoder_of(OggVorbis_File *vf)
+{
+	decoder_t *decoder = (decoder_t *)vf->vd.backend_state;
+	unsigned char *bytes = (unsigned char *)vf;
+	size_t i;
+
+	for (i = 0;i < sizeof(*vf);i++)
+		if (bytes[i] != 0xA7 && (i < offsetof(OggVorbis_File, callbacks)) && (i < offsetof(OggVorbis_File, vd.backend_state) || i >= offsetof(OggVorbis_File, vd.backend_state) + sizeof(void *)) && i >= sizeof(void *))
+			abort(); // something else wrote to it
+	return decoder;
+}
+
+// Reads, asks and goes somewhere, with a result that depends on all answers.
+static unsigned int exercise_callbacks(void *source, const ov_callbacks *use, unsigned int *random)
+{
+	unsigned char bytes[64];
+	unsigned int hash = 0, i, j, size, count, got;
+
+	for (i = next_random(random) % 6;i > 0;i--)
+	{
+		static const int offsets[] = {0, 1, -1, 20, -20, 100, -100, 100000, -100000};
+		int place = offsets[next_random(random) % 9];
+		int whence = next_random(random) % 5 - 1; // -1 and 3 are wrong
+
+		hash = hash * 31 + use->seek_func(source, place, whence);
+		hash = hash * 31 + (unsigned int)use->tell_func(source);
+		size = 1 + next_random(random) % 8;
+		count = next_random(random) % 9;
+		got = (unsigned int)use->read_func(bytes, size, count, source);
+		hash = hash * 31 + got;
+		if (got > count)
+			abort();
+		for (j = 0;j < got * size;j++)
+			hash = hash * 31 + bytes[j];
+	}
+	return hash;
+}
+
+static int madeup_open(void *source, OggVorbis_File *vf, char *initial, long ibytes, ov_callbacks use)
+{
+	decoder_t *decoder = calloc(1, sizeof(*decoder));
+	long size;
+
+	if (initial || ibytes)
+		abort();
+	if (openings-- <= 0 || use.read_func(&decoder->file, sizeof(decoder->file), 1, source) != 1 || decoder->file.magic != 0x656e6f54)
+	{
+		Con_Printf("can't open\n");
+		memset(vf, 0, sizeof(*vf));
+		free(decoder);
+		return -132;
+	}
+	// The rest are the tags, each with a zero at its end.
+	use.seek_func(source, 0, SEEK_END);
+	size = use.tell_func(source) - (long)sizeof(decoder->file);
+	use.seek_func(source, sizeof(decoder->file), SEEK_SET);
+	if (size < 0 || size >= (long)sizeof(decoder->tags.text) || use.read_func(decoder->tags.text, 1, size, source) != (size_t)size)
+		abort();
+	decoder->tags.count = decoder->file.tags;
+	decoder->random = decoder->file.seed;
+	decoder->info.channels = decoder->file.channels;
+	decoder->info.rate = decoder->file.rate;
+	memset(vf, 0xA7, sizeof(*vf));
+	vf->datasource = source;
+	vf->callbacks = use;
+	vf->vd.backend_state = decoder;
+	Con_Printf("open %x\n", exercise_callbacks(source, &use, &decoder->random));
+	open_decoders++;
+	return 0;
+}
+
+static int madeup_clear(OggVorbis_File *vf)
+{
+	decoder_t *decoder = decoder_of(vf);
+
+	Con_Printf("clear, %x %i\n", exercise_callbacks(vf->datasource, &vf->callbacks, &decoder->random), vf->callbacks.close_func(vf->datasource));
+	free(decoder);
+	memset(vf, 0, sizeof(*vf));
+	open_decoders--;
+	return 0;
+}
+
+static vorbis_info *madeup_info(OggVorbis_File *vf, int link)
+{
+	Con_Printf("info %i\n", link);
+	return &decoder_of(vf)->info;
+}
+
+static vorbis_comment *madeup_comment(OggVorbis_File *vf, int link)
+{
+	decoder_t *decoder = decoder_of(vf);
+
+	Con_Printf("comment %i\n", link);
+	return decoder->tags.count < 0 ? NULL : &decoder->tags.comment;
+}
+
+static char *madeup_query(vorbis_comment *vc, const char *tag, int count)
+{
+	tags_t *tags = (tags_t *)vc;
+	char *text = tags->text;
+	int i;
+
+	Con_Printf("tag %s %i\n", tag, count);
+	for (i = 0;i < tags->count;i++, text += strlen(text) + 1)
+		if (!strncmp(text, tag, strlen(tag)) && text[strlen(tag)] == '=')
+			return text + strlen(tag) + 1;
+	return NULL;
+}
+
+static int64_t madeup_total(OggVorbis_File *vf, int link)
+{
+	Con_Printf("total %i\n", link);
+	return decoder_of(vf)->file.total;
+}
+
+static int madeup_seek(OggVorbis_File *vf, int64_t frame)
+{
+	decoder_t *decoder = decoder_of(vf);
+	int result = 0;
+
+	if (frame < 0 || frame > decoder->file.frames)
+		result = -131;
+	else if (decoder->file.seek_errors && next_random(&decoder->random) % decoder->file.seek_errors == 0)
+		result = 1; // the real library only has negative ones
+	else
+		decoder->frame = frame;
+	if (!library_quiet)
+		Con_Printf("seek %i: %i\n", (int)frame, result);
+	return result;
+}
+
+static long madeup_read(OggVorbis_File *vf, char *buffer, int length, int bigendian, int word, int sgned, int *bitstream)
+{
+	decoder_t *decoder = decoder_of(vf);
+	unsigned int channels = decoder->file.channels, i, x;
+	int64_t left = (decoder->file.frames - decoder->frame) * 2 * channels, count;
+	short sample;
+
+	if (bigendian != mem_bigendian || word != 2 || sgned != 1)
+		abort();
+	if (!library_quiet)
+		Con_Printf("read %i, bitstream %i: ", length, *bitstream);
+	*bitstream = next_random(&decoder->random) % 3;
+	if (length <= 0)
+		count = -131;
+	else if (left > 0 && decoder->file.read_errors && next_random(&decoder->random) % decoder->file.read_errors == 0)
+		count = -3;
+	else
+	{
+		count = (1 + next_random(&decoder->random) % 4096) * 2 * channels;
+		if (decoder->file.odd_sizes && next_random(&decoder->random) % decoder->file.odd_sizes == 0)
+			count += 1 + next_random(&decoder->random) % 3; // as with parts that have other channels
+		count = min(count, left);
+		count = min(count, length);
+		for (i = 0;i + 1 < count;i += 2)
+		{
+			x = ((unsigned int)decoder->frame * 2 * channels + i) * 0x9E3779B1u + decoder->file.seed;
+			sample = (x ^ x >> 15) & 0xffff;
+			memcpy(buffer + i, &sample, 2);
+		}
+		if (count & 1)
+			buffer[count - 1] = 77;
+		decoder->frame += count / (2 * channels);
+	}
+	if (!library_quiet)
+		Con_Printf("%i\n", (int)count);
+	return (long)count;
+}
+
+static const struct { const char *name; void *function; } madeup_functions[] =
+{
+	{"ov_clear", (void *)madeup_clear}, {"ov_info", (void *)madeup_info}, {"ov_comment", (void *)madeup_comment},
+	{"ov_open_callbacks", (void *)madeup_open}, {"ov_pcm_seek", (void *)madeup_seek}, {"ov_pcm_total", (void *)madeup_total},
+	{"ov_read", (void *)madeup_read}, {"vorbis_comment_query", (void *)madeup_query},
+};
+
+// There are 0 to 2 libraries that a test makes up, or 3 for the real ones.
+void oracle_set_library(int mode)
+{
+	library_mode = mode;
+}
+
+// Whether the library doesn't say where it goes and what it reads.
+void oracle_set_library_quiet(qbool quiet)
+{
+	library_quiet = quiet;
+}
+
+int oracle_open_libraries(void)
+{
+	return open_libraries;
+}
+
+// How many times a file can be opened in this thread, and how many are open.
+int oracle_set_openings(int count)
+{
+	openings = count;
+	return open_decoders;
+}
+
+void oracle_set_streaming(int streaming, float length)
+{
+	snd_streaming.integer = streaming;
+	snd_streaming_length.value = length;
+}
+
+qbool Sys_LoadDependency(const char **dllnames, dllhandle_t *handle, const dllfunction_t *fcts)
+{
+	const dllfunction_t *function;
+	void *library = NULL;
+	int i;
+
+	Con_Printf("load");
+	for (i = 0;dllnames[i];i++)
+	{
+		Con_Printf(" %s", dllnames[i]);
+#ifdef WIN32
+		if (library_mode == 3 && !library)
+			library = (void *)LoadLibrary(dllnames[i]);
+#else
+		if (library_mode == 3 && !library)
+			library = dlopen(dllnames[i], RTLD_LAZY | RTLD_GLOBAL);
+#endif
+	}
+	// The second one is libvorbisfile.
+	if (library_mode == 2 || (library_mode == 1 && strncmp(fcts->name, "ov_", 3)))
+		library = &library_mode;
+	Con_Printf(", known %i:", *handle != NULL);
+	for (function = fcts;function->name;function++)
+	{
+		*function->funcvariable = NULL;
+		Con_Printf(" %s", function->name);
+		if (!library)
+			continue;
+		if (library_mode == 3)
+#ifdef WIN32
+			*function->funcvariable = (void *)GetProcAddress((HMODULE)library, function->name);
+#else
+			*function->funcvariable = dlsym(library, function->name);
+#endif
+		else
+			for (i = 0;i < 8;i++)
+				if (!strcmp(madeup_functions[i].name, function->name))
+					*function->funcvariable = madeup_functions[i].function;
+		if (!*function->funcvariable)
+			abort();
+	}
+	Con_Printf("\n");
+	if (!library)
+		return false;
+	*handle = (dllhandle_t)library;
+	open_libraries++;
+	return true;
+}
+
+// The real ones stay open, as they do if something else uses them.
+void Sys_FreeLibrary(dllhandle_t *handle)
+{
+	Con_Printf("free %i\n", *handle != NULL);
+	if (*handle)
+		open_libraries--;
+	*handle = NULL;
 }

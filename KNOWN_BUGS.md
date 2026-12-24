@@ -99,6 +99,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [126](#126) | `record` twice without a connection | `cl_demo.c` | The first file stays open | By reading | Same as C |
 | [127](#127) | Median of `timedemo` | `cl_demo.c` | Wrong with negative numbers | By reading | Same as C |
 | [128](#128) | `timedemo` with a missing file | `cl_demo.c` | The console closes anyway | By reading | Same as C |
+| [135](#135) | The end of streamed Ogg files | `snd_ogg.c` | A short silence | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -906,6 +907,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `cl_demo.c`, `CL_TimeDemo_f`. It hides the console and sets `cls.timedemo` even if the demo couldn't be opened.
 - **Reproduce:** `timedemo missing`. Not tried.
 - **Solution:** `CL_PlayDemo` returns whether it could open the demo, and `CL_TimeDemo_f` returns if not.
+- **In Rust:** the same as in C.
+
+## 135
+
+**The wrong samples are cleared at the end of an Ogg file**
+
+- **Location:** `snd_ogg.c`, `OGG_GetSamplesFloat`. If the file ends early, `memset(per_ch->buffer + done, 0, newlength - done)` should clear what couldn't be decompressed, but it doesn't count the samples from before that are still at the start of the buffer. So the last samples that were decompressed are cleared, too, and old ones stay at the end of the buffer.
+- **Reproduce:** play a streamed Ogg file to its end. With this corrected, the test and the runtime test get other samples than C.
+- **Solution:** start at `per_ch->buffer + per_ch->buffer_numframes * f + done`.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

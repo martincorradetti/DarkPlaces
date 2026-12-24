@@ -10,6 +10,7 @@ use crate::Bench;
 type Load = unsafe extern "C" fn(*mut Sfx, bool) -> bool;
 
 pub fn run(bench: &Bench) {
+    dp_oracle::snd_ogg::open_made_up();
     let mut loaded = new_sound("bench.wav");
     loaded.fetcher = &raw const dp_ffi::snd_wav::wav_fetcher;
     let loaded = &raw mut loaded;

@@ -91,7 +91,7 @@ endif
 DP_RUST?=disabled
 MIGRATED=bih cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg curves dpvsimpledecode filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol r_explosion r_lightning r_modules r_sky r_stats r_sprites sv_demo sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move sv_save svbsp taskqueue utf8lib wad world
 # The same for files that only the client has
-MIGRATED_CLIENT=cap_avi snd_mem snd_mix snd_sdl snd_wav
+MIGRATED_CLIENT=cap_avi snd_mem snd_mix snd_ogg snd_sdl snd_wav
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
@@ -106,6 +106,11 @@ ifneq ($(DP_LINK_ODE),)
 endif
 ifneq ($(filter-out disabled enabled $(MIGRATED_ALL),$(DP_RUST)),)
 $(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED_ALL),$(DP_RUST))', choose from: $(MIGRATED_ALL))
+endif
+# The Rust version of snd_ogg.c always loads its library when the engine starts. sys.h also sets this
+# for Android and iOS, which this makefile has no targets for.
+ifneq ($(findstring LINK_TO_LIBVORBIS,$(CC) $(CFLAGS_EXTRA)),)
+	RUST_MODULES:=$(filter-out snd_ogg,$(RUST_MODULES))
 endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
 OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))

@@ -7,6 +7,7 @@ use std::sync::{Mutex, PoisonError};
 use dp_ffi::snd_mem::{S_LoadSound, Snd_CreateRingBuffer};
 use dp_ffi::snd_wav::wav_fetcher;
 use dp_ffi::sound::{Format, RenderBuffer, Sfx};
+use dp_oracle::snd_ogg::{MadeUp, open_made_up};
 use dp_oracle::{Rng, console, files::with_files, sound::*};
 
 /// The settings are the same for all threads, so only one test uses them at a time.
@@ -103,8 +104,12 @@ fn some_name(rng: &mut Rng) -> String {
 }
 
 /// The file names that could be tried for a sound, and some that never are.
-fn some_files(rng: &mut Rng, name: &str) -> Vec<(CString, Option<&'static [u8]>)> {
-    let mut files: Vec<(CString, Option<&'static [u8]>)> = Vec::new();
+fn some_files<'a>(
+    rng: &mut Rng,
+    name: &str,
+    compressed: &'a [u8],
+) -> Vec<(CString, Option<&'a [u8]>)> {
+    let mut files: Vec<(CString, Option<&[u8]>)> = Vec::new();
     for folder in ["sound/", ""] {
         let place = format!("{folder}{name}");
         let mut places = vec![place.clone()];
@@ -116,7 +121,7 @@ fn some_files(rng: &mut Rng, name: &str) -> Vec<(CString, Option<&'static [u8]>)
         }
         for place in places {
             if rng.below(4) == 0 && !files.iter().any(|(name, _)| name.to_str() == Ok(&place)) {
-                let contents = [WAVE, WAVE, b"X damaged", b"compressed"][rng.below(4)];
+                let contents = [WAVE, WAVE, b"X damaged", compressed][rng.below(4)];
                 files.push((CString::new(place).unwrap(), Some(contents)));
             }
         }
@@ -127,6 +132,8 @@ fn some_files(rng: &mut Rng, name: &str) -> Vec<(CString, Option<&'static [u8]>)
 #[test]
 fn sounds_match() {
     let _guard = ENGINE.lock().unwrap_or_else(PoisonError::into_inner);
+    open_made_up();
+    let compressed = MadeUp::SHORT.file(None);
     let mut rng = Rng(300);
     // Loaded at the first to the fourth attempt, by each of the loaders.
     let mut attempts = [0; 4];
@@ -139,7 +146,7 @@ fn sounds_match() {
         sound.volume_peak = [0.0, 0.75][rng.below(2)];
         // SAFETY: only one test runs at a time.
         unsafe { oracle_set_loading_messages(i % 3) };
-        let files = some_files(&mut rng, &name);
+        let files = some_files(&mut rng, &name, &compressed);
         let files: Vec<_> = files
             .iter()
             .map(|(n, data)| (n.as_c_str(), *data))
@@ -147,15 +154,20 @@ fn sounds_match() {
         let complain = rng.below(2) == 0;
         let outcome = with_files(&files, || compare(&sound, complain));
 
-        let tried = outcome.messages.matches("file ").count();
+        // The files that were tried, and what happened after the last one.
+        let lines: Vec<_> = outcome.messages.lines().collect();
+        let is_file = |line: &str| line.starts_with("file ") || line.starts_with("module of");
+        let tried = lines.iter().filter(|line| is_file(line)).count();
         if outcome.loaded {
             attempts[tried - 1] += 1;
-            let last = outcome.messages.rfind("file ").unwrap();
-            let line = outcome.messages[..last].rsplit('\n').next().unwrap();
-            let loader = ["ogg of", "module of"]
-                .iter()
-                .position(|kind| line.contains(kind));
-            loaders[loader.map_or(0, |i| i + 1)] += 1;
+            let last = lines.iter().rposition(|line| is_file(line)).unwrap();
+            let loader = if lines[last].starts_with("module of") {
+                2
+            } else {
+                // The library says what it is asked for.
+                usize::from(lines[last..].contains(&"total -1"))
+            };
+            loaders[loader] += 1;
         } else {
             missing += 1;
             assert_ne!(outcome.flags & Sfx::FILEMISSING, 0);
@@ -215,6 +227,7 @@ fn nothing_is_loaded_twice() {
 #[test]
 fn one_sound_in_detail() {
     let _guard = ENGINE.lock().unwrap_or_else(PoisonError::into_inner);
+    open_made_up();
     // SAFETY: only one test runs at a time.
     unsafe { oracle_set_loading_messages(1) };
     let outcome = compare(&new_sound("a.wav"), true);
@@ -224,9 +237,9 @@ fn one_sound_in_detail() {
         "loading sound a.wav\n\
          loading a.wav, 0x1p+0 {\n\
          file sound/a.wav\n\
-         ogg of a.wav, peak 0x0p+0, flags 0, loaded 0: file sound/a.ogg\n\
+         file sound/a.ogg\n\
          file a.wav\n\
-         ogg of a.wav, peak 0x0p+0, flags 0, loaded 0: file a.ogg\n\
+         file a.ogg\n\
          ^1Failed to load sound \"a.wav\"\n\
          } redraw 0\n"
     );

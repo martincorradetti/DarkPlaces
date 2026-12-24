@@ -568,6 +568,12 @@ pausesound 0
 wait; wait
 stopsound
 wait
+play2 smoke/circle smoke/tone
+wait; wait; wait; wait; wait; wait; wait; wait; wait
+play2 smoke/tone
+wait; wait
+stopsound
+wait
 play2 smoke/cut smoke/short smoke/empty smoke/head smoke/float smoke/many smoke/text smoke/missing smoke/outside
 wait; wait
 soundlist
@@ -1093,6 +1099,7 @@ def run_sounds(binary, gamedir, data):
     if len(set(outcomes["pictures of the video"])) < 2:
         raise SystemExit(f"{binary}: the video has no pictures")
     print(f"{binary}: a video with {len(outcomes['pictures of the video'])} pictures and {len(video) // 4} samples of sound, "
+          + ("" if any("will be streamed" in line for line in outcomes["sound, messages"]) else "no libvorbisfile, ")
           + ("no disk driver for the thread" if thread is None else f"{len(thread)} sounds from the thread"))
     if thread is not None and len(thread) != 4:
         raise SystemExit(f"{binary}: expected 4 sounds")
@@ -1265,6 +1272,10 @@ def write_data(root):
     (game / "sound" / "smoke").mkdir(parents=True)
     for name, data in build_sounds().items():
         (game / "sound" / "smoke" / f"{name}.wav").write_bytes(data)
+    # Two compressed sounds, made with ffmpeg: a stereo one that is repeated, and one of 3.6
+    # seconds, which is decompressed while it is played. Their tags change the volume.
+    for file in sorted((HERE / "sounds").glob("*.ogg")):
+        shutil.copy(file, game / "sound" / "smoke")
     # Found last, because it isn't in the folder for sounds.
     (game / "smoke").mkdir()
     (game / "smoke" / "outside.wav").write_bytes(build_wave(random.Random(8000), 8000, 1, 16, 8000))

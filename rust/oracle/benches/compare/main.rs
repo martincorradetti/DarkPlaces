@@ -47,6 +47,7 @@ mod r_sprites;
 mod r_stats;
 mod snd_mem;
 mod snd_mix;
+mod snd_ogg;
 mod snd_sdl;
 mod snd_wav;
 mod sv_demo;
@@ -143,6 +144,7 @@ fn main() {
     r_stats::run(&bench);
     snd_mem::run(&bench);
     snd_mix::run(&bench);
+    snd_ogg::run(&bench);
     snd_sdl::run(&bench);
     snd_wav::run(&bench);
     sv_demo::run(&bench);

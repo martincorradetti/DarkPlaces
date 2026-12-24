@@ -1804,6 +1804,105 @@ pub mod sound {
     }
 }
 
+/// `snd_ogg.c`, with a made-up library.
+pub mod snd_ogg {
+    use super::*;
+    use dp_ffi::sound::Sfx;
+
+    /// What the library should do. It has its own kind of file, see [`MadeUp::file`].
+    #[derive(Clone, Copy, Debug)]
+    pub struct MadeUp {
+        /// Changes the samples, and how many the library delivers at once.
+        pub seed: u32,
+        /// How many samples there are at the same time.
+        pub channels: u32,
+        /// Samples per second, for each channel.
+        pub rate: u32,
+        /// The length, in samples per channel.
+        pub frames: u32,
+        /// One of how many attempts to go somewhere fails, or 0.
+        pub seek_errors: u32,
+        /// One of how many attempts to read samples fails, or 0.
+        pub read_errors: u32,
+        /// One of how many blocks ends in the middle of a frame, or 0.
+        pub odd_sizes: u32,
+        /// What the library says that the length is.
+        pub total: i64,
+    }
+
+    impl MadeUp {
+        /// A short sound without errors.
+        pub const SHORT: Self = Self {
+            seed: 1,
+            channels: 1,
+            rate: 22050,
+            frames: 100,
+            seek_errors: 0,
+            read_errors: 0,
+            odd_sizes: 0,
+            total: 100,
+        };
+
+        /// The file with these tags. Without a list, the library has none either.
+        pub fn file(&self, tags: Option<&[String]>) -> Vec<u8> {
+            let mut file = Vec::new();
+            for number in [
+                0x656e_6f54,
+                self.seed,
+                self.channels,
+                self.rate,
+                self.frames,
+                self.seek_errors,
+                self.read_errors,
+                self.odd_sizes,
+            ] {
+                file.extend(number.to_ne_bytes());
+            }
+            file.extend(self.total.to_ne_bytes());
+            file.extend(tags.map_or(-1, |tags| tags.len() as i32).to_ne_bytes());
+            file.extend([0; 4]);
+            for tag in tags.unwrap_or_default() {
+                file.extend(tag.bytes());
+                file.push(0);
+            }
+            file
+        }
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_OGG_OpenLibrary() -> bool;
+        pub fn c_OGG_CloseLibrary();
+        pub fn c_OGG_LoadVorbisFile(filename: *const c_char, sfx: *mut Sfx) -> bool;
+
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_ogg_layout(out: *mut usize) -> usize;
+        /// There are 0 to 2 made-up libraries, or 3 for the real ones. For all threads.
+        pub fn oracle_set_library(mode: c_int);
+        /// Whether the library doesn't say where it goes and what it reads.
+        pub fn oracle_set_library_quiet(quiet: bool);
+        /// How many libraries both versions have opened.
+        pub fn oracle_open_libraries() -> c_int;
+        /// How many times this thread can open a file. Returns how many are open.
+        pub fn oracle_set_openings(count: c_int) -> c_int;
+        /// The settings `snd_streaming` and `snd_streaming_length`, for all threads.
+        pub fn oracle_set_streaming(streaming: c_int, length: f32);
+    }
+
+    /// Opens the made-up library for both versions.
+    pub fn open_made_up() {
+        // SAFETY: tests that use it don't run at the same time.
+        unsafe {
+            c_OGG_CloseLibrary();
+            dp_ffi::snd_ogg::OGG_CloseLibrary();
+            oracle_set_library(2);
+            assert!(c_OGG_OpenLibrary() && dp_ffi::snd_ogg::OGG_OpenLibrary());
+            oracle_set_openings(c_int::MAX);
+        }
+        console();
+    }
+}
+
 /// `snd_sdl.c`, with a made-up device.
 pub mod snd_sdl {
     use super::*;

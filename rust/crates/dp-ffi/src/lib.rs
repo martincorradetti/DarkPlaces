@@ -175,6 +175,8 @@ pub mod server;
 pub mod snd_mem;
 #[cfg(feature = "snd_mix")]
 pub mod snd_mix;
+#[cfg(feature = "snd_ogg")]
+pub mod snd_ogg;
 #[cfg(feature = "snd_sdl")]
 pub mod snd_sdl;
 #[cfg(feature = "snd_wav")]
@@ -182,6 +184,7 @@ pub mod snd_wav;
 #[cfg(any(
     feature = "snd_mem",
     feature = "snd_mix",
+    feature = "snd_ogg",
     feature = "snd_sdl",
     feature = "snd_wav"
 ))]

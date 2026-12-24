@@ -530,6 +530,10 @@ const FILES: &[(&str, &[&str])] = &[
     ("snd_mem.c", &["Snd_CreateRingBuffer", "S_LoadSound"]),
     ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
     (
+        "snd_ogg.c",
+        &["OGG_OpenLibrary", "OGG_CloseLibrary", "OGG_LoadVorbisFile"],
+    ),
+    (
         "snd_sdl.c",
         &[
             "SndSys_Init",
@@ -719,6 +723,21 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("prvm_cmds.c", "void BufStr_Set(", "\n}\n"),
     ("prvm_cmds.c", "void BufStr_Del(", "\n}\n"),
     ("prvm_cmds.c", "void BufStr_Flush(", "\n}\n"),
+    (
+        "snd_ogg.c",
+        "typedef struct\n{\n\tsize_t\t(*read_func)",
+        "} OggVorbis_File;\n",
+    ),
+    (
+        "snd_ogg.c",
+        "typedef struct\n{\n\tunsigned char *buffer;",
+        "} ov_decode_t;\n",
+    ),
+    (
+        "snd_ogg.c",
+        "// Per-sfx data structure\n",
+        "} ogg_stream_perchannel_t;\n",
+    ),
 ];
 
 /// Because of bug 7 in `KNOWN_BUGS.md`, this file doesn't remember the entities that it has
