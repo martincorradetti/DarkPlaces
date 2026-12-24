@@ -44,6 +44,8 @@ fn layout_matches() {
         offset_of!(Program, error),
         RETURN,
         ARGUMENT,
+        place(Field::Velocity),
+        place(Field::ViewOffset),
     ];
     assert_eq!(c[..count], rust);
 }

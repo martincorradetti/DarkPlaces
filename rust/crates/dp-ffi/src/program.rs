@@ -160,6 +160,9 @@ pub enum Field {
     Origin = 139,
     /// How others collide with the entity.
     Solid = 162,
+    Velocity = 182,
+    /// Where its eyes are, seen from its origin.
+    ViewOffset = 186,
 }
 
 /// The place of a global variable in [`Program::global_places`], in the same way.

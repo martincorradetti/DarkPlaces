@@ -105,8 +105,10 @@ pub struct FrameInfo {
 #[repr(C)]
 pub struct History {
     count: i32,
-    latest: i32,
-    acknowledged: i32,
+    /// The number of the last frame that a server has sent.
+    pub latest: i32,
+    /// The number of the last frame that the other side has received.
+    pub acknowledged: i32,
     eye: [f32; 3],
     frames: [FrameInfo; MAX_FRAMES],
     states: [EntityState; MAX_STATES],
@@ -144,6 +146,25 @@ impl History {
     ///
     /// When a later frame, or this one, is already there.
     pub fn add(&mut self, number: i32, states: &[EntityState]) -> Result<(), Disorder> {
+        let [end, beginning] = self.reserve(number, states.len())?;
+        let (states, rest) = states.split_at(end.len());
+        end.copy_from_slice(states);
+        beginning.copy_from_slice(rest);
+        Ok(())
+    }
+
+    /// Adds a frame with so many entities, for which there has to be space. Returns where
+    /// their states go. They continue at the beginning if there isn't enough space at the end,
+    /// so there are two parts.
+    ///
+    /// # Errors
+    ///
+    /// When a later frame, or this one, is already there.
+    pub fn reserve(
+        &mut self,
+        number: i32,
+        states: usize,
+    ) -> Result<[&mut [EntityState]; 2], Disorder> {
         let count = self.frames().len();
         let latest = self.frames().last().copied();
         let first = latest.map_or(0, |frame| frame.end);
@@ -163,15 +184,13 @@ impl History {
         }
         let new = &mut self.frames[count];
         new.first = first;
-        new.end = first.wrapping_add(states.len() as i32);
+        new.end = first.wrapping_add(states as i32);
         self.count = count as i32 + 1;
 
-        // They continue at the beginning if there isn't enough space at the end.
         let start = first.rem_euclid(MAX_STATES as i32) as usize;
-        let (end, rest) = states.split_at(states.len().min(MAX_STATES - start));
-        self.states[start..start + end.len()].copy_from_slice(end);
-        self.states[..rest.len()].copy_from_slice(rest);
-        Ok(())
+        let (beginning, end) = self.states.split_at_mut(start);
+        let in_end = states.min(end.len());
+        Ok([&mut end[..in_end], &mut beginning[..states - in_end]])
     }
 
     /// The position of the first frame that isn't older than a number.

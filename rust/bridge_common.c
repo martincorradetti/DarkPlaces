@@ -1,5 +1,5 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
-// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c and sv_ents_csqc.c use it,
+// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // com_game.c for how the engine is built, and model_sprite.c for whether it is a server.
 
 #include "quakedef.h"
@@ -59,6 +59,32 @@ quakeworldview_t;
 
 quakeworldview_t Bridge_QuakeWorld(void);
 
+// Where the server keeps what it needs to choose the entities that a client sees. Described
+// again in sv_ents.rs.
+typedef struct serverview_s
+{
+	sizebuf_t **message;
+	int *client;
+	int *viewer;
+	int *culled_by_leafs;
+	int *culled_by_traces;
+	int *visible;
+	int *total;
+	vec3_t *eyes;
+	int *num_eyes;
+	unsigned char **leafs;
+	const entity_state_t **states;
+	unsigned short *shared;
+	int *num_entities;
+	entity_state_t *entities;
+	int *mark;
+	const int *marks;
+}
+serverview_t;
+
+serverview_t Bridge_ServerView(void);
+qbool Bridge_AddVisibleLeafs(const vec3_t eye, qbool merge);
+
 prvm_prog_t *Bridge_ClientProgram(void)
 {
 	return CLVM_prog;
@@ -115,6 +141,31 @@ quakeworldview_t Bridge_QuakeWorld(void)
 	};
 
 	return view;
+}
+
+serverview_t Bridge_ServerView(void)
+{
+	serverview_t view =
+	{
+		&sv.writeentitiestoclient_msg, &sv.writeentitiestoclient_clientnumber, &sv.writeentitiestoclient_cliententitynumber,
+		&sv.writeentitiestoclient_stats_culled_pvs, &sv.writeentitiestoclient_stats_culled_trace,
+		&sv.writeentitiestoclient_stats_visibleentities, &sv.writeentitiestoclient_stats_totalentities,
+		sv.writeentitiestoclient_eyes, &sv.writeentitiestoclient_numeyes, &sv.writeentitiestoclient_pvs,
+		sv.writeentitiestoclient_sendstates, sv.writeentitiestoclient_csqcsendstates,
+		&sv.numsendentities, sv.sendentities, &sv.sententitiesmark, sv.sententities,
+	};
+
+	return view;
+}
+
+// Finds the parts of the server's map that may be visible from a place, or adds them to
+// those of other places. Returns whether the map knows that.
+qbool Bridge_AddVisibleLeafs(const vec3_t eye, qbool merge)
+{
+	if (!sv.worldmodel || !sv.worldmodel->brush.FatPVS)
+		return false;
+	sv.worldmodel->brush.FatPVS(sv.worldmodel, eye, 8, &sv.writeentitiestoclient_pvs, sv_mempool, merge);
+	return true;
 }
 
 // The game that this build is for, whatever the name of the program is, or null. Can be set

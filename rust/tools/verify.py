@@ -62,6 +62,8 @@ NOT_REPLACED = {
     "r_modules": {"rendermodule"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
     "world": {"World_ClearLink", "World_InsertLinkBefore", "World_RemoveLink"},
+    "sv_ents": {"EntityFrame_AddFrame_Server", "EntityFrame_WriteFrame", "EntityState_DeltaBits",
+                "EntityState_WriteExtendBits", "EntityState_WriteFields"},
     "sv_ents5": {"EntityState5_WriteUpdate"},
     "sv_move": {"c_no", "c_yes"},
 }

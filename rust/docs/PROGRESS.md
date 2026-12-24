@@ -8,14 +8,14 @@ Last updated: 2026-12-23
 | 2. Engine services | All 9 files migrated, C is still the default |
 | 3. Collision and world | 2 of 3 parts migrated: `collision.c` and `world.c`. Missing are the traces in `model_brush.c` |
 | 4. Files and formats | 5 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c` |
-| 5. Network | 10 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
+| 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
 | 7. Server, client, sound | 4 files migrated: `snd_mem.c`, `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 2 files migrated: `meshqueue.c`, `r_modules.c` |
 
-42 of 118 C files have a Rust replacement: about 15,700 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+43 of 118 C files have a Rust replacement: about 16,100 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c` and `model_sprite.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c` and `sv_ents.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -59,6 +59,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `cl_ents.c` | Same entities, same history and same messages on the console for 600 random clients that read up to 80 frames each, a fifth of them damaged, for 40,000 single updates, and for 360 frames with up to 65,536 entities | 4% slower | C |
 | `cl_ents4.c` | Same entities, same history and same messages on the console for 500 random clients that read up to 80 frames each, a sixth of them damaged and a sixth with frames that get lost | 4% slower | C |
 | `cl_ents_qw.c` | Same players and entities, same snapshots, view, errors and messages on the console for 3,000 random clients of QuakeWorld servers that read up to 20 messages each, a quarter of them with damaged ones | Entities 5% slower, a player 12% slower | C |
+| `sv_ents.c` | Same updates, frames, choice of entities and messages on the console for 200,000 random updates, 520 histories of up to 140 frames and 3,000 clients with all protocols, while the game changes something or stops. For DP1 to DP3 compared with a C version that copies the entities ([bug 7](../../KNOWN_BUGS.md#7)) | A message 29% faster, frames of DP1 to DP3 31% slower | C |
 | `snd_mem.c` | Same files tried in the same order, same results and messages for 200,000 random names and files, with and without support for music modules; same buffers for 20,000 formats | Sounds that are loaded already 27%, a missing one 9%, a buffer 6% faster | C |
 | `com_game.c` | Same variables, calls and messages for all 38 games with each directory of the table, for 200,000 random programs with up to three changes of directories, and for 30,000 that were built for one game | Changing directories 41% faster, starting 16% slower | C |
 | `model_sprite.c` | Same models, images, messages and errors for 60,000 random sprites of Quake and Half-Life and 40,000 of Quake 2, on client and server | Equal, with 32 bits 4% slower | C |
@@ -74,6 +75,8 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined behaviour is kept.
 
+- `sv_ents.c`: frames of the protocols DP1 to DP3 are remembered with their entities ([bug 7](../../KNOWN_BUGS.md#7)). Still nobody can join, because of the other part of this bug. Angles are compared as on x86.
+- `EntityFrame_AddFrame_Server`, `EntityFrame_WriteFrame`, `EntityState_DeltaBits`, `EntityState_WriteExtendBits` and `EntityState_WriteFields` don't exist in the Rust build. Nothing else calls them.
 - `EntityFrameQW_AllocDatabase` and `EntityFrameQW_FreeDatabase` don't exist in the Rust build. Nothing else calls them.
 - `r_modules.c`: `rendermodule` doesn't exist in the Rust build. Nothing else uses it.
 - `com_game.c`: if a very long name for the lists of servers is cut off, the warning names a line of the Rust file.
@@ -129,6 +132,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 - `COM_InitGameType`: about 0.1 microseconds more, once when the program starts.
 - `R_Modules_DeviceLost`: 3 nanoseconds more for 12 parts, when the graphics device is lost.
 - `EntityStateQW_ReadPlayerUpdate`: 6 nanoseconds more for each player that a QuakeWorld server tells about, because two functions in C have to say where everything is.
+- `EntityFrame_WriteFrame`: about 0.4 microseconds more for 60 entities, only with the protocols DP1 to DP3, which nobody can join.
 - `InfoString_GetValue`: about 0.05 microseconds more for the last key of a player's string. It runs when a player joins or changes a setting, and for each server in the server list.
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
 - `MSG_Write` with Quake's protocol: about 0.2 microseconds more for 32 entities, partly to check for numbers that don't fit. The C code takes between 0.65 and 0.9 microseconds, depending on where the linker puts it; the Rust code always takes 0.87. DP7, the default, is faster than C.

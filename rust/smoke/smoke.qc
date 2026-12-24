@@ -759,7 +759,8 @@ void() later_round =
 	if (shot == 3)
 	{
 		total_monsters = 300 + round; // the client gets this as a stat
-		localcmd("status; developer_networkentities 2\n");
+		// How many entities the player sees shouldn't depend on random traces.
+		localcmd("status; developer_networkentities 2; sv_cullentities_trace 0; sv_cullentities_stats 1\n");
 		for (thing = exhibits; thing; thing = thing.next_exhibit)
 			rearrange(thing);
 	}
@@ -768,7 +769,7 @@ void() later_round =
 		localcmd("screenshot ", protocol_name(round), ".tga\n");
 	if (shot == 50)
 	{
-		localcmd("developer_networkentities 0\n");
+		localcmd("developer_networkentities 0; sv_cullentities_stats 0\n");
 		if (protocol_name(round + 1) != "")
 			begin_round(round + 1);
 		else

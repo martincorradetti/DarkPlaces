@@ -24,6 +24,8 @@ const PLAYER_NAME: usize = 128;
 const PATH: usize = 128;
 const PACKETS: usize = 256;
 const SPAWN_PARAMETERS: usize = 16;
+/// Space for a message.
+const MESSAGE: usize = 65536;
 
 /// `server_t`
 #[repr(C)]
@@ -44,6 +46,9 @@ pub struct Server {
 pub struct ServerStatic {
     /// How many players there can be.
     pub max_clients: c_int,
+    next_max_clients: c_int,
+    /// All of them.
+    pub clients: *mut Client,
 }
 
 /// `usercmd_t`
@@ -78,17 +83,20 @@ pub struct Client {
     kept_alive: f64,
     /// Null for one that the server's program controls.
     pub connection: *mut Connection,
-    move_sequence: c_uint,
+    /// The number of its last movement.
+    pub move_sequence: c_uint,
     move_counts: [i8; PACKETS],
     highest_move: c_uint,
     movement: Movement,
     direction: Vec3,
     entity: *mut c_void,
-    ping: f32,
+    /// How long messages take, in seconds.
+    pub ping: f32,
     ping_timeout: f64,
     input_timeout: f32,
     spawn_parameters: [f32; SPAWN_PARAMETERS],
-    names: [[c_char; PLAYER_NAME]; 2],
+    /// The current one, and one that the others may still have.
+    pub names: [[c_char; PLAYER_NAME]; 2],
     colors_and_frags: [c_int; 4],
     models_and_skins: [[c_char; PATH]; 4],
     address: [c_char; PATH],
@@ -99,10 +107,29 @@ pub struct Client {
     latest_frame: c_int,
     weapon: [c_char; PATH],
     weapon_model: c_int,
-    camera: c_int,
-    databases: [*mut c_void; 3],
+    /// The entity that it sees everything from.
+    pub camera: c_int,
+    /// What it knows about the other entities: for the protocols DP1 to DP3, for DP4, and
+    /// for later ones. At most one isn't null.
+    pub databases: [*mut c_void; 3],
     /// Health, ammunition and so on.
     pub stats: Stats,
+    unreliable_data: [u8; MESSAGE],
+    unreliable: Message,
+    split_count: c_int,
+    splits: [c_int; MESSAGE / 16],
+    download: *mut c_void,
+    download_position: c_int,
+    download_started: bool,
+    download_name: [c_char; PATH],
+    download_deflated: bool,
+    has_fixed_angles: bool,
+    fixed_angles: Vec3,
+    demo: *mut c_void,
+    /// How many messages in a row had nothing about entities.
+    pub skipped_frames: c_int,
+    /// The number of the movement that the last message was for.
+    pub answered_move: c_uint,
 }
 
 /// `netconn_t`
@@ -143,6 +170,13 @@ pub(crate) fn time() -> f64 {
 pub(crate) fn player_limit() -> usize {
     // SAFETY: as above.
     usize::try_from(unsafe { (&raw const svs.max_clients).read() }).unwrap_or(0)
+}
+
+/// The clients of the server.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+pub(crate) fn clients() -> *mut Client {
+    // SAFETY: only the thread of the server uses it.
+    unsafe { (&raw const svs.clients).read() }
 }
 
 /// The client that the server is working on. It is the caller's responsibility that there

@@ -40,7 +40,7 @@ pub mod com_infostring;
 pub mod com_msg;
 #[cfg(feature = "curves")]
 pub mod curves;
-#[cfg(any(feature = "cl_ents", feature = "com_ents"))]
+#[cfg(any(feature = "cl_ents", feature = "com_ents", feature = "sv_ents"))]
 pub mod database;
 #[cfg(any(feature = "cl_ents4", feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
@@ -73,6 +73,7 @@ pub mod meshqueue;
     feature = "cl_ents_qw",
     feature = "com_msg",
     feature = "protocol",
+    feature = "sv_ents",
     feature = "sv_ents4",
     feature = "sv_ents5",
     feature = "sv_ents_nq"
@@ -109,6 +110,7 @@ pub mod polygon;
 pub mod portals;
 #[cfg(any(
     feature = "phys",
+    feature = "sv_ents",
     feature = "sv_ents4",
     feature = "sv_ents5",
     feature = "sv_ents_csqc",
@@ -123,6 +125,7 @@ pub mod protocol;
 pub mod r_modules;
 #[cfg(any(
     feature = "protocol",
+    feature = "sv_ents",
     feature = "sv_ents5",
     feature = "sv_ents_csqc",
     feature = "sv_ents_nq"
@@ -136,6 +139,8 @@ pub mod snd_mix;
 pub mod snd_wav;
 #[cfg(any(feature = "snd_mem", feature = "snd_mix", feature = "snd_wav"))]
 pub mod sound;
+#[cfg(feature = "sv_ents")]
+pub mod sv_ents;
 #[cfg(feature = "sv_ents4")]
 pub mod sv_ents4;
 #[cfg(feature = "sv_ents5")]

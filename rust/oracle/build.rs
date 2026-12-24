@@ -422,6 +422,18 @@ const FILES: &[(&str, &[&str])] = &[
     ("snd_mem.c", &["Snd_CreateRingBuffer", "S_LoadSound"]),
     ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
+    (
+        "sv_ents.c",
+        &[
+            "EntityState_DeltaBits",
+            "EntityState_WriteExtendBits",
+            "EntityState_WriteFields",
+            "EntityState_WriteUpdate",
+            "EntityFrame_AddFrame_Server",
+            "EntityFrame_WriteFrame",
+            "SV_WriteEntitiesToClient",
+        ],
+    ),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
     (
         "sv_ents5.c",
@@ -520,10 +532,6 @@ const PARTS: &[(&str, &str, &str)] = &[
     ),
     ("model_brush.c", "void Collision_ClipTrace_Box(", "\n}\n"),
     ("model_brush.c", "void Collision_ClipTrace_Point(", "\n}\n"),
-    ("sv_ents.c", "int EntityState_DeltaBits(", "\n}\n"),
-    ("sv_ents.c", "void EntityState_WriteExtendBits(", "\n}\n"),
-    ("sv_ents.c", "void EntityState_WriteFields(", "\n}\n"),
-    ("sv_ents.c", "void EntityState_WriteUpdate(", "\n}\n"),
     ("image.c", "qbool LoadPCX_PaletteOnly(", "\n}\n"),
     ("image.c", "void Image_Copy8bitBGRA(", "\n}\n"),
     (
@@ -546,6 +554,15 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("fs.c", "const char *FS_FileWithoutPath (", "\n}\n"),
     ("fs.c", "void FS_StripExtension (", "\n}\n"),
 ];
+
+/// Because of bug 7 in `KNOWN_BUGS.md`, this file doesn't remember the entities that it has
+/// sent. The Rust version does, so it is compared with one that copies them, too.
+const CORRECTED: &str = "sv_ents.c";
+const COPY_START: &str = "\tn = info->firstentity % MAX_ENTITY_DATABASE;\n";
+const COPY_END: &str = "sizeof(entity_state_t) * (numentities - e));\n";
+const COPY: &str = "\tfor (e = 0;e < numentities;e++)
+\t\td->entitydata[(info->firstentity + e) % MAX_ENTITY_DATABASE] = *entitydata[e];
+";
 
 fn main() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -595,12 +612,21 @@ fn main() {
     }
     let out = std::env::var("OUT_DIR").unwrap();
     std::fs::write(Path::new(&out).join("parts.h"), parts).unwrap();
-    build.include(out);
+    build.include(&out);
 
     for (file, symbols) in FILES {
         let path = engine.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
-        build.file(path);
+        if *file == CORRECTED {
+            let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            let (before, rest) = text.split_once(COPY_START).expect("where it copies");
+            let (_, after) = rest.split_once(COPY_END).expect("where that ends");
+            let path = Path::new(&out).join(file);
+            std::fs::write(&path, [before, COPY, after].concat()).unwrap();
+            build.file(path);
+        } else {
+            build.file(path);
+        }
         for symbol in *symbols {
             build.define(symbol, format!("c_{symbol}").as_str());
         }

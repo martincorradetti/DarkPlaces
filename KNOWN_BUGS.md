@@ -14,7 +14,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [4](#4) | `-sessionid` cut off | `host.c` | Sessions can share a lock by mistake | Reproduced | Not migrated |
 | [5](#5) | Large lights lose shadow culling | `gl_rsurf.c` | Slower | Reproduced | Not migrated |
 | [6](#6) | Explosion shells not clipped | `r_explosion.c` | Shell starts inside walls | By reading | Not migrated |
-| [7](#7) | Protocol DP3 | `sv_ents.c` | Nobody can join | Reproduced | Not migrated |
+| [7](#7) | Protocol DP3 | `sv_ents.c` | Nobody can join | Reproduced | Same effect, only one of two causes |
 | [8](#8) | Protocol DP4 | `sv_ents4.c` | Nobody can join | Reproduced | Same as C |
 | [10](#10) | Bones on dedicated servers | `model_alias.c` | Shots at models hit the wrong place | Reproduced | Same as C |
 | [11](#11) | Per-player demos without the player's input | `sv_user.c` | Incomplete recordings | Found by the demo tests | Not migrated |
@@ -63,6 +63,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [74](#74) | `r_draw2d 0` while loading | Not known | The client sometimes crashes | Reproduced | Same as C |
 | [75](#75) | Half-Life's sprites with mode 2 | `model_sprite.c` | Wrong colors | Reproduced | Same as C |
 | [76](#76) | Messages about sprites | `model_sprite.c` | A wrong number, missing characters | By reading | Same as C |
+| [77](#77) | Full history of the server | `sv_ents.c` | The numbers of frames start again, protocols DP1 to DP3 | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -112,9 +113,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 
 - **Location:** two places in `sv_ents.c`.
   - Lines 132-138, `EntityState_WriteFields`: angles are written with 16 bits, but the client reads 8 bits. By reading, DP1, DP2 and DP4 are affected too.
-  - From line 216, `EntityFrame_AddFrame_Server`: it gets a list of pointers to entities, but copies the pointers and what follows them instead of the entities.
+  - From line 216, `EntityFrame_AddFrame_Server`: it gets a list of pointers to entities, but doesn't store the entities.
 - **Reproduce:** `sv_protocolname DP3`, start a map and join. The client stops with "Bad server message".
 - **Solution:** write 8 bits for those protocols, and copy the entities one by one through their pointers. With both changed in a scratch copy, a client joined and played the test map.
+- **In Rust:** the angles are the same as in C, so still nobody can join. The entities are copied.
 
 ## 8
 
@@ -545,6 +547,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** by reading.
 - **Solution:** print `rendermode`, add the characters, and use `LittleLong`.
 - **In Rust:** the same as in C, except that the mode is right on all machines.
+
+## 77
+
+**The numbers of frames start again when the history of the server is full**
+
+- **Location:** `sv_ents.c`, `EntityFrame_AddFrame_Server`. After 64 frames without an answer, it calls `EntityFrame_ClearDatabase`, which also forgets the numbers of the last frame and of the last one that arrived. The message then has the number 0, and the next ones begin with 1 again.
+- **Reproduce:** the test `frames_match` in `rust/oracle/tests/sv_ents.rs` has such clients. Not seen in a game, because of [bug 7](#7).
+- **Solution:** keep both numbers.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

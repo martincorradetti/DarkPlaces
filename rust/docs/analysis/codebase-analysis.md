@@ -87,6 +87,7 @@ What the first candidates own and touch:
 | `com_msg` | Callers own the messages. Making room can leave the frame with `longjmp` | Migrated. Used by 43 files; reading single bytes is a macro in `common.h`, which stays in C |
 | `protocol` | `defaultstate`, which other C files copy | Migrated. The first file that needs parts of `server_t`, `client_t` and `netconn_t`, which are in `dp-ffi/src/server.rs` |
 | `sv_ents_nq` | None; reads the server's program and what each client was told about an object at first | Migrated. Making room can leave the frame with `longjmp` |
+| `sv_ents` | Lists in `sv` of what the current client sees; the history of frames belongs to `client_t` | Migrated. `sv_send.c`, still in C, decides what is seen. Code of the game runs in between. `rust/bridge_common.c` tells it where the lists are |
 | `sv_ents4` | One block per client, which belongs to `com_ents4` | Migrated. Only for protocol DP4, which nobody can join |
 | `palette` | 20 tables that other C files read | Migrated. Registers a function that runs again when the renderer restarts |
 | `model_sprite` | Models in the memory pool of each one, which `gl_rmain.c` and `r_sprites.c` read | Migrated. Reads files that players download |

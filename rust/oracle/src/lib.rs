@@ -1677,6 +1677,66 @@ pub mod sv_ents_csqc {
     }
 }
 
+/// `sv_ents.c`
+pub mod sv_ents {
+    use super::*;
+    use dp_ffi::database::Database;
+    use dp_ffi::message::Message;
+    use dp_ffi::program::Entity;
+    use dp_ffi::server::Client;
+    use dp_net::entity::EntityState;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityState_WriteUpdate(
+            ent: *const EntityState,
+            msg: *mut Message,
+            delta: *const EntityState,
+        );
+        pub fn c_EntityFrame_WriteFrame(
+            msg: *mut Message,
+            maxsize: c_int,
+            d: *mut Database,
+            numstates: c_int,
+            states: *const *const EntityState,
+            viewentnum: c_int,
+        ) -> bool;
+        pub fn c_SV_WriteEntitiesToClient(
+            client: *mut Client,
+            clent: *mut Entity,
+            msg: *mut Message,
+            maxsize: c_int,
+        );
+
+        /// Prepares the server after `oracle_share`, for all threads: its entities, the last
+        /// mark, how many of 16 are hidden, and in one of how many times something changes
+        /// that the game controls.
+        pub fn oracle_sight(
+            seed: u32,
+            states: *const EntityState,
+            count: c_int,
+            mark: c_int,
+            hidden: c_int,
+            surprises: c_int,
+            has_world: bool,
+            quiet: bool,
+        );
+        /// Sets `sv_cullentities_stats`, and the settings for the prediction.
+        pub fn oracle_set_sight(stats: c_int, prediction: c_int, time: f32);
+        /// Sets where an entity is, how it moves, and where its eyes are.
+        pub fn oracle_place_entity(
+            number: c_int,
+            origin: *const [f32; 3],
+            velocity: *const [f32; 3],
+            offset: *const [f32; 3],
+        );
+        /// Prints what the server has chosen, and copies as many of its states as the program
+        /// has space for entities.
+        pub fn oracle_seen(message: *const Message, states: *mut EntityState);
+        /// Sizes, places and other numbers. Returns how many.
+        pub fn oracle_sight_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `sv_ents5.c`
 pub mod sv_ents5 {
     use super::*;

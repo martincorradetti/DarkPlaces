@@ -414,7 +414,7 @@ unsigned int PRVM_EDICT_NUM_ERROR(prvm_prog_t *prog, unsigned int n, const char 
 	return 0;
 }
 
-#define FIELDS 4 // of each entity, the last one is solid
+#define FIELDS 13 // of each entity, the last one is solid
 
 prvm_prog_t *oracle_program(int count)
 {
@@ -540,6 +540,9 @@ void oracle_use_program(const prvm_prog_t *prog)
 	server->stringssize = sizeof(strings);
 	server->fieldoffsets.SendEntity = 0;
 	server->fieldoffsets.classname = 1;
+	server->fieldoffsets.origin = 2;
+	server->fieldoffsets.velocity = 5;
+	server->fieldoffsets.view_ofs = 8;
 }
 
 void oracle_set_entity(int number, int send, int classname, const entity_state_t *baseline)
@@ -565,6 +568,7 @@ size_t oracle_server_program_layout(size_t *out)
 		offsetof(prvm_prog_t, fieldoffsets.origin), offsetof(prvm_prog_t, fieldoffsets.movetype), offsetof(prvm_prog_t, globaloffsets),
 		offsetof(prvm_prog_t, globaloffsets.self), offsetof(prvm_prog_t, globals), offsetof(prvm_prog_t, argc),
 		offsetof(prvm_prog_t, error_cmd), OFS_RETURN, OFS_PARM0,
+		offsetof(prvm_prog_t, fieldoffsets.velocity), offsetof(prvm_prog_t, fieldoffsets.view_ofs),
 	};
 
 	memcpy(out, layout, sizeof(layout));
@@ -1346,6 +1350,163 @@ size_t oracle_shared_layout(size_t *out)
 		offsetof(client_t, csqcentityframe_lastreset), sizeof(csqcentityframedb_t), offsetof(csqcentityframedb_t, num),
 		offsetof(csqcentityframedb_t, entno), offsetof(csqcentityframedb_t, sendflags), OFS_PARM1,
 		SCOPE_WANTREMOVE, SCOPE_WANTUPDATE, SCOPE_EXISTED_ONCE, SCOPE_ASSUMED_EXISTING,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For sv_ents.c: a server that chooses what a client sees.
+
+cvar_t sv_cullentities_stats;
+cvar_t sv_cullentities_trace_prediction;
+cvar_t sv_cullentities_trace_prediction_time;
+static struct { unsigned int seed; int hidden; int surprises; qbool quiet; model_t world; unsigned char leafs[1]; } sight;
+
+// Other than game_chance, this doesn't depend on the calls before.
+static unsigned int sight_chance(unsigned int number)
+{
+	unsigned int h = sight.seed ^ (number * 0x85ebca77u);
+
+	h = (h ^ (h >> 15)) * 0x2c1b3c6du;
+	h = (h ^ (h >> 12)) * 0x297a2d39u;
+	return h ^ (h >> 15);
+}
+
+static size_t sight_leafs(model_t *model, const vec3_t org, vec_t radius, unsigned char **pvsbuffer, mempool_t *pool, qbool merge)
+{
+	if (!sight.quiet)
+		Con_Printf("leafs from %a %a %a, %a, %i %i %i\n", org[0], org[1], org[2], radius, model == &sight.world, pool == sv_mempool, merge);
+	// Not every map has them.
+	*pvsbuffer = sight_chance(1) & 1 ? sight.leafs : NULL;
+	return 1;
+}
+
+qbool SV_CanSeeBox(int numtraces, vec_t eyejitter, vec_t enlarge, vec_t entboxexpand, vec3_t eye, vec3_t entboxmins, vec3_t entboxmaxs)
+{
+	if (!sight.quiet)
+		Con_Printf("traces %i, %a %a %a, from %a %a %a to %a %a %a, %a %a %a\n", numtraces, eyejitter, enlarge, entboxexpand, eye[0], eye[1], eye[2],
+			entboxmins[0], entboxmins[1], entboxmins[2], entboxmaxs[0], entboxmaxs[1], entboxmaxs[2]);
+	return sight_chance(2) & 1;
+}
+
+void SV_AddCameraEyes(void)
+{
+	int i;
+
+	if (!sight.quiet)
+		Con_Printf("cameras for %i of client %i, eyes %i, leafs %i\n", sv.writeentitiestoclient_cliententitynumber, sv.writeentitiestoclient_clientnumber, sv.writeentitiestoclient_numeyes, sv.writeentitiestoclient_pvs != NULL);
+	for (i = 0;i < sv.writeentitiestoclient_numeyes && !sight.quiet;i++)
+		Con_Printf("eye %a %a %a\n", sv.writeentitiestoclient_eyes[i][0], sv.writeentitiestoclient_eyes[i][1], sv.writeentitiestoclient_eyes[i][2]);
+	for (i = sight_chance(3) & 3;i > 1;i--)
+	{
+		VectorSet(sv.writeentitiestoclient_eyes[sv.writeentitiestoclient_numeyes], i, 2, 3);
+		sv.writeentitiestoclient_numeyes++;
+	}
+}
+
+// Marks some entities. If there are surprises, it sometimes changes something else, as code of the game may.
+void SV_MarkWriteEntityStateToClient(entity_state_t *s, client_t *client)
+{
+	unsigned int chance = sight_chance(s->number * 8 + 4);
+
+	if (!sight.quiet)
+		Con_Printf("look at %i for %i, mark %i\n", s->number, (int)(client - svs.clients), sv.sententitiesmark);
+	sv.writeentitiestoclient_stats_totalentities++;
+	if (sight.surprises && (chance >> 16) % sight.surprises == 0)
+		switch (chance >> 4 & 3)
+		{
+		case 0:
+			if (sv.numsendentities > 1)
+				sv.numsendentities--;
+			break;
+		case 1:
+			s->exteriormodelforclient = sv.writeentitiestoclient_cliententitynumber;
+			break;
+		case 2:
+			s->active = ACTIVE_NOT;
+			break;
+		default:
+			if (chance >> 6 & 1)
+				walk_error("in customizeentityforclient");
+			client->movesequence++;
+		}
+	if ((int)(chance & 15) < sight.hidden)
+	{
+		if (chance & 16)
+			sv.writeentitiestoclient_stats_culled_pvs++;
+		else
+			sv.writeentitiestoclient_stats_culled_trace++;
+		return;
+	}
+	sv.writeentitiestoclient_stats_visibleentities++;
+	sv.sententities[s->number] = sv.sententitiesmark;
+}
+
+// Prepares the server after oracle_share: its entities, and how many of 16 are hidden.
+void oracle_sight(unsigned int seed, const entity_state_t *states, int count, int mark, int hidden, int surprises, qbool has_world, qbool quiet)
+{
+	int i;
+
+	sight.seed = seed;
+	sight.hidden = hidden;
+	sight.surprises = surprises;
+	sight.quiet = quiet;
+	sight.world.brush.FatPVS = has_world ? sight_leafs : NULL;
+	sv.worldmodel = has_world || seed & 1 ? &sight.world : NULL;
+	sv.writeentitiestoclient_pvs = sight.leafs;
+	memcpy(sv.sendentities, states, count * sizeof(*states));
+	sv.numsendentities = count;
+	sv.sententitiesmark = mark;
+	memset(sv.sententities, 0, SVVM_prog->max_edicts * sizeof(int));
+	// The lists aren't cleared between messages. This is none of the entities.
+	for (i = 0;i <= SVVM_prog->max_edicts;i++)
+		sv.writeentitiestoclient_sendstates[i] = &sv.sendentities[MAX_EDICTS - 1];
+}
+
+void oracle_set_sight(int stats, int prediction, float time)
+{
+	sv_cullentities_stats.integer = stats;
+	sv_cullentities_trace_prediction.integer = prediction;
+	sv_cullentities_trace_prediction_time.value = time;
+}
+
+// Where an entity is and sees from, and how it moves.
+void oracle_place_entity(int number, const float *origin, const float *velocity, const float *offset)
+{
+	prvm_prog_t *prog = SVVM_prog;
+	prvm_edict_t *edict = prog->edicts + number;
+
+	VectorCopy(origin, PRVM_serveredictvector(edict, origin));
+	VectorCopy(velocity, PRVM_serveredictvector(edict, velocity));
+	VectorCopy(offset, PRVM_serveredictvector(edict, view_ofs));
+}
+
+// Describes what the server has chosen, and copies its entities.
+void oracle_seen(const sizebuf_t *message, entity_state_t *states)
+{
+	int i;
+
+	Con_Printf("message %i, client %i, viewer %i, culled %i %i, seen %i of %i, eyes %i, leafs %i, entities %i, mark %i\n",
+		sv.writeentitiestoclient_msg == message, sv.writeentitiestoclient_clientnumber, sv.writeentitiestoclient_cliententitynumber,
+		sv.writeentitiestoclient_stats_culled_pvs, sv.writeentitiestoclient_stats_culled_trace, sv.writeentitiestoclient_stats_visibleentities,
+		sv.writeentitiestoclient_stats_totalentities, sv.writeentitiestoclient_numeyes, sv.writeentitiestoclient_pvs != NULL,
+		sv.numsendentities, sv.sententitiesmark);
+	for (i = 0;i < SVVM_prog->max_edicts;i++)
+		Con_Printf("%i ", (int)(sv.writeentitiestoclient_sendstates[i] - sv.sendentities));
+	memcpy(states, sv.sendentities, SVVM_prog->max_edicts * sizeof(*states));
+}
+
+size_t oracle_sight_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(client_t), offsetof(client_t, movesequence), offsetof(client_t, ping), offsetof(client_t, name),
+		offsetof(client_t, clientcamera), offsetof(client_t, entitydatabase), offsetof(client_t, entitydatabase4),
+		offsetof(client_t, entitydatabase5), offsetof(client_t, num_skippedentityframes), offsetof(client_t, lastmovesequence),
+		offsetof(server_static_t, clients), offsetof(entityframe_database_t, latestframenum), offsetof(entityframe_database_t, ackframenum),
+		offsetof(entityframe_database_t, frames), offsetof(entityframe_database_t, entitydata), offsetof(entityframe_database_t, deltaframe),
+		offsetof(entityframe5_database_t, latestframenum), MAX_CLIENTNETWORKEYES >= 2, ACTIVE_NETWORK, ACTIVE_SHARED, MAX_EDICTS,
 	};
 
 	memcpy(out, layout, sizeof(layout));

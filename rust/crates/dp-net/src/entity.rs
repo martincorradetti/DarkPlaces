@@ -6,6 +6,9 @@ pub const MAX_ENTITIES: usize = 32768;
 /// The value of [`EntityState::active`] for an entity that the server sends.
 pub const ACTIVE_NETWORK: u8 = 1;
 
+/// The same for one that the game sends itself.
+pub const ACTIVE_SHARED: u8 = 2;
+
 /// An animation that is blended with others (`framegroupblend_t`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
