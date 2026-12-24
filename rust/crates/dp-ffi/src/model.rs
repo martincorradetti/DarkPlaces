@@ -380,7 +380,8 @@ pub struct Model {
     /// The memory pool for everything that belongs to it.
     pub pool: *mut c_void,
     textures: *const c_void,
-    effects: c_uint,
+    /// `EF_` bits: how it looks.
+    pub effects: c_uint,
     pub frame_count: c_int,
     skin_count: c_int,
     /// `synctype_t`

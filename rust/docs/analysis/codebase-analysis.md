@@ -118,6 +118,7 @@ What the first candidates own and touch:
 | `thread_sdl` | Nothing of its own | Migrated. The engine only has pointers to SDL's threads and mutexes. `rust/bridge_sdl.c` starts the threads |
 | `cvar` | The list of settings, their texts, and the places of their values in the QuakeC programs | Migrated. Each setting stays a C structure, because every file of the engine has some |
 | `prvm_exec` | The state of a running program: its statements, variables, stack and statistics, which C code allocates | Migrated. C code still loads programs (`prvm_edict.c`) and has the functions of the engine for them |
+| `csprogs` | How the entities of the client's program are drawn (`entity_render_t`), and the program from a demo, which C code allocates | Migrated. `rust/bridge_common.c` tells it where the client has everything. The functions that the program can call (`clvm_cmds.c`) are still in C |
 | `sv_save` | Nothing of its own. Reads and changes the whole state of the game | Migrated. Reading words, entities and lists of texts are still in C. Errors leave with `longjmp`. `rust/bridge_common.c` tells it what is saved |
 | `cap_avi` | The state of a recorded video is in `cls.capturevideo`, with memory for the index | Migrated. `cl_screen.c` calls it through function pointers. `rust/bridge.c` tells it where the state is |
 | `cap_ogg` | The functions of four libraries, and 10 settings. The state of a recorded video is in `cls.capturevideo` | Migrated. Shares `Bridge_Recording` with `cap_avi`, and the structures of libvorbis with `snd_ogg` |

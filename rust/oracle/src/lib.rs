@@ -3408,6 +3408,137 @@ pub mod cd_shared {
     }
 }
 
+/// `csprogs.c`, with a program whose functions a test makes up.
+pub mod csprogs {
+    use super::*;
+    use dp_ffi::csprogs::*;
+    use dp_ffi::message::Message;
+    use dp_ffi::program::{Entity, Program};
+    use dp_math::matrix::Matrix;
+    use dp_math::vector::Vec3;
+
+    functions! {
+        c_CL_VM_PreventInformationLeaks CL_VM_PreventInformationLeaks();
+        c_CL_VM_UpdateDmgGlobals CL_VM_UpdateDmgGlobals(dmg_take: c_int, dmg_save: c_int, dmg_origin: *const Vec3);
+        c_CSQC_UpdateNetworkTimes CSQC_UpdateNetworkTimes(newtime: f64, oldtime: f64);
+        c_CSQC_Predraw CSQC_Predraw(ed: *mut Entity);
+        c_CSQC_Think CSQC_Think(ed: *mut Entity);
+        c_CSQC_AddRenderEdict CSQC_AddRenderEdict(ed: *mut Entity, edictnum: c_int) -> bool;
+        c_CL_VM_InputEvent CL_VM_InputEvent(eventtype: c_int, x: f32, y: f32) -> bool;
+        c_CL_VM_UpdateView CL_VM_UpdateView(frametime: f64) -> bool;
+        c_CL_VM_DrawHud CL_VM_DrawHud(frametime: f64);
+        c_CL_VM_ConsoleCommand CL_VM_ConsoleCommand(text: *const c_char, textlen: usize) -> bool;
+        c_CL_VM_Parse_TempEntity CL_VM_Parse_TempEntity() -> bool;
+        c_CL_VM_Parse_StuffCmd CL_VM_Parse_StuffCmd(msg: *const c_char, msg_len: usize);
+        c_CSQC_AddPrintText CSQC_AddPrintText(msg: *const c_char, msg_len: usize);
+        c_CL_VM_Parse_CenterPrint CL_VM_Parse_CenterPrint(msg: *const c_char, msg_len: usize);
+        c_CL_VM_UpdateIntermissionState CL_VM_UpdateIntermissionState(intermission: c_int);
+        c_CL_VM_UpdateShowingScoresState CL_VM_UpdateShowingScoresState(showingscores: c_int);
+        c_CL_VM_Event_Sound CL_VM_Event_Sound(sound_num: c_int, fvolume: f32, channel: c_int, attenuation: f32, ent: c_int, pos: *const Vec3, flags: c_int, speed: f32) -> bool;
+        c_CSQC_ReadEntities CSQC_ReadEntities();
+        c_MakeDownloadPacket MakeDownloadPacket(filename: *const c_char, data: *mut u8, len: usize, crc: c_int, cnt: c_int, buf: *mut Message, protocol: c_int) -> bool;
+        c_CL_VM_Init CL_VM_Init();
+        c_CL_VM_ShutDown CL_VM_ShutDown();
+        c_CL_VM_GetEntitySoundOrigin CL_VM_GetEntitySoundOrigin(entnum: c_int, out: *mut Vec3) -> bool;
+        c_CL_VM_TransformView CL_VM_TransformView(entnum: c_int, viewmatrix: *mut Matrix, clipplane: *mut [f32; 4], visorigin: *mut Vec3) -> bool;
+    }
+
+    /// How the client and its program are (`sharedinfo_t` in `engine.c`).
+    #[repr(C)]
+    #[derive(Clone, Debug)]
+    #[allow(missing_docs, reason = "named like in the engine")]
+    pub struct Setup {
+        pub seed: c_uint,
+        /// After how many calls the frame is abandoned, or 0 for never.
+        pub patience: c_int,
+        /// Whether to do as little as possible, and print nothing.
+        pub quiet: bool,
+        /// Whether the program is loaded, and whether loading works.
+        pub loaded: bool,
+        pub loads: bool,
+        /// Whether the world has no entities. Otherwise they can be there from before.
+        pub world: bool,
+        pub showscores: bool,
+        pub onground: bool,
+        pub inwater: bool,
+        pub demoplayback: bool,
+        pub demorecording: bool,
+        pub players: bool,
+        /// The numbers of the program's functions.
+        pub functions: [c_int; 16],
+        pub time: f64,
+        pub realtime: f64,
+        pub playerentity: c_int,
+        pub viewentity: c_int,
+        pub realplayerentity: c_int,
+        pub maxclients: c_int,
+        pub gametype: c_int,
+        pub islocalgame: c_int,
+        pub intermission: c_int,
+        pub health: c_int,
+        pub protocol: c_int,
+        pub key_dest: c_int,
+        pub numentities: c_int,
+        pub maxentities: c_int,
+        pub numtempentities: c_int,
+        pub usedemoprogs: c_int,
+        pub lowres: c_int,
+        pub conwidth: c_int,
+        pub conheight: c_int,
+        pub deathscoreboard: c_int,
+        pub noplayershadow: c_int,
+        pub fullbright: c_int,
+        pub width: c_int,
+        pub height: c_int,
+        pub progcrc: c_int,
+        pub progsize: c_int,
+        pub servermovesequence: c_uint,
+        pub sequence: c_uint,
+        pub buttons: c_int,
+        /// How much of a line there is already.
+        pub text_length: c_int,
+        /// Bits for `nextthink`, `frame` and `think`, which the program then doesn't have.
+        pub missing: c_int,
+        pub recorded_size: c_int,
+        pub recorded_crc: c_int,
+        /// Null, or a program from a demo.
+        pub caught: *const u8,
+        pub caught_size: c_int,
+        /// The functions that a loaded program has, with line breaks between them.
+        pub functionnames: *const c_char,
+        pub globals: *const f32,
+        pub fields: *const f32,
+        pub free: *const bool,
+        pub message: *mut u8,
+        pub message_size: c_int,
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_CL_VM_GetViewEntity() -> c_int;
+        pub fn CL_VM_GetViewEntity() -> c_int;
+        pub static mut c_cl_reqfields: Required;
+        pub static mut c_cl_reqglobals: Required;
+        pub static mut c_gamename: *const c_char;
+        pub static mut gamename: *const c_char;
+
+        /// Prepares the client of all threads.
+        pub fn oracle_shared_client(setup: *const Setup);
+        /// Prints what has changed.
+        pub fn oracle_print_shared();
+        pub fn oracle_shared_entity(number: c_int) -> *mut Entity;
+        /// Puts all entities into the world.
+        pub fn oracle_link_shared();
+        /// Copies the program, with the functions that the engine calls.
+        pub fn oracle_keep_hooks(hooks: *mut Program);
+        /// Calls one of them.
+        pub fn oracle_call_hook(hooks: *const Program, hook: c_int, entity: c_int);
+        /// Offsets from the C headers, and constants. Return how many.
+        pub fn oracle_csqc_layout(out: *mut usize) -> usize;
+        pub fn oracle_csqc_constants(out: *mut c_int) -> usize;
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

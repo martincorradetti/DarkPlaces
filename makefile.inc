@@ -33,7 +33,6 @@ OBJ_COMMON= \
 	cmd.o \
 	common.o \
 	console.o \
-	csprogs.o \
 	difftest.o \
 	fs.o \
 	ft2.o \

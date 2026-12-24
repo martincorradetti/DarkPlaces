@@ -470,6 +470,8 @@ unsigned int PRVM_EDICT_NUM_ERROR(prvm_prog_t *prog, unsigned int n, const char 
 {
 	if (prog->error_cmd == program_error)
 		program_error("bad entity %u", n);
+	if (prog->error_cmd == Host_Error)
+		Host_Error("bad entity %u", n);
 	Con_Printf("bad entity %u\n", n); // the engine leaves with longjmp
 	return 0;
 }
@@ -487,6 +489,7 @@ prvm_prog_t *oracle_program(int count)
 	prog->edictprivate = priv;
 	prog->edictsfields.fp = calloc(count * FIELDS, sizeof(prvm_vec_t));
 	memset(&prog->fieldoffsets, 0xff, sizeof(prog->fieldoffsets));
+	prog->entityfields = FIELDS;
 	prog->fieldoffsets.solid = FIELDS - 1;
 	for (i = 0; i < count; i++)
 	{
@@ -1050,7 +1053,9 @@ prvm_prog_t *oracle_walkers(int count, prvm_vec_t *fields, prvm_vec_t *globals)
 	prog->edicts = edicts;
 	prog->edictprivate = priv;
 	prog->edictsfields.fp = fields;
+	prog->entityfields = WALKER_FIELDS;
 	prog->globals.fp = globals;
+	prog->numglobals = WALKER_SELF + 1;
 	prog->argc = 1;
 	prog->error_cmd = walk_error;
 	prog->globaloffsets.self = WALKER_SELF;
@@ -1516,6 +1521,7 @@ void oracle_share(client_t *clients, sizebuf_t *message, unsigned int seed, int 
 	memset(game.globals, 0, sizeof(game.globals));
 	prog->num_edicts = count;
 	prog->globals.fp = game.globals;
+	prog->numglobals = sizeof(game.globals) / sizeof(game.globals[0]);
 	prog->globaloffsets.self = WALKER_SELF;
 	prog->ExecuteProgram = game_execute;
 	svs.clients = clients;
@@ -3385,6 +3391,7 @@ static void saved_program(prvm_prog_t *prog, const char *name, int count)
 	prog->entityfields = SAVED_FIELDS;
 	memset(saved.globals, 0, sizeof(saved.globals));
 	prog->globals.fp = saved.globals;
+	prog->numglobals = SAVED_GLOBALS;
 	prog->progs_mempool = (mempool_t *)&pools[1];
 	prog->console_cmd = &saved.commands;
 	saved.commands.cvars = (cvar_state_t *)&saved.cvars;
@@ -4151,6 +4158,7 @@ prvm_prog_t *oracle_scene(const sceneinfo_t *info, const thinginfo_t *things, co
 	prog->edicts = bricks.edicts;
 	prog->edictprivate = bricks.priv;
 	prog->edictsfields.fp = fields;
+	prog->entityfields = BRICK_FIELDS;
 	prog->fieldoffsets.solid = 0;
 	prog->fieldoffsets.mins = 1;
 	prog->fieldoffsets.maxs = 4;
@@ -4279,6 +4287,8 @@ unsigned int scr_con_current;
 static void (*demo_stop_playback)(void);
 static xcommand_t demo_stop_recording;
 
+static void shared_command(void);
+
 static void demo_toggle_menu(int mode)
 {
 	Con_Printf("menu %i\n", mode);
@@ -4304,6 +4314,7 @@ void Cbuf_Execute(cmd_buf_t *cbuf)
 void Cmd_ExecuteString(cmd_state_t *cmd, const char *text, size_t textlen, cmd_source_t src, qbool lockmutex)
 {
 	Con_Printf("%i run \"%s\" %i %i %i\n", cmd != cmd_local, text, (int)textlen, src, lockmutex);
+	shared_command();
 }
 
 void Cvar_SetQuick(cvar_t *var, const char *value)
@@ -4339,6 +4350,8 @@ void Log_Printf(const char *logfilename, const char *fmt, ...)
 
 static void demo_disconnect(void)
 {
+	if (!demo_stop_playback) // no test of cl_demo.c
+		return;
 	if (cls.demoplayback)
 		demo_stop_playback();
 	else if (cls.demorecording)
@@ -6011,4 +6024,834 @@ void PRVM_Prog_Reset(prvm_prog_t *prog)
 void SV_FlushBroadcastMessages(void)
 {
 	Con_Printf("flush\n");
+}
+
+// For csprogs.c: a program without instructions. Its functions are made up here, and like most
+// functions of the engine they print what they get, and change what they may change.
+
+#include "cl_collision.h"
+#include "clvm_cmds.h"
+#include "prvm_cmds.h"
+#include "sbar.h"
+
+cvar_t csqc_progname = {CF_CLIENT, "csqc_progname", "game.dat", ""};
+cvar_t csqc_progcrc = {CF_CLIENT, "csqc_progcrc", "", ""};
+cvar_t csqc_progsize = {CF_CLIENT, "csqc_progsize", "", ""};
+cvar_t csqc_usedemoprogs, csqc_lowres, cl_deathscoreboard, cl_noplayershadow, r_fullbright, vid_conheight;
+r_refdef_view_t csqc_original_r_refdef_view, csqc_main_r_refdef_view;
+qbool sb_showscores;
+prvm_builtin_t vm_cl_builtins[3];
+const int vm_cl_numbuiltins = 3;
+const char *vm_sv_extensions[] = {"DP_ONE", "DP_TWO", NULL};
+
+#define SHARED_ENTITIES 12
+#define SHARED_FIELDS ((int)(sizeof(prvm_prog_fieldoffsets_t) / sizeof(int)) * 3)
+#define SHARED_GLOBALS ((int)(sizeof(prvm_prog_globaloffsets_t) / sizeof(int)) * 3 + 40)
+#define SHARED_MODELS 4
+#define SHARED_TEXT 512
+
+typedef struct sharedinfo_s
+{
+	unsigned int seed;
+	int patience; // after how many calls the frame is abandoned, or 0 for never
+	qbool quiet, loaded, loads, world, showscores, onground, inwater, demoplayback, demorecording, players;
+	int functions[16];
+	double time, realtime;
+	int playerentity, viewentity, realplayerentity, maxclients, gametype, islocalgame, intermission, health, protocol, key_dest;
+	int numentities, maxentities, numtempentities;
+	int usedemoprogs, lowres, conwidth, conheight, deathscoreboard, noplayershadow, fullbright;
+	int width, height, progcrc, progsize;
+	unsigned int servermovesequence, sequence;
+	int buttons;
+	int text_length;
+	int missing; // bits for fields that the program doesn't have: nextthink, frame, think
+	int recorded_size, recorded_crc;
+	const unsigned char *caught; // from a demo
+	int caught_size;
+	const char *functionnames; // with line breaks
+	const float *globals, *fields;
+	const qbool *free;
+	unsigned char *message;
+	int message_size;
+}
+sharedinfo_t;
+
+typedef struct sharedwatch_s
+{
+	const char *name;
+	const void *data;
+	size_t size;
+	void *before;
+}
+sharedwatch_t;
+
+static struct
+{
+	sharedinfo_t info;
+	unsigned int random;
+	int patience;
+	qbool active;
+	int commands;
+	prvm_edict_t edicts[SHARED_ENTITIES];
+	edict_engineprivate_t priv[SHARED_ENTITIES];
+	float globals[2048], fields[SHARED_ENTITIES * 1024];
+	entity_render_t drawn[SHARED_ENTITIES + 1], temporary[4];
+	entity_render_t *list[8];
+	scoreboard_t scores[4];
+	model_t models[SHARED_MODELS];
+	mfunction_t functions[4];
+	char strings[256];
+	int texts;
+	sharedwatch_t watches[24];
+	int numwatches;
+}
+shared;
+
+static unsigned int shared_random(unsigned int below)
+{
+	shared.random = shared.random * 1103515245 + 12345;
+	return (shared.random >> 12) % below;
+}
+
+static float shared_float(void)
+{
+	static const float some[] = {0, 1, -1, 0.5f, 100, -0.0f, 1e9f, 3};
+
+	return shared_random(3) ? ((int)shared_random(20001) - 10000) / 64.0f : some[shared_random(8)];
+}
+
+// Notes a call. Returns whether to do more than what is needed. The function can be one of those
+// that never raise an error, which has a format that starts with a space.
+static qbool shared_call(const char *format, ...)
+{
+	va_list args;
+	char text[2048];
+
+	if (shared.info.quiet)
+		return false;
+	va_start(args, format);
+	vsnprintf(text, sizeof(text), format, args);
+	va_end(args);
+	Con_Printf("%s\n", text);
+	if (shared.patience && *format != ' ' && !--shared.patience)
+		Host_Error("abandoned");
+	return true;
+}
+
+static unsigned int shared_hash(const void *data, size_t size)
+{
+	unsigned int hash = 5381;
+	size_t i;
+
+	if (shared.info.quiet)
+		return 0;
+	for (i = 0;i < size;i++)
+		hash = hash * 33 + ((const unsigned char *)data)[i];
+	return hash;
+}
+
+static void shared_command(void)
+{
+	if (!shared.active)
+		return;
+	shared_call("flags %x %x", csqc_progcrc.flags, csqc_progsize.flags);
+	csqc_progcrc.flags |= shared.commands ? 0 : CF_READONLY;
+}
+
+static int shared_number(const prvm_edict_t *ed)
+{
+	return ed - shared.edicts;
+}
+
+static int shared_place(const entity_render_t *ent)
+{
+	return ent >= shared.temporary && ent < shared.temporary + 4 ? 100 + (int)(ent - shared.temporary) : (int)(ent - shared.drawn);
+}
+
+static int shared_model(const model_t *model)
+{
+	return model ? model - shared.models : -1;
+}
+
+// What the program does when one of its functions is called.
+static void shared_execute(prvm_prog_t *prog, func_t fnum, const char *errormessage)
+{
+	static const int returned[] = {0, 1, 0, 3, 7, SHARED_ENTITIES - 1, 40000};
+	int i;
+
+	if (!shared_call("function %u, %s, time %a, self %x, %08x", fnum, errormessage, PRVM_clientglobalfloat(time), PRVM_clientglobaledict(self),
+		shared_hash(shared.globals, sizeof(shared.globals))))
+		return;
+	for (i = 1;i < 28;i++)
+		Con_Printf("%x ", prog->globals.ip[i]);
+	Con_Printf("| %i %i, %i lights %i, %i%i, %08x %08x %08x\n", cl_message.readcount, cl_message.badread, r_refdef.scene.numentities, r_refdef.scene.numlights,
+		prog->polygonbegin_guess2d, prog->tempstringsbuf.cursize, shared_hash(&r_refdef.view, sizeof(r_refdef.view)),
+		shared_hash(&csqc_original_r_refdef_view, sizeof(r_refdef_view_t)), shared_hash(&csqc_main_r_refdef_view, sizeof(r_refdef_view_t)));
+	if (!fnum)
+		Host_Error("%s", errormessage);
+	if (shared_random(4))
+		prog->globals.ip[OFS_RETURN] = returned[shared_random(shared_random(10) ? 6 : 7)];
+	else
+		VectorSet(prog->globals.fp + OFS_RETURN, shared_float(), shared_float(), shared_float());
+	for (i = shared_random(4);i > 0;i--)
+		prog->globals.fp[40 + shared_random(SHARED_GLOBALS - 40)] = shared_float();
+	if (!shared_random(4))
+		VectorSet(PRVM_clientglobalvector(v_right), shared_float(), shared_float(), shared_float());
+	if (!shared_random(4))
+		VectorSet(PRVM_clientglobalvector(trace_endpos), shared_float(), shared_float(), shared_float());
+	switch (shared_random(12))
+	{
+	case 0:
+		cl.time += 0.125;
+		break;
+	case 1:
+		csqc_main_r_refdef_view.origin[shared_random(3)] = shared_float();
+		break;
+	case 2:
+		r_refdef.view.origin[shared_random(3)] = shared_float();
+		break;
+	case 3:
+		cl.csqc_server2csqcentitynumber[shared_random(4)] = shared_random(SHARED_ENTITIES);
+		break;
+	case 4:
+		cl.playerentity = shared_random(4);
+		break;
+	case 5:
+		prog->tempstringsbuf.cursize += 8;
+		break;
+	case 6:
+		sb_showscores = !sb_showscores;
+		break;
+	case 7:
+		key_dest = shared_random(3);
+		break;
+	case 8:
+		for (i = shared_random(4);i > 0;i--)
+			MSG_ReadByte(&cl_message);
+		break;
+	case 9:
+		cl.csqc_vidvars.drawcrosshair = !cl.csqc_vidvars.drawcrosshair;
+		break;
+	case 10:
+		shared.fields[shared_random(SHARED_ENTITIES * SHARED_FIELDS)] = shared_float();
+		break;
+	}
+}
+
+void VM_ClearTraceGlobals(prvm_prog_t *prog)
+{
+	PRVM_clientglobalfloat(trace_networkentity) = 77;
+	PRVM_clientglobalfloat(trace_fraction) = 0;
+	shared_call("clear trace");
+}
+
+void VM_GenerateFrameGroupBlend(prvm_prog_t *prog, framegroupblend_t *framegroupblend, const prvm_edict_t *ed)
+{
+	int i;
+
+	if (!shared_call("animations of %i to %i", shared_number(ed), (int)(framegroupblend - ed->priv.server->framegroupblend)))
+		return;
+	for (i = 0;i < MAX_FRAMEGROUPBLENDS;i++)
+	{
+		framegroupblend[i].frame = shared_random(10);
+		framegroupblend[i].lerp = shared_float();
+		framegroupblend[i].start = shared_float();
+	}
+}
+
+void VM_FrameBlendFromFrameGroupBlend(frameblend_t *frameblend, const framegroupblend_t *framegroupblend, const model_t *model, double curtime)
+{
+	int i;
+
+	if (!shared_call("frames of %08x with %i at %a", shared_hash(framegroupblend, sizeof(framegroupblend_t) * MAX_FRAMEGROUPBLENDS), shared_model(model), curtime))
+		return;
+	for (i = 0;i < MAX_FRAMEBLENDS;i++)
+	{
+		frameblend[i].subframe = shared_random(10);
+		frameblend[i].lerp = shared_float();
+	}
+}
+
+void VM_UpdateEdictSkeleton(prvm_prog_t *prog, prvm_edict_t *ed, const model_t *edmodel, const frameblend_t *frameblend)
+{
+	if (!shared_call("bones of %i with %i, %08x", shared_number(ed), shared_model(edmodel), shared_hash(frameblend, sizeof(*frameblend) * MAX_FRAMEBLENDS)))
+		return;
+	ed->priv.server->skeleton.model = edmodel;
+	ed->priv.server->skeleton.relativetransforms = (matrix4x4_t *)(size_t)(shared_random(2) * 64);
+}
+
+void VM_RemoveEdictSkeleton(prvm_prog_t *prog, prvm_edict_t *ed)
+{
+	shared_call("no bones for %i, %08x", shared_number(ed), shared_hash(ed->fields.fp, SHARED_FIELDS * sizeof(float)));
+	ed->priv.server->skeleton.relativetransforms = NULL;
+}
+
+int CL_GetTagMatrix(prvm_prog_t *prog, matrix4x4_t *out, prvm_edict_t *ent, int tagindex, prvm_vec_t *returnshadingorigin)
+{
+	int i;
+
+	*out = identitymatrix;
+	if (returnshadingorigin)
+		VectorSet(returnshadingorigin, 1, 2, 3);
+	if (!shared_call("place of %i, %i, %i", shared_number(ent), tagindex, !returnshadingorigin))
+		return 0;
+	for (i = 0;i < 12;i++)
+		out->m[i / 4][i % 4] = shared_float();
+	return shared_random(3) ? 0 : 3;
+}
+
+entity_render_t *CL_NewTempEntity(double shadertime)
+{
+	entity_render_t *render;
+
+	shared_call("new, %a", shadertime);
+	if (r_refdef.scene.numentities >= r_refdef.scene.maxentities || r_refdef.scene.numtempentities >= 4)
+		return NULL;
+	render = shared.temporary + r_refdef.scene.numtempentities++;
+	memset(render, 0, sizeof(*render));
+	r_refdef.scene.entities[r_refdef.scene.numentities++] = render;
+	render->shadertime = shadertime;
+	render->alpha = 1;
+	VectorSet(render->colormod, 1, 1, 1);
+	VectorSet(render->glowmod, 1, 1, 1);
+	return render;
+}
+
+void CL_ExpandCSQCRenderEntities(int num)
+{
+	shared_call("space for %i", num);
+}
+
+void CL_SetEntityColormapColors(entity_render_t *ent, int colormap)
+{
+	if (!shared_call(" colors of %i: %i", shared_place(ent), colormap))
+		return;
+	ent->colormap_pantscolor[0] = colormap;
+}
+
+void CL_UpdateRenderEntity(entity_render_t *ent)
+{
+	int i;
+
+	if (!shared_call(" update %i, flags %x, %08x", shared_place(ent), ent->flags, shared_hash(ent->framegroupblend, sizeof(ent->framegroupblend))))
+		return;
+	for (i = 0;i < 3;i++)
+	{
+		ent->mins[i] = shared_float();
+		ent->maxs[i] = shared_float();
+	}
+	ent->frameblend[0].subframe = 99;
+}
+
+void CSQC_R_RecalcView(void)
+{
+	shared_call("recalculate for %08x, %08x", shared_hash(shared.globals, sizeof(shared.globals)), shared_hash(cl.csqc_vieworigin, sizeof(vec3_t) * 2));
+}
+
+void R_RenderView_UpdateViewVectors(void)
+{
+	shared_call("view vectors of %08x", shared_hash(&r_refdef.view, sizeof(r_refdef.view)));
+}
+
+void R_DecalSystem_Reset(decalsystem_t *decalsystem)
+{
+	shared_call("no decals for %i, %i", (int)((char *)decalsystem - (char *)shared.drawn) / (int)sizeof(entity_render_t), decalsystem->numdecals);
+}
+
+void SCR_CenterPrint(const char *str)
+{
+	shared_call("center: %s", str);
+}
+
+void Sbar_DeathmatchOverlay(void)
+{
+	shared_call("scores");
+}
+
+void Cmd_ClearCSQCCommands(cmd_state_t *cmd)
+{
+	shared_call("no commands %i", cmd == cmd_local);
+}
+
+void PRVM_GarbageCollection(prvm_prog_t *prog)
+{
+	shared_call("collect %s, %i", prog->name, r_refdef.scene.numentities);
+}
+
+prvm_edict_t *PRVM_ED_Alloc(prvm_prog_t *prog)
+{
+	int number = 1 + shared_random(SHARED_ENTITIES - 1);
+
+	shared_call("allocate %i", number);
+	return prog->edicts + number;
+}
+
+int PRVM_SetEngineString(prvm_prog_t *prog, const char *s)
+{
+	shared_call("text %s", s);
+	return 1000 + shared.texts++;
+}
+
+int PRVM_SetTempString(prvm_prog_t *prog, const char *s, size_t slen)
+{
+	shared_call("temporary %i %08x%s, %i", (int)slen, shared_hash(s, slen), s[slen] ? " without end" : "", prog->tempstringsbuf.cursize);
+	prog->tempstringsbuf.cursize += slen + 1;
+	return 2000 + shared.texts++;
+}
+
+qbool PRVM_ConsoleCommand(prvm_prog_t *prog, const char *text, size_t textlen, int *func, qbool preserve_self, int curself, double ptime, const char *error_message)
+{
+	shared_call("command %s, %i, %i %i %i %a %s", text, (int)textlen, (int)(func - (int *)&prog->funcoffsets), preserve_self, curself, ptime, error_message);
+	return shared_random(2);
+}
+
+void CLVM_init_cmd(prvm_prog_t *prog)
+{
+	shared_call("start");
+}
+
+void CLVM_reset_cmd(prvm_prog_t *prog)
+{
+	shared_call("stop");
+}
+
+// The offsets of the program: each field and global variable has space for a vector.
+static void shared_offsets(prvm_prog_t *prog)
+{
+	int i;
+
+	for (i = 0;i < (int)(sizeof(prog->fieldoffsets) / sizeof(int));i++)
+		((int *)&prog->fieldoffsets)[i] = i * 3;
+	for (i = 0;i < (int)(sizeof(prog->globaloffsets) / sizeof(int));i++)
+		((int *)&prog->globaloffsets)[i] = 40 + i * 3;
+	memset(&prog->funcoffsets, 0, sizeof(prog->funcoffsets));
+	memcpy(&prog->funcoffsets, shared.info.functions, sizeof(shared.info.functions));
+	if (shared.info.missing & 1)
+		prog->fieldoffsets.nextthink = -1;
+	if (shared.info.missing & 2)
+		prog->fieldoffsets.frame = -1;
+	if (shared.info.missing & 4)
+		prog->fieldoffsets.think = -1;
+	prog->globals.fp = shared.globals;
+	prog->edicts = shared.edicts;
+	prog->num_edicts = SHARED_ENTITIES;
+	prog->max_edicts = SHARED_ENTITIES;
+	prog->entityfields = SHARED_FIELDS;
+	prog->numglobals = SHARED_GLOBALS;
+}
+
+void PRVM_Prog_Init(prvm_prog_t *prog, cmd_state_t *cmd)
+{
+	shared_call("initialize, %i", cmd == cmd_local);
+	memset(prog, 0, sizeof(*prog));
+}
+
+static void shared_required(const prvm_required_field_t *fields, int count)
+{
+	int i;
+
+	Con_Printf("%i:", count);
+	for (i = 0;i < count;i++)
+		Con_Printf(" %i %s", fields[i].type, fields[i].name);
+	Con_Printf("\n");
+}
+
+void PRVM_Prog_Load(prvm_prog_t *prog, const char *filename, unsigned char *data, fs_offset_t size, void CheckRequiredFuncs(prvm_prog_t *prog, const char *filename),
+	int numrequiredfields, prvm_required_field_t *required_field, int numrequiredglobals, prvm_required_field_t *required_global)
+{
+	const char *name = shared.info.functionnames;
+	size_t length, used = 1;
+
+	shared_call("load %s %i %08x, %s, pool %i, %i %i %i %i %i %i %i %i", filename, (int)size, shared_hash(data, size), prog->name,
+		prog->progs_mempool == (mempool_t *)&pools[1], prog->num_edicts, prog->max_edicts, prog->limit_edicts, prog->reserved_edicts, prog->edictprivate_size,
+		prog->extensionstring == vm_sv_extensions, prog->builtins == vm_cl_builtins, prog->numbuiltins);
+	shared_required(required_field, numrequiredfields);
+	shared_required(required_global, numrequiredglobals);
+	Con_Printf("%i %i %i %i\n", prog->init_cmd == CLVM_init_cmd, prog->reset_cmd == CLVM_reset_cmd, prog->error_cmd == Host_Error, prog->load_edict(prog, shared.edicts));
+	shared.functions[0].s_name = 0;
+	for (prog->numfunctions = 1;*name;name += length)
+	{
+		length = strcspn(name, "\n");
+		memcpy(shared.strings + used, name, length);
+		shared.functions[prog->numfunctions++].s_name = used;
+		used += length;
+		shared.strings[used++] = 0;
+		length += name[length] == '\n';
+	}
+	prog->functions = shared.functions;
+	prog->strings = shared.strings;
+	prog->stringssize = used;
+	CheckRequiredFuncs(prog, filename);
+	shared_offsets(prog);
+	prog->loaded = shared.info.loads;
+	prog->ExecuteProgram = shared_execute;
+}
+
+static void shared_watch(const char *name, const void *data, size_t size)
+{
+	sharedwatch_t *watch = shared.watches + shared.numwatches++;
+
+	if (!watch->before)
+		watch->before = malloc(size);
+	watch->name = name;
+	watch->data = data;
+	watch->size = size;
+	memcpy(watch->before, data, size);
+}
+
+// Prepares a client with a program.
+void oracle_shared_client(const sharedinfo_t *info)
+{
+	static qbool known;
+	prvm_prog_t *prog = CLVM_prog;
+	float *place;
+	int i;
+
+	shared.info = *info;
+	shared.random = info->seed;
+	shared.patience = info->patience;
+	shared.active = true;
+	shared.texts = 0;
+	shared.commands = info->seed & 1;
+	shared.numwatches = 0;
+	written.size = 0;
+
+	memset(prog, 0, offsetof(prvm_prog_t, stack));
+	memset(&prog->depth, 0, sizeof(*prog) - offsetof(prvm_prog_t, depth));
+	prog->name = "client";
+	prog->error_cmd = Host_Error;
+	prog->ExecuteProgram = shared_execute;
+	prog->loaded = info->loaded;
+	prog->polygonbegin_guess2d = true;
+	prog->tempstringsbuf.cursize = 5;
+	prog->flag = 8;
+	prog->entityfields = SHARED_FIELDS;
+	shared_offsets(prog);
+	memcpy(shared.globals, info->globals, SHARED_GLOBALS * sizeof(float));
+	memcpy(shared.fields, info->fields, SHARED_FIELDS * SHARED_ENTITIES * sizeof(float));
+	memset(shared.priv, 0, sizeof(shared.priv));
+	for (i = 0;i < SHARED_ENTITIES;i++)
+	{
+		shared.edicts[i].free = info->free[i];
+		shared.edicts[i].priv.server = shared.priv + i;
+		shared.edicts[i].priv.server->move = true;
+		shared.edicts[i].fields.fp = shared.fields + i * SHARED_FIELDS;
+	}
+
+	for (i = 0;i <= SHARED_ENTITIES;i++)
+	{
+		memset(shared.drawn + i, 0, sizeof(entity_render_t));
+		shared.drawn[i].flags = 0x7fffffff;
+		shared.drawn[i].effects = 0x1000;
+		shared.drawn[i].shadertime = 5;
+		shared.drawn[i].transparent_offset = 6;
+		shared.drawn[i].decalsystem.numdecals = i;
+		VectorSet(shared.drawn[i].custommodellight_ambient, 1, 2, i);
+	}
+	memset(shared.temporary, 0, sizeof(shared.temporary));
+	cl.csqcrenderentities = shared.drawn;
+	r_refdef.scene.entities = shared.list;
+	memset(shared.list, 0, sizeof(shared.list));
+	r_refdef.scene.numentities = info->numentities;
+	r_refdef.scene.maxentities = info->maxentities;
+	r_refdef.scene.numtempentities = info->numtempentities;
+	r_refdef.scene.numlights = 3;
+
+	for (i = 0;i < SHARED_MODELS;i++)
+	{
+		model_t *model = shared.models + i;
+
+		dpsnprintf(model->name, sizeof(model->name), "model%i", i);
+		model->effects = i == 1 ? EF_FULLBRIGHT : i == 2 ? EF_DOUBLESIDED | EF_ROCKET : 0;
+		model->soundfromcenter = i & 1;
+		VectorSet(model->normalmins, -i, -20, -30.7f);
+		VectorSet(model->normalmaxs, 1 + i, 27, 300.1f);
+		cl.model_precache[i + 1] = model;
+		cl.csqc_model_precache[i] = model;
+	}
+	cl.worldmodel = shared.models;
+
+	cl.time = info->time;
+	host.realtime = info->realtime;
+	cl.playerentity = info->playerentity;
+	cl.viewentity = info->viewentity;
+	cl.realplayerentity = info->realplayerentity;
+	cl.maxclients = info->maxclients;
+	cl.gametype = info->gametype;
+	cl.islocalgame = info->islocalgame;
+	cl.intermission = info->intermission;
+	cl.stats[STAT_HEALTH] = info->health;
+	cls.protocol = info->protocol;
+	key_dest = info->key_dest;
+	sb_showscores = info->showscores;
+	cl.onground = info->onground;
+	cl.inwater = info->inwater;
+	cl.csqc_vidvars.drawcrosshair = cl.csqc_vidvars.drawenginesbar = true;
+	cls.servermovesequence = info->servermovesequence;
+	cl.movecmd[0].sequence = info->sequence;
+	cl.movecmd[0].buttons = info->buttons;
+	cl.movecmd[0].forwardmove = shared_float();
+	cl.movecmd[0].sidemove = shared_float();
+	cl.movecmd[0].upmove = shared_float();
+	for (i = 0;i < 3;i++)
+	{
+		cl.viewangles[i] = shared_float();
+		cl.punchangle[i] = shared_float();
+		cl.punchvector[i] = shared_float();
+		cl.movement_velocity[i] = shared_float();
+		cl.csqc_vieworigin[i] = cl.csqc_viewangles[i] = 0;
+		cl.csqc_vieworiginfromengine[i] = shared_float();
+		cl.csqc_viewanglesfromengine[i] = shared_float();
+	}
+	free(cl.entities);
+	cl.entities = calloc(8, sizeof(entity_t));
+	cl.max_entities = cl.num_entities = 8;
+	for (i = 0;i < 4;i++)
+		VectorSet(shared.scores[i].name, 'x', 0, 0);
+	for (i = 0;i < 4;i++)
+		shared.scores[i].colors = i * 17 + 1;
+	for (i = 0;i < 8;i++)
+	{
+		for (place = cl.entities[i].render.matrix.m[0];place < cl.entities[i].render.matrix.m[3];place++)
+			*place = shared_float();
+	}
+	cl.scores = info->players ? shared.scores : NULL;
+	memset(cl.csqc_server2csqcentitynumber, 0, sizeof(cl.csqc_server2csqcentitynumber));
+	for (i = 0;i < 8;i++)
+		cl.csqc_server2csqcentitynumber[i] = shared_random(2) ? shared_random(SHARED_ENTITIES) : 0;
+	cl.csqc_server2csqcentitynumber[MAX_EDICTS - 1] = 2;
+
+	for (place = (float *)&r_refdef.view;(size_t)((char *)place - (char *)&r_refdef.view) < sizeof(r_refdef.view);place++)
+		*place = 1;
+	csqc_original_r_refdef_view = csqc_main_r_refdef_view = r_refdef.view;
+	r_refdef.view.origin[0] = shared_float();
+	csqc_original_r_refdef_view.origin[0] = csqc_main_r_refdef_view.origin[1] = shared_float();
+
+	oracle_change_value(&csqc_usedemoprogs, info->usedemoprogs);
+	oracle_change_value(&csqc_lowres, info->lowres);
+	oracle_change_value(&vid_conwidth, info->conwidth);
+	oracle_change_value(&vid_conheight, info->conheight);
+	vid_conwidth.integer++;
+	oracle_change_value(&cl_deathscoreboard, info->deathscoreboard);
+	oracle_change_value(&cl_noplayershadow, info->noplayershadow);
+	oracle_change_value(&r_fullbright, info->fullbright);
+	csqc_progname.string = "game.dat";
+	csqc_progcrc.integer = info->progcrc;
+	csqc_progsize.integer = info->progsize;
+	csqc_progcrc.flags = CF_CLIENT | CF_READONLY;
+	csqc_progsize.flags = CF_SERVER | CF_READONLY;
+	vid.mode.width = info->width;
+	vid.mode.height = info->height;
+
+	memset(cl.csqc_printtextbuf, 0, sizeof(cl.csqc_printtextbuf));
+	memset(cl.csqc_printtextbuf, 'a', info->text_length);
+	cl.csqc_printtextbuf_len = info->text_length;
+	dp_strlcpy(cl.worldbasename, "stormkeep", sizeof(cl.worldbasename));
+	dp_strlcpy(cl.worldmessage, "A storm", sizeof(cl.worldmessage));
+	for (i = 0;i < 4;i++)
+		dpsnprintf(cl.sound_name[i], sizeof(cl.sound_name[i]), "sound%i.wav", i * 11);
+	dpsnprintf(cl.sound_name[MAX_SOUNDS - 1], sizeof(cl.sound_name[0]), "last.wav");
+
+	cls.demoplayback = info->demoplayback;
+	cls.demorecording = info->demorecording;
+	cls.demopaused = false;
+	dp_strlcpy(cls.demoname, "recorded.dem", sizeof(cls.demoname));
+	cls.demofile = NULL;
+	cls.demo_lastcsprogssize = info->recorded_size;
+	cls.demo_lastcsprogscrc = info->recorded_crc;
+	cls.caughtcsprogsdata = NULL;
+	if (info->caught)
+	{
+		cls.caughtcsprogsdata = malloc(info->caught_size);
+		memcpy(cls.caughtcsprogsdata, info->caught, info->caught_size);
+	}
+	cls.caughtcsprogsdatasize = info->caught_size;
+
+	memset(&cl_message, 0, sizeof(cl_message));
+	cl_message.data = info->message;
+	cl_message.maxsize = cl_message.cursize = info->message_size;
+
+	VectorSet(cl.world.mins, -1024, -1000, -900);
+	VectorSet(cl.world.maxs, 1024, 1000, 900);
+	if (info->world || !known)
+	{
+		static const vec3_t worldmins = {-1024, -1000, -900}, worldmaxs = {1024, 1000, 900};
+
+		sv_areagrid_mingridsize.value = 128;
+		cl_areagrid_link_SOLID_NOT.integer = 1;
+		World_SetSize(&cl.world, "shared", worldmins, worldmaxs, prog);
+		known = true;
+	}
+	if (info->quiet)
+		return;
+
+	shared_watch("global", shared.globals, sizeof(shared.globals));
+	shared_watch("field", shared.fields, SHARED_FIELDS * SHARED_ENTITIES * sizeof(float));
+	shared_watch("private", shared.priv, sizeof(shared.priv));
+	shared_watch("entity", shared.edicts, sizeof(shared.edicts));
+	shared_watch("drawn", shared.drawn, sizeof(shared.drawn));
+	shared_watch("temporary", shared.temporary, sizeof(shared.temporary));
+	shared_watch("list", shared.list, sizeof(shared.list));
+	shared_watch("scene", &r_refdef.scene.numentities, 2 * sizeof(int));
+	shared_watch("lights", &r_refdef.scene.numlights, sizeof(int));
+	shared_watch("view", &r_refdef.view, sizeof(r_refdef.view));
+	shared_watch("original view", &csqc_original_r_refdef_view, sizeof(r_refdef_view_t));
+	shared_watch("main view", &csqc_main_r_refdef_view, sizeof(r_refdef_view_t));
+	shared_watch("start of the client", &cl, offsetof(client_state_t, csqc_model_precache));
+	shared_watch("time", &cl.paused, offsetof(client_state_t, model_precache) - offsetof(client_state_t, paused));
+	shared_watch("client", &cl.worldmessage, offsetof(client_state_t, isquakeentity) - offsetof(client_state_t, worldmessage));
+	shared_watch("limits", &cl.playerstandmins, offsetof(client_state_t, csqc_server2csqcentitynumber) - offsetof(client_state_t, playerstandmins));
+	shared_watch("numbers", cl.csqc_server2csqcentitynumber, offsetof(client_state_t, world) - offsetof(client_state_t, csqc_server2csqcentitynumber));
+	shared_watch("connection", &cls, offsetof(client_static_t, rcon_trying));
+	shared_watch("caught", &cls.caughtcsprogsdatasize, sizeof(cls.caughtcsprogsdatasize));
+	shared_watch("message", &cl_message, sizeof(cl_message));
+	shared_watch("program", prog, offsetof(prvm_prog_t, stack));
+	shared_watch("rest of the program", &prog->polygonbegin_model, sizeof(*prog) - offsetof(prvm_prog_t, polygonbegin_model));
+	if (info->world)
+		shared_watch("world", &cl.world, sizeof(cl.world));
+	if (info->demorecording)
+		cls.demofile = FS_OpenRealFile(cls.demoname, "wb", false);
+}
+
+// Prints all that has changed. The functions of the versions are different, so only whether
+// there are any.
+void oracle_print_shared(void)
+{
+	prvm_prog_t *prog = CLVM_prog;
+	const unsigned int *before, *after;
+	size_t place;
+	int i;
+
+	Con_Printf("program %s %i%i%i%i%i%i%i%i%i\n", prog->name, !!prog->begin_increase_edicts, !!prog->end_increase_edicts, !!prog->init_edict, !!prog->free_edict,
+		!!prog->count_edicts, !!prog->load_edict, !!prog->init_cmd, !!prog->reset_cmd, prog->ExecuteProgram == shared_execute);
+	prog->name = NULL;
+	prog->begin_increase_edicts = prog->end_increase_edicts = prog->count_edicts = prog->init_cmd = prog->reset_cmd = NULL;
+	prog->init_edict = prog->free_edict = NULL;
+	prog->load_edict = NULL;
+	prog->ExecuteProgram = NULL;
+	Con_Printf("caught %i, flags %x %x, demo %i %08x, showing %i, keys %i\n", cls.caughtcsprogsdata != NULL, csqc_progcrc.flags, csqc_progsize.flags, (int)written.size, shared_hash(written.data, written.size),
+		sb_showscores, key_dest);
+	if (cls.demofile)
+		FS_Close(cls.demofile);
+	cls.demofile = NULL;
+	for (i = 0;i < shared.numwatches;i++)
+	{
+		const sharedwatch_t *watch = shared.watches + i;
+
+		if (!memcmp(watch->before, watch->data, watch->size))
+			continue;
+		before = watch->before;
+		after = watch->data;
+		for (place = 0;place < watch->size / 4;place++)
+			if (before[place] != after[place])
+				Con_Printf("%s %i: %x\n", watch->name, (int)place, after[place]);
+	}
+	cls.demorecording = cls.demoplayback = false;
+	shared.active = false;
+}
+
+// The entity of the program with this number.
+prvm_edict_t *oracle_shared_entity(int number)
+{
+	return shared.edicts + number;
+}
+
+// Links all entities of the program that are in use, in the engine's way.
+void oracle_link_shared(void)
+{
+	int i;
+
+	for (i = 0;i < SHARED_ENTITIES;i++)
+		if (!shared.edicts[i].free)
+			CL_LinkEdict(shared.edicts + i);
+	shared_watch("world", &cl.world, sizeof(cl.world));
+}
+
+// Calls one of the functions that a program gets from CL_VM_Init.
+void oracle_call_hook(const prvm_prog_t *hooks, int hook, int entity)
+{
+	prvm_edict_t *ed = shared.edicts + entity;
+
+	switch (hook)
+	{
+	case 0:
+		hooks->begin_increase_edicts(CLVM_prog);
+		break;
+	case 1:
+		hooks->end_increase_edicts(CLVM_prog);
+		break;
+	case 2:
+		hooks->init_edict(CLVM_prog, ed);
+		break;
+	case 3:
+		hooks->free_edict(CLVM_prog, ed);
+		break;
+	case 4:
+		hooks->count_edicts(CLVM_prog);
+		break;
+	default:
+		Con_Printf("%i\n", hooks->load_edict(CLVM_prog, ed));
+		break;
+	}
+}
+
+// Copies the functions that the program has got.
+void oracle_keep_hooks(prvm_prog_t *hooks)
+{
+	*hooks = *CLVM_prog;
+}
+
+size_t oracle_csqc_layout(size_t *out)
+{
+#define D(field) offsetof(entity_render_t, field)
+#define P(field) offsetof(prvm_prog_t, field)
+#define F(field) offsetof(prvm_prog_fieldoffsets_t, field)
+#define G(field) offsetof(prvm_prog_globaloffsets_t, field)
+#define C(field) offsetof(prvm_prog_funcoffsets_t, field)
+	const size_t layout[] =
+	{
+		sizeof(entity_render_t), D(matrix), D(inversematrix), D(alpha), D(scale), D(transparent_offset), D(model), D(entitynumber),
+		D(effects), D(skinnum), D(flags), D(colormod), D(glowmod), D(framegroupblend), D(shadertime), D(mins), D(maxs), D(frameblend),
+		D(skeleton), D(custommodellight_ambient), D(custommodellight_diffuse), D(custommodellight_lightdir), D(custommodellight_origin),
+		D(allowdecals), D(decalsystem), D(userwavefunc_param),
+		P(inittime), P(progs_mempool), P(polygonbegin_guess2d), P(num_edicts), P(limit_edicts), P(reserved_edicts), P(edictprivate_size),
+		P(extensionstring), P(begin_increase_edicts), P(end_increase_edicts), P(init_edict), P(free_edict), P(count_edicts), P(load_edict),
+		P(init_cmd), P(reset_cmd), sizeof(edict_engineprivate_t), offsetof(edict_engineprivate_t, move), offsetof(edict_engineprivate_t, framegroupblend),
+		offsetof(model_t, effects),
+		F(alpha), F(camera_transform), F(colormap), F(colormod), F(effects), F(entnum), F(glowmod), F(model), F(predraw), F(renderflags),
+		F(scale), F(shadertime), F(skin), F(userwavefunc_param0), F(userwavefunc_param1), F(userwavefunc_param2), F(userwavefunc_param3),
+		F(modellight_ambient), F(modellight_diffuse), F(modellight_dir),
+		G(clientcommandframe), G(cltime), G(coop), G(deathmatch), G(dmg_origin), G(dmg_save), G(dmg_take), G(frametime), G(input_angles),
+		G(input_buttons), G(input_movevalues), G(intermission), G(mapname), G(maxclients), G(player_localentnum), G(player_localnum),
+		G(pmove_inwater), G(pmove_onground), G(pmove_org), G(pmove_vel), G(sb_showscores), G(servercommandframe), G(serverdeltatime),
+		G(serverprevtime), G(servertime), G(trace_endpos), G(trace_networkentity), G(transparent_offset), G(v_forward), G(v_right), G(v_up),
+		G(view_angles), G(view_punchangle), G(view_punchvector),
+		C(CSQC_ConsoleCommand), C(CSQC_Ent_Remove), C(CSQC_Ent_Spawn), C(CSQC_Ent_Update), C(CSQC_Event_Sound), C(CSQC_Init), C(CSQC_InputEvent),
+		C(CSQC_Parse_CenterPrint), C(CSQC_Parse_Print), C(CSQC_Parse_StuffCmd), C(CSQC_Parse_TempEntity), C(CSQC_Shutdown), C(CSQC_UpdateView),
+		C(CSQC_DrawHud), C(CSQC_DrawScores),
+		SHARED_FIELDS, SHARED_GLOBALS, SHARED_ENTITIES,
+	};
+#undef D
+#undef P
+#undef F
+#undef G
+#undef C
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+size_t oracle_csqc_constants(int *out)
+{
+	const int values[] =
+	{
+		RENDER_VIEWMODEL, RENDER_EXTERIORMODEL, RENDER_WORLDOBJECT, RENDER_CUSTOMIZEDMODELLIGHT, RENDER_SHADOW, RENDER_LIGHT, RENDER_NOSELFSHADOW,
+		RENDER_NODEPTHTEST, RENDER_ADDITIVE, RENDER_DOUBLESIDED, RENDER_DYNAMICMODELLIGHT,
+		EF_ADDITIVE, EF_FULLBRIGHT, EF_NOSHADOW, EF_NODEPTHTEST, EF_DOUBLESIDED, EF_NOSELFSHADOW, EF_DYNAMICMODELLIGHT,
+		RF_VIEWMODEL, RF_EXTERNALMODEL, RF_DEPTHHACK, RF_ADDITIVE, RF_USETRANSPARENTOFFSET, RF_WORLDOBJECT, RF_FULLBRIGHT, RF_NOSHADOW,
+		RF_MODELLIGHT, RF_DYNAMICMODELLIGHT, svc_stufftext, svc_downloaddata,
+	};
+
+	memcpy(out, values, sizeof(values));
+	return sizeof(values) / sizeof(values[0]);
 }

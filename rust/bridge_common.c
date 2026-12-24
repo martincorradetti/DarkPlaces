@@ -2,6 +2,7 @@
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // cl_collision.c for what traces can hit, cl_demo.c for the state of the client, com_game.c for how the engine is built,
 // model_sprite.c for whether it is a server,
+// csprogs.c for what the client's program gets from the client,
 // cvar.c for the source of a command and for QuakeC programs, r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
 
@@ -269,6 +270,75 @@ clientscene_t;
 
 const clientscene_t *Bridge_ClientScene(void);
 
+// What the client shares with its QuakeC program. Described again in csprogs.rs.
+typedef struct sharedclient_s
+{
+	const double *time;
+	const double *realtime;
+	// for each entity of the server the number of the program's, or 0
+	unsigned short *numbers;
+	const int *playerentity, *viewentity, *realplayerentity;
+	const int *maxclients;
+	const int *gametype;
+	const int *islocalgame;
+	const int *intermission;
+	const int *health;
+	const protocolversion_t *protocol;
+	const keydest_t *key_dest;
+	const qbool *showscores;
+	// what the engine draws itself
+	qbool *drawcrosshair, *drawenginesbar;
+
+	// for the global variables of each frame
+	const unsigned int *servermovesequence;
+	const unsigned int *sequence;
+	const int *buttons;
+	const float *move;
+	const vec_t *viewangles, *punchangle, *punchvector, *velocity;
+	const qbool *onground, *inwater;
+	vec_t *vieworigin, *csqcangles;
+	const vec_t *vieworiginfromengine, *viewanglesfromengine;
+	entity_t **entities;
+	size_t stride;
+	size_t matrix;
+
+	// what is drawn
+	entity_render_t **csqcrenderentities;
+	entity_render_t ***entitylist;
+	int *numentities;
+	const int *maxentities;
+	int *numlights;
+	scoreboard_t **scores;
+	size_t score_stride;
+	size_t score_colors;
+	const int *width, *height;
+	r_refdef_view_t *view, *original_view, *main_view;
+	size_t view_size;
+
+	// the map
+	world_t *world;
+	const vec_t *mins, *maxs;
+	const char *worldbasename, *worldmessage;
+	model_t **worldmodel;
+	const char (*sounds)[MAX_QPATH];
+
+	// a line of text that isn't complete
+	char *text;
+	size_t *text_length;
+
+	// demos, and the program that comes with them
+	const qbool *demoplayback, *demorecording;
+	unsigned char **program;
+	fs_offset_t *program_size;
+	fs_offset_t *recorded_size;
+	int *recorded_crc;
+	size_t private_size;
+}
+sharedclient_t;
+
+const sharedclient_t *Bridge_SharedClient(void);
+qbool Bridge_SoundFromCenter(const model_t *model);
+
 // What the client has besides `cls` for recording and playing demos. The last three are null in
 // builds without videos or menus. Described again in cl_demo.rs.
 typedef struct demoview_s
@@ -315,6 +385,44 @@ demoview_t Bridge_Demos(void)
 	view.togglemenu = MR_ToggleMenu;
 #endif
 	return view;
+}
+
+extern r_refdef_view_t csqc_original_r_refdef_view;
+extern r_refdef_view_t csqc_main_r_refdef_view;
+
+const sharedclient_t *Bridge_SharedClient(void)
+{
+	static const sharedclient_t shared =
+	{
+		&cl.time, &host.realtime, cl.csqc_server2csqcentitynumber, &cl.playerentity, &cl.viewentity, &cl.realplayerentity,
+		&cl.maxclients, &cl.gametype, &cl.islocalgame, &cl.intermission, &cl.stats[STAT_HEALTH], &cls.protocol, &key_dest,
+		&sb_showscores, &cl.csqc_vidvars.drawcrosshair, &cl.csqc_vidvars.drawenginesbar,
+
+		&cls.servermovesequence, &cl.movecmd[0].sequence, &cl.movecmd[0].buttons, &cl.movecmd[0].forwardmove, cl.viewangles,
+		cl.punchangle, cl.punchvector, cl.movement_velocity, &cl.onground, &cl.inwater, cl.csqc_vieworigin, cl.csqc_viewangles,
+		cl.csqc_vieworiginfromengine, cl.csqc_viewanglesfromengine, &cl.entities, sizeof(entity_t),
+		offsetof(entity_t, render.matrix),
+
+		&cl.csqcrenderentities, &r_refdef.scene.entities, &r_refdef.scene.numentities, &r_refdef.scene.maxentities,
+		&r_refdef.scene.numlights, &cl.scores, sizeof(scoreboard_t), offsetof(scoreboard_t, colors), &vid.mode.width,
+		&vid.mode.height, &r_refdef.view, &csqc_original_r_refdef_view, &csqc_main_r_refdef_view, sizeof(r_refdef_view_t),
+
+		&cl.world, cl.world.mins, cl.world.maxs, cl.worldbasename, cl.worldmessage, &cl.worldmodel,
+		(const char (*)[MAX_QPATH])cl.sound_name,
+
+		cl.csqc_printtextbuf, &cl.csqc_printtextbuf_len,
+
+		&cls.demoplayback, &cls.demorecording, &cls.caughtcsprogsdata, &cls.caughtcsprogsdatasize,
+		&cls.demo_lastcsprogssize, &cls.demo_lastcsprogscrc, sizeof(edict_engineprivate_t),
+	};
+
+	return &shared;
+}
+
+// Whether the sounds of an entity with this model come from its middle.
+qbool Bridge_SoundFromCenter(const model_t *model)
+{
+	return model->soundfromcenter != 0;
 }
 
 prvm_prog_t *Bridge_ClientProgram(void)

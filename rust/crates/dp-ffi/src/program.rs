@@ -114,7 +114,9 @@ pub struct Buffer {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Program {
-    times: [f64; 2],
+    load_time: f64,
+    /// When the program had finished its preparations.
+    pub ready_time: f64,
     /// When `prvm_callprofile` was used for the last time.
     pub profile_time: f64,
     pub functions: *mut Function,
@@ -151,7 +153,8 @@ pub struct Program {
     /// Lists of texts.
     pub string_buffers: ExpandableArray,
     garbage_collection: [c_int; 5],
-    pool: *mut c_void,
+    /// The memory pool for everything that belongs to it.
+    pub pool: *mut c_void,
     pub builtins: *mut Option<Builtin>,
     pub builtin_count: c_int,
     /// How many arguments the program gave to a function of the engine.
@@ -187,7 +190,8 @@ pub struct Program {
     /// Texts that are only for the current call from the engine.
     pub temporary_strings: Buffer,
     polygon_model: *mut c_void,
-    polygon_is_flat: bool,
+    /// Whether polygons are for the screen, if the program doesn't say so.
+    pub polygon_is_flat: bool,
     polygon_texture: [c_char; MAX_PATH],
     polygon_numbers: [c_int; 3],
     polygon_vertices: *mut f32,
@@ -195,12 +199,16 @@ pub struct Program {
     pub entity_count: c_int,
     /// How many there is space for.
     pub max_entities: c_int,
-    entity_limits: [c_int; 2],
+    /// How many there can be.
+    pub entity_limit: c_int,
+    /// How many are always in use, besides the first.
+    pub reserved_entities: c_int,
     pub entities: *mut Entity,
     /// Those of all entities, one after the other.
     pub entity_fields: *mut f32,
     entity_private: *mut c_void,
-    entity_private_size: c_int,
+    /// The size of what the engine knows about an entity.
+    pub entity_private_size: c_int,
     /// Where each field that the engine knows is in an entity, or -1.
     pub fields: [c_int; FIELDS],
     /// The same for the global variables.
@@ -212,7 +220,8 @@ pub struct Program {
     /// "server", "client" or "menu".
     pub name: *const c_char,
     pub flag: c_uint,
-    extensions: *mut c_void,
+    /// The names of what it can use, and a null pointer after them.
+    pub extensions: *const *const c_char,
     loads_into_world: bool,
     pub loaded: bool,
     tests_leaks: bool,
@@ -221,7 +230,19 @@ pub struct Program {
     pub state: *const c_char,
     model_cache: *mut c_void,
     self_definition: *mut c_void,
-    hooks: [*mut c_void; 8],
+    /// Called before and after the entities get a new place, because there are more.
+    pub before_growth: Option<unsafe extern "C" fn(*mut Self)>,
+    pub after_growth: Option<unsafe extern "C" fn(*mut Self)>,
+    /// Called for a new entity, and one that isn't used anymore.
+    pub prepare_entity: Option<unsafe extern "C" fn(*mut Self, *mut Entity)>,
+    pub free_entity: Option<unsafe extern "C" fn(*mut Self, *mut Entity)>,
+    /// Prints how many there are.
+    pub count_entities: Option<unsafe extern "C" fn(*mut Self)>,
+    /// Whether to load an entity of a map.
+    pub wants_entity: Option<unsafe extern "C" fn(*mut Self, *mut Entity) -> bool>,
+    /// Called when the program is loaded, and when it isn't used anymore.
+    pub start: Option<unsafe extern "C" fn(*mut Self)>,
+    pub stop: Option<unsafe extern "C" fn(*mut Self)>,
     /// Stops the program with a message, and leaves with `longjmp`.
     pub error: unsafe extern "C" fn(*const c_char, ...) -> !,
     /// Runs a function of the game. The text is for the error if there is none.
@@ -237,25 +258,39 @@ pub enum Field {
     /// Its box in the world.
     AbsMax = 3,
     AbsMin = 4,
+    /// How opaque it is.
+    Alpha = 6,
     Angles = 18,
     /// How fast its angles change.
     AngularVelocity = 21,
+    /// The function that says what a camera sees.
+    CameraTransform = 44,
     /// What kind of entity it is.
     ClassName = 46,
     /// The members of a group don't collide.
     ClipGroup = 50,
+    /// The colors of its shirt and pants, or the number of the player who has them.
+    ColorMap = 52,
+    /// Multiplied with the color of its model.
+    ColorMod = 53,
     /// Whether it is dead.
     DeadFlag = 68,
     /// Whether the recorded demo of a player isn't needed.
     DiscardableDemo = 70,
     /// Which contents stop it, or 0 for the usual ones.
     HitContents = 74,
+    /// `EF_` bits: how it looks.
+    Effects = 77,
     /// The entity that it fights.
     Enemy = 78,
+    /// Its number on the server.
+    EntNum = 79,
     /// Bits such as whether it stands on the ground.
     Flags = 82,
     /// Which frame of its model it shows.
     Frame = 84,
+    /// Multiplied with the color of what glows.
+    GlowMod = 96,
     /// The entity that it walks to.
     Goal = 97,
     /// The entity that it stands on.
@@ -266,6 +301,8 @@ pub enum Field {
     /// A text for the player. In the first entity, the name of the map.
     Message = 121,
     Mins = 122,
+    /// The name of its model.
+    Model = 123,
     /// The number of its model.
     ModelIndex = 125,
     /// How it moves.
@@ -275,13 +312,30 @@ pub enum Field {
     Origin = 139,
     /// The entity that it belongs to, and doesn't collide with.
     Owner = 140,
+    /// The function that is called before it is drawn.
+    PreDraw = 150,
+    /// `RF_` bits: more about how it looks.
+    RenderFlags = 154,
+    Scale = 155,
+    /// Since when it has its model.
+    ShaderTime = 158,
+    Skin = 161,
     /// How others collide with the entity.
     Solid = 162,
     /// The function for that.
     Think = 173,
+    /// Four numbers for the formulas in its shaders.
+    WaveParameter0 = 177,
+    WaveParameter1 = 178,
+    WaveParameter2 = 179,
+    WaveParameter3 = 180,
     /// Where a player looks.
     ViewAngles = 181,
     Velocity = 182,
+    /// How it is lit, if the program chooses it.
+    AmbientLight = 183,
+    DiffuseLight = 184,
+    LightDirection = 185,
     /// Where its eyes are, seen from its origin.
     ViewOffset = 186,
 }
@@ -289,15 +343,83 @@ pub enum Field {
 /// The place of a global variable in [`Program::global_places`], in the same way.
 #[derive(Clone, Copy, Debug)]
 pub enum Global {
+    /// The number of the player's next movement.
+    ClientCommandFrame = 1,
+    /// The time of the computer.
+    ClientTime = 2,
+    /// Whether players play together.
+    Coop = 3,
+    /// Whether they play against each other.
+    Deathmatch = 4,
+    DamageOrigin = 5,
+    /// How much of the damage the armor took.
+    DamageSaved = 6,
+    DamageTaken = 7,
+    FrameTime = 12,
+    InputAngles = 22,
+    InputButtons = 23,
+    InputMovement = 24,
+    /// Whether the level is over, for the client.
+    ClientIntermission = 26,
     /// Whether the level is over.
     Intermission = 27,
     /// How many monsters were killed.
     KilledMonsters = 28,
+    /// The name of the map.
+    MapName = 29,
+    MaxClients = 30,
+    /// The number of the entity from whose eyes the player sees.
+    LocalEntity = 92,
+    /// The number of the player, starting with 0.
+    LocalPlayer = 93,
+    MoveInWater = 94,
+    MoveOnGround = 97,
+    /// Where the player is.
+    MoveOrigin = 100,
+    MoveVelocity = 101,
+    ShowScores = 103,
     /// The entity that the program is working on.
     Current = 104,
+    /// The number of the last movement that the server knows about.
+    ServerCommandFrame = 105,
+    /// The time between the last two messages of the server.
+    ServerDeltaTime = 106,
+    ServerPreviousTime = 108,
+    ServerTime = 109,
     /// The time of the game.
     Time = 111,
     TotalMonsters = 112,
+    TraceEnd = 119,
+    /// The number of the server's entity that a trace has hit.
+    TraceNetworkEntity = 124,
+    /// How much further away an entity is for the order of transparent things.
+    TransparentOffset = 128,
+    Forward = 129,
+    Right = 130,
+    Up = 131,
+    ViewAngles = 132,
+    ViewPunchAngle = 133,
+    ViewPunchVector = 134,
+}
+
+/// The place of a function in [`Program::function_places`], in the same way.
+#[derive(Clone, Copy, Debug)]
+pub enum Known {
+    ConsoleCommand = 0,
+    EntityRemove = 1,
+    EntitySpawn = 2,
+    EntityUpdate = 3,
+    EventSound = 5,
+    Init = 6,
+    InputEvent = 7,
+    ParseCenterPrint = 8,
+    ParsePrint = 9,
+    ParseCommand = 10,
+    ParseTempEntity = 11,
+    Shutdown = 12,
+    UpdateView = 13,
+    DrawHud = 14,
+    DrawScores = 15,
 }
 
 /// Where the program stores what a function of the engine returns, and its first argument.
@@ -344,7 +466,8 @@ pub struct FramePart {
 pub struct Private {
     leak_mark: c_int,
     origin: *const c_char,
-    moved: bool,
+    /// Whether it moved before.
+    pub moved: bool,
     visible_bounds: [Vec3; 2],
     cluster_count: c_int,
     clusters: [c_int; 16],
@@ -361,7 +484,8 @@ pub struct Private {
     water_changes: bool,
     water_origin: Vec3,
     moved_from: [Vec3; 2],
-    blend: [FrameBlend; 4],
+    /// The animations of its model that are mixed.
+    pub animations: [FrameBlend; 4],
     /// The frames of its model that are mixed (`frameblend_t`).
     pub frames: [FramePart; 8],
     /// Addresses of the model and the bones, if QuakeC controls them.
@@ -371,7 +495,7 @@ pub struct Private {
 unsafe extern "C" {
     /// `prvm_prog_list`, the programs of the server, the client and the menu. The first
     /// is the server's.
-    static mut prvm_prog_list: Program;
+    static mut prvm_prog_list: [Program; 3];
     /// The text that belongs to a string in QuakeC.
     pub(crate) fn PRVM_GetString(program: *mut Program, string: c_int) -> *const c_char;
 }
@@ -379,26 +503,46 @@ unsafe extern "C" {
 /// The server's program.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 pub(crate) fn server_program() -> *mut Program {
-    &raw mut prvm_prog_list
+    (&raw mut prvm_prog_list).cast()
+}
+
+/// The client's program.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+pub(crate) fn client_program() -> *mut Program {
+    server_program().wrapping_add(1)
 }
 
 #[allow(dead_code, reason = "which ones are used depends on the features")]
+/// The place of `size` numbers that one of the lists in [`Program`] names, if it is one of `count`.
+/// Otherwise prints a message and gives none.
+#[inline(always)]
+fn known_place(place: c_int, size: usize, count: c_int) -> Option<usize> {
+    let known = usize::try_from(place).ok().zip(usize::try_from(count).ok());
+    let found = known.filter(|&(place, count)| size <= count && place <= count - size);
+    if found.is_none() {
+        // SAFETY: the format fits the value.
+        unsafe { engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!()) };
+    }
+    found.map(|(place, _)| place)
+}
+
 impl Program {
-    /// Where a field of an entity is. If the program doesn't have the field, prints a
-    /// message and gives none, but the engine adds all fields it knows.
+    /// Where the `N` numbers of a field of an entity are. If the program doesn't have the field,
+    /// prints a message and gives none, but the engine adds all fields it knows.
     ///
     /// # Safety
     ///
     /// `program` must be loaded, and `entity` one of its entities.
     #[inline(always)]
-    unsafe fn place(program: *mut Self, entity: *mut Entity, field: Field) -> Option<*mut f32> {
-        // SAFETY: the caller guarantees this, and the engine sets the places of all fields.
+    unsafe fn place<const N: usize>(
+        program: *mut Self,
+        entity: *mut Entity,
+        field: Field,
+    ) -> Option<*mut [f32; N]> {
+        // SAFETY: the caller guarantees this, and each entity has `entity_size` numbers.
         unsafe {
-            let place = usize::try_from((*program).fields[field as usize]);
-            if place.is_err() {
-                engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!());
-            }
-            Some((*entity).fields.add(place.ok()?))
+            let place = known_place((*program).fields[field as usize], N, (*program).entity_size)?;
+            Some((*entity).fields.add(place).cast())
         }
     }
 
@@ -411,7 +555,7 @@ impl Program {
     pub(crate) unsafe fn integer(program: *mut Self, entity: *mut Entity, field: Field) -> c_int {
         // SAFETY: the caller guarantees this.
         unsafe {
-            Self::place(program, entity, field).map_or(0, |place| place.cast::<c_int>().read())
+            Self::place::<1>(program, entity, field).map_or(0, |place| place.cast::<c_int>().read())
         }
     }
 
@@ -428,7 +572,7 @@ impl Program {
     ) {
         // SAFETY: the caller guarantees this.
         unsafe {
-            if let Some(place) = Self::place(program, entity, field) {
+            if let Some(place) = Self::place::<1>(program, entity, field) {
                 place.cast::<c_int>().write(value);
             }
         }
@@ -445,10 +589,7 @@ impl Program {
         field: Field,
     ) -> [f32; N] {
         // SAFETY: the caller guarantees this.
-        unsafe {
-            Self::place(program, entity, field)
-                .map_or([0.0; N], |place| place.cast::<[f32; N]>().read())
-        }
+        unsafe { Self::place(program, entity, field).map_or([0.0; N], |place| place.read()) }
     }
 
     /// Changes such a field.
@@ -465,8 +606,26 @@ impl Program {
         // SAFETY: the caller guarantees this.
         unsafe {
             if let Some(place) = Self::place(program, entity, field) {
-                place.cast::<[f32; N]>().write(value);
+                place.write(value);
             }
+        }
+    }
+
+    /// Where the `N` numbers of a global variable are, in the same way as [`place`](Self::place).
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded.
+    #[inline(always)]
+    unsafe fn global_place<const N: usize>(
+        program: *mut Self,
+        global: Global,
+    ) -> Option<*mut [f32; N]> {
+        // SAFETY: the caller guarantees this, and there are `global_count` variables.
+        unsafe {
+            let place = (*program).global_places[global as usize];
+            let place = known_place(place, N, (*program).global_count)?;
+            Some((*program).globals.add(place).cast())
         }
     }
 
@@ -477,14 +636,69 @@ impl Program {
     ///
     /// `program` must be loaded.
     pub(crate) unsafe fn global_float(program: *mut Self, global: Global) -> f32 {
-        // SAFETY: the caller guarantees this, and the engine sets the places of all
-        // variables.
+        // SAFETY: the caller guarantees this.
+        let [value] = unsafe { Self::global_floats(program, global) };
+        value
+    }
+
+    /// The `N` numbers in a global variable: 1 for `float` and 3 for `vector`.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded, and the variable must have that type.
+    #[inline(always)]
+    pub(crate) unsafe fn global_floats<const N: usize>(
+        program: *mut Self,
+        global: Global,
+    ) -> [f32; N] {
+        // SAFETY: the caller guarantees this.
+        unsafe { Self::global_place(program, global).map_or([0.0; N], |place| place.read()) }
+    }
+
+    /// Changes such a variable.
+    ///
+    /// # Safety
+    ///
+    /// As for [`global_floats`](Self::global_floats).
+    #[inline(always)]
+    pub(crate) unsafe fn set_global<const N: usize>(
+        program: *mut Self,
+        global: Global,
+        value: [f32; N],
+    ) {
+        // SAFETY: the caller guarantees this.
         unsafe {
-            let place = usize::try_from((*program).global_places[global as usize]);
-            if place.is_err() {
-                engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!());
+            if let Some(place) = Self::global_place(program, global) {
+                place.write(value);
             }
-            place.map_or(0.0, |place| (*program).globals.add(place).read())
+        }
+    }
+
+    /// The number in a global variable that has a type other than `float`, or 0.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded.
+    #[inline(always)]
+    pub(crate) unsafe fn global_integer(program: *mut Self, global: Global) -> c_int {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            Self::global_place::<1>(program, global).map_or(0, |place| place.cast::<c_int>().read())
+        }
+    }
+
+    /// Changes such a variable.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded.
+    #[inline(always)]
+    pub(crate) unsafe fn set_global_integer(program: *mut Self, global: Global, value: c_int) {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            if let Some(place) = Self::global_place::<1>(program, global) {
+                place.cast::<c_int>().write(value);
+            }
         }
     }
 

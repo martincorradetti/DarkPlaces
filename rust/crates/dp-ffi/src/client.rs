@@ -82,6 +82,12 @@ unsafe extern "C" {
     fn Bridge_Entities() -> Entities;
 }
 
+/// The message of the server.
+#[cfg(feature = "csprogs")]
+pub(crate) fn message() -> *mut Message {
+    &raw mut cl_message
+}
+
 /// Reads something from the message of the server.
 ///
 /// # Safety

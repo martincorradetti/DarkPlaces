@@ -25,6 +25,7 @@ mod com_ents4;
 mod com_game;
 mod com_infostring;
 mod com_msg;
+mod csprogs;
 mod curves;
 mod cvar;
 mod dpvsimpledecode;
@@ -128,6 +129,7 @@ fn main() {
     com_game::run(&bench);
     com_infostring::run(&bench);
     com_msg::run(&bench);
+    csprogs::run(&bench);
     curves::run(&bench);
     cvar::run(&bench);
     dpvsimpledecode::run(&bench);

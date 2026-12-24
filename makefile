@@ -87,7 +87,7 @@ endif
 #   DP_RUST=enabled           use every Rust replacement
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
-MIGRATED=bih cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg curves cvar dpvsimpledecode filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol prvm_exec r_explosion r_lightning r_modules r_sky r_stats r_sprites sv_demo sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move sv_save svbsp taskqueue utf8lib wad world
+MIGRATED=bih cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg csprogs curves cvar dpvsimpledecode filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol prvm_exec r_explosion r_lightning r_modules r_sky r_stats r_sprites sv_demo sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move sv_save svbsp taskqueue utf8lib wad world
 # The same for files that only the client has
 MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav snd_xmp thread_sdl
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
@@ -98,9 +98,9 @@ else ifeq ($(DP_RUST), enabled)
 else
 	RUST_MODULES=$(filter $(DP_RUST),$(MIGRATED_ALL))
 endif
-# The Rust version of world.c doesn't support the physics engine.
+# The Rust versions of csprogs.c and world.c don't support the physics engine.
 ifneq ($(DP_LINK_ODE),)
-	RUST_MODULES:=$(filter-out world,$(RUST_MODULES))
+	RUST_MODULES:=$(filter-out csprogs world,$(RUST_MODULES))
 endif
 ifneq ($(filter-out disabled enabled $(MIGRATED_ALL),$(DP_RUST)),)
 $(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED_ALL),$(DP_RUST))', choose from: $(MIGRATED_ALL))
@@ -120,7 +120,7 @@ ifneq ($(DP_VIDEO_CAPTURE), enabled)
 	OBJ_MIGRATED_CLIENT:=$(filter-out cap_avi.o cap_ogg.o,$(OBJ_MIGRATED_CLIENT))
 endif
 # These need some help from C
-ifneq ($(filter cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game cvar model_sprite phys prvm_exec r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save,$(RUST_MODULES)),)
+ifneq ($(filter cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game csprogs cvar model_sprite phys prvm_exec r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save,$(RUST_MODULES)),)
 	OBJ_MIGRATED+=bridge_common.o
 endif
 ifneq ($(filter cap_avi cap_ogg snd_mem snd_mix,$(RUST_MODULES)),)

@@ -7,12 +7,15 @@ float time;
 float trace_allsolid, trace_startsolid, trace_fraction, trace_networkentity;
 vector trace_endpos, trace_plane_normal;
 entity trace_ent;
+entity world;
+string mapname;
+float coop, deathmatch, player_localnum, player_localentnum;
 void end_sys_globals;
 .float modelindex;
 .vector absmin, absmax;
 .float movetype, solid;
 .vector origin, angles, avelocity;
-.string model;
+.string model, message;
 .vector mins, maxs, size;
 .entity owner;
 .float flags, clipgroup, dphitcontentsmask;
@@ -168,7 +171,12 @@ void() CSQC_Ent_Remove =
 	remove(self);
 };
 
-void(float version, string name, float number_of_version) CSQC_Init = {};
+void(float version, string name, float number_of_version) CSQC_Init =
+{
+	print("SMOKE client ", sprintf("%d %s %d, %s, %s, ", version, name, number_of_version, mapname, world.message));
+	print(sprintf("%s %.9v %.9v %d %d, ", world.model, world.absmin, world.absmax, world.solid, world.modelindex));
+	print(sprintf("%d %d, %d %d\n", coop, deathmatch, player_localnum, player_localentnum));
+};
 void(float width, float height, float menu_shown) CSQC_DrawHud = {};
 void() CSQC_Shutdown = {};
 float(float kind, float x, float y) CSQC_InputEvent = { return 0; };

@@ -22,10 +22,10 @@ use dp_collision::obstacle::{
 use dp_geometry::portals::Bounds;
 use dp_math::matrix::Matrix;
 use dp_math::vector::Vec3;
-use dp_net::entity::FrameBlend;
 use dp_physics::whole;
 
 use crate::client;
+pub use crate::drawn::Drawn;
 use crate::engine::{self, Setting};
 use crate::model::{Model, Texture};
 use crate::program::{Entity, Field, FramePart, Program};
@@ -59,40 +59,6 @@ const EXTERIOR: c_int = 8;
 /// instead of points.
 const GAMES_WITH_GHOSTS: [c_int; 2] = [5, 32];
 const POINTS_OF_GHOSTS: [c_int; 2] = [-666, -616];
-
-/// The start of `entity_render_t`: what the client draws for an entity.
-#[repr(C)]
-#[derive(Debug)]
-pub struct Drawn {
-    /// Where it is.
-    pub matrix: Matrix,
-    /// The opposite of that.
-    pub inverse: Matrix,
-    /// How opaque it is.
-    pub alpha: f32,
-    sizes: [f32; 2],
-    /// Null if it isn't drawn.
-    pub model: *mut Model,
-    number: c_int,
-    shirt_and_pants: [Vec3; 2],
-    /// `EF_` bits.
-    pub effects: c_int,
-    more_effects: c_int,
-    skin: c_int,
-    /// `RENDER_` bits.
-    pub flags: c_int,
-    colors: [Vec3; 2],
-    animations: [FrameBlend; 4],
-    changed: f64,
-    /// Its box in the world.
-    pub mins: Vec3,
-    /// The highest corner of that.
-    pub maxs: Vec3,
-    /// The frames of its model that are mixed.
-    pub frames: [FramePart; 8],
-    /// Its bones (`skeleton_t`), or null.
-    pub skeleton: *const c_void,
-}
 
 /// The start of `scoreboard_t`: what the client knows about a player.
 #[repr(C)]

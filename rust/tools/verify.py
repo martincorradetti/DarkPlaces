@@ -52,6 +52,7 @@ NOT_REPLACED = {
     "collision": {"Collision_BoundingBoxOfBrushTraceSegment", "Collision_CalcPlanesForTriangleBrushFloat",
                   "Collision_Cache_Init", "Collision_ClipTrace_Line_Sphere", "Collision_PointInsideBrushFloat",
                   "collision_mempool"},
+    "csprogs": {"cl_reqfields", "cl_reqglobals"},
     "dpvsimpledecode": {"dpvsimpledecode_close", "dpvsimpledecode_error", "dpvsimpledecode_getaspectratio",
                         "dpvsimpledecode_getframerate", "dpvsimpledecode_getheight", "dpvsimpledecode_getwidth",
                         "dpvsimpledecode_video"},

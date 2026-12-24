@@ -32,7 +32,8 @@ pub mod cl_ents_qw;
     feature = "cl_ents4",
     feature = "cl_ents5",
     feature = "cl_ents_nq",
-    feature = "cl_ents_qw"
+    feature = "cl_ents_qw",
+    feature = "csprogs"
 ))]
 #[allow(dead_code, reason = "which ones are used depends on the features")]
 pub mod client;
@@ -50,6 +51,8 @@ pub mod com_game;
 pub mod com_infostring;
 #[cfg(feature = "com_msg")]
 pub mod com_msg;
+#[cfg(feature = "csprogs")]
+pub mod csprogs;
 #[cfg(feature = "curves")]
 pub mod curves;
 #[cfg(feature = "cvar")]
@@ -62,8 +65,11 @@ pub mod database4;
 mod demo;
 #[cfg(feature = "dpvsimpledecode")]
 pub mod dpvsimpledecode;
+#[cfg(any(feature = "cl_collision", feature = "csprogs"))]
+pub mod drawn;
 #[cfg(any(
     feature = "cl_demo",
+    feature = "csprogs",
     feature = "dpvsimpledecode",
     feature = "palette",
     feature = "sv_save",
@@ -100,6 +106,7 @@ pub mod meshqueue;
     feature = "cl_ents_nq",
     feature = "cl_ents_qw",
     feature = "com_msg",
+    feature = "csprogs",
     feature = "protocol",
     feature = "sv_demo",
     feature = "sv_ents",
@@ -122,6 +129,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "cl_collision",
     feature = "cl_ents5",
     feature = "collision",
+    feature = "csprogs",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
     feature = "model_sprite",
@@ -144,6 +152,7 @@ pub mod polygon;
 pub mod portals;
 #[cfg(any(
     feature = "cl_collision",
+    feature = "csprogs",
     feature = "phys",
     feature = "prvm_exec",
     feature = "sv_demo",
@@ -384,6 +393,9 @@ mod engine {
         pub fn Con_DPrint(text: *const c_char);
         /// The same, in the manner of `printf`.
         pub fn Con_DPrintf(format: *const c_char, ...);
+        /// Abandons the frame and the game with `longjmp`, with a message in the manner of
+        /// `printf`.
+        pub fn Host_Error(format: *const c_char, ...) -> !;
         /// Ends the engine, with a message in the manner of `printf`.
         pub fn Sys_Error(format: *const c_char, ...) -> !;
         /// How the program was started. The engine only changes it at the start.

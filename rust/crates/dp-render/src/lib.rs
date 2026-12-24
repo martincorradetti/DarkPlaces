@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod appearance;
 pub mod explosion;
 pub mod lightning;
 pub mod modules;
