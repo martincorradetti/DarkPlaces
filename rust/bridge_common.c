@@ -1,6 +1,7 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
-// com_game.c for how the engine is built, and model_sprite.c for whether it is a server.
+// com_game.c for how the engine is built, model_sprite.c for whether it is a server, and
+// r_lightning.c for the scene.
 
 #include "quakedef.h"
 
@@ -84,6 +85,17 @@ serverview_t;
 
 serverview_t Bridge_ServerView(void);
 qbool Bridge_AddVisibleLeafs(const vec3_t eye, qbool merge);
+
+// What the renderer knows about the scene. Described again in r_lightning.rs.
+typedef struct lightningview_s
+{
+	model_t *mesh;
+	double time;
+	vec3_t viewer;
+}
+lightningview_t;
+
+lightningview_t Bridge_Lightning(void);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -183,4 +195,15 @@ const char *Bridge_ForcedGame(void)
 qbool Bridge_IsDedicated(void)
 {
 	return cls.state == ca_dedicated;
+}
+
+// Where effects are added to the scene, its time, and from where it is seen.
+lightningview_t Bridge_Lightning(void)
+{
+	lightningview_t view;
+
+	view.mesh = CL_Mesh_Scene();
+	view.time = r_refdef.scene.time;
+	VectorCopy(r_refdef.view.origin, view.viewer);
+	return view;
 }

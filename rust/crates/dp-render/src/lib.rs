@@ -2,5 +2,6 @@
 
 #![forbid(unsafe_code)]
 
+pub mod lightning;
 pub mod modules;
 pub mod transparent;

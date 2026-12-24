@@ -101,6 +101,7 @@ static char pools[2];
 mempool_t *zonemempool = (mempool_t *)&pools[0];
 static _Thread_local int allocations;
 static _Thread_local size_t last_allocation;
+static _Thread_local qbool clear_temporary; // for a file that relies on it
 
 void *oracle_pool(void)
 {
@@ -150,7 +151,7 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 	last_allocation = size;
 	if (large && pool != tempmempool)
 		return memory;
-	return memset(memory, pool == tempmempool ? 0xa5 : 0, size);
+	return memset(memory, pool == tempmempool && !clear_temporary ? 0xa5 : 0, size);
 }
 
 void _Mem_Free(void *data, const char *filename, int fileline)
@@ -757,7 +758,7 @@ cvar_t r_transparent_sortmaxdist;
 
 void Cvar_SetValueQuick(cvar_t *variable, float value)
 {
-	Con_Printf("%s to %f\n", variable == &r_transparent_sortarraysize ? "size" : variable == &r_transparent_sortmindist ? "nearest" : "farthest", value);
+	Con_Printf("%s to %f\n", variable->name ? variable->name : variable == &r_transparent_sortarraysize ? "size" : variable == &r_transparent_sortmindist ? "nearest" : "farthest", value);
 	oracle_change_setting(variable, value);
 }
 
@@ -2131,4 +2132,112 @@ size_t oracle_sprite_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For r_lightning.c: a renderer that prints what it is told to do.
+
+mempool_t *r_main_mempool = (mempool_t *)&pools[1];
+entity_t cl_meshentities[NUM_MESHENTITIES];
+static struct { qbool found; vec3_t start, end; } lightning;
+static struct { model_t model; msurface_t surface; int vertices; } scene;
+
+static void print_floats(const char *what, const float *values, int count)
+{
+	int i;
+
+	Con_Printf("%s", what);
+	for (i = 0;i < count;i++)
+	{
+		// Which NaN an operation returns isn't defined.
+		if (values[i] != values[i])
+			Con_Printf(" nan");
+		else
+			Con_Printf(" %a", values[i]);
+	}
+	Con_Printf("\n");
+}
+
+void oracle_change_value(cvar_t *variable, float value)
+{
+	variable->integer = (int)value;
+	variable->value = value;
+}
+
+// The time and place that a scene is seen from, the next beam, and whether there is a
+// file with a texture for it.
+void oracle_set_lightning(double time, const float *viewer, const float *start, const float *end, qbool found)
+{
+	r_refdef.scene.time = time;
+	VectorCopy(viewer, r_refdef.view.origin);
+	VectorCopy(start, lightning.start);
+	VectorCopy(end, lightning.end);
+	lightning.found = found;
+	clear_temporary = true; // the dark parts of the texture
+	cl_meshentities[MESH_SCENE].render.model = &scene.model;
+	scene.vertices = 0;
+}
+
+static void print_texture(const char *what, const texture_t *texture)
+{
+	int skin = texture->currentskinframe ? (int)(texture->currentskinframe - skinframes) : -1;
+
+	Con_Printf("%s \"%s\" with image %i\n", what, texture->name, skin);
+}
+
+static void set_texture(texture_t *texture, const char *name, skinframe_t *skin)
+{
+	print_texture("instead of", texture);
+	dp_strlcpy(texture->name, name, sizeof(texture->name));
+	texture->currentskinframe = skin;
+}
+
+qbool Mod_LoadTextureFromQ3Shader(mempool_t *mempool, const char *modelname, texture_t *texture, const char *name, qbool warnmissing, qbool fallback, int defaulttexflags, int defaultmaterialflags)
+{
+	Con_Printf("material %s for %s, %i %i, %x %x, pool %i\n", name, modelname, warnmissing, fallback, defaulttexflags, defaultmaterialflags, mempool == r_main_mempool);
+	set_texture(texture, name, &skinframes[lightning.found ? 2 : 0]);
+	return lightning.found;
+}
+
+void Mod_LoadCustomMaterial(mempool_t *mempool, texture_t *texture, const char *name, int supercontents, int materialflags, skinframe_t *skinframe)
+{
+	Con_Printf("custom material %s, %x %x, pool %i\n", name, supercontents, materialflags, mempool == r_main_mempool);
+	set_texture(texture, name, skinframe);
+}
+
+void R_SkinFrame_MarkUsed(skinframe_t *skinframe)
+{
+	Con_Printf("keep image %i\n", (int)(skinframe - skinframes));
+}
+
+void CL_Beam_CalculatePositions(const beam_t *b, vec3_t start, vec3_t end)
+{
+	Con_Printf("beam of %i\n", b->entity);
+	VectorCopy(lightning.start, start);
+	VectorCopy(lightning.end, end);
+}
+
+msurface_t *Mod_Mesh_AddSurface(model_t *mod, texture_t *tex, qbool batchwithprevioussurface)
+{
+	if (mod != &scene.model)
+		abort();
+	print_texture("surface", tex);
+	Con_Printf("batch %i\n", batchwithprevioussurface);
+	return &scene.surface;
+}
+
+int Mod_Mesh_IndexForVertex(model_t *mod, msurface_t *surf, float x, float y, float z, float nx, float ny, float nz, float s, float t, float u, float v, float r, float g, float b, float a)
+{
+	float vertex[] = {x, y, z, nx, ny, nz, s, t, u, v, r, g, b, a};
+
+	if (mod != &scene.model || surf != &scene.surface)
+		abort();
+	print_floats("vertex", vertex, 14);
+	return scene.vertices++ * 3 + 7;
+}
+
+void Mod_Mesh_AddTriangle(model_t *mod, msurface_t *surf, int e0, int e1, int e2)
+{
+	if (mod != &scene.model || surf != &scene.surface)
+		abort();
+	Con_Printf("triangle %i %i %i\n", e0, e1, e2);
 }

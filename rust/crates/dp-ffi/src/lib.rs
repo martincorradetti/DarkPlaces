@@ -95,6 +95,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "mod_skeletal_animatevertices_sse",
     feature = "model_sprite",
     feature = "portals",
+    feature = "r_lightning",
     feature = "sv_ents5"
 ))]
 pub mod model;
@@ -121,6 +122,8 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
+#[cfg(feature = "r_lightning")]
+pub mod r_lightning;
 #[cfg(feature = "r_modules")]
 pub mod r_modules;
 #[cfg(any(
@@ -254,6 +257,12 @@ mod engine {
             // SAFETY: a complete setting that stays where it is.
             unsafe { Cvar_RegisterVariable(self.0.get()) };
         }
+
+        /// Changes the value, as the user could. It has to be registered.
+        pub fn change(&'static self, value: f32) {
+            // SAFETY: as above.
+            unsafe { Cvar_SetValueQuick(self.0.get(), value) };
+        }
     }
 
     /// The start of `sys_t`: how the program was started.
@@ -342,6 +351,8 @@ mod engine {
         pub fn rand() -> c_int;
         /// Adds a setting to the list of all settings.
         fn Cvar_RegisterVariable(setting: *mut Setting);
+        /// Changes the value of a setting.
+        fn Cvar_SetValueQuick(setting: *mut Setting, value: f32);
         /// Like `snprintf`, but returns -1 and prints a warning if the text is too
         /// long.
         pub fn dpsnprintf(buffer: *mut c_char, size: usize, format: *const c_char, ...) -> c_int;

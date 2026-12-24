@@ -107,6 +107,7 @@ What the first candidates own and touch:
 | `cl_ents_qw` | 64 snapshots, in the memory pool of the level; `cl` has the pointer. Changes the entities and the view of the player in `cl` | Migrated. `rust/bridge_common.c` tells it where everything is |
 | `com_game` | A table and ten variables, which other files read directly. `fs.c` writes to `com_modname` | Migrated. `rust/bridge_common.c` tells it if the engine was built for one game |
 | `r_modules` | A list of the parts of the renderer, now in Rust's memory | Migrated. Calls functions of these parts, which may use the list or leave with `longjmp` |
+| `r_lightning` | One texture. Registers a part of the renderer | Migrated. Adds its triangles to a mesh of the scene, which `rust/bridge_common.c` tells it |
 
 ## How a frame runs
 

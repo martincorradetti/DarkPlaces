@@ -97,6 +97,9 @@ dependencies = [
 [[package]]
 name = "dp-render"
 version = "0.1.0"
+dependencies = [
+ "dp-math",
+]
 
 [[package]]
 name = "dp-text"

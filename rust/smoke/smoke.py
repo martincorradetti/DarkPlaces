@@ -6,7 +6,8 @@
 The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
-explosion and a reflecting surface the noise functions. A worm with four bones
+explosion and a reflecting surface the noise functions. Lightning strikes between some
+places. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
 some in the colours of a player. There are sprites of each game. Archives in two formats have more pictures, for a
 sprite, for text, and for a map of Half-Life that is drawn as an object. Boards that
@@ -836,6 +837,8 @@ def run(binary, gamedir, client):
                     "+cl_particles_explosions_shell", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_shadow_realtime_dlight", "0", "+r_explosionclip", "0",
                     "+cl_explosions_lifetime", "1000", "+cl_explosions_alpha_start", "1", "+cl_explosions_alpha_end", "1",
                     "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
+                    # Beams of lightning that don't move.
+                    "+r_lightningbeam_scroll", "0", "+r_lightningbeam_thickness", "12", "+r_lightningbeam_color_red", "0.6",
                     # Light the world with shadows, and report how they were found.
                     # smoke.qc switches from the shadow volume tree to portals for the second screenshot.
                     "+r_shadow_realtime_world", "1", "+r_shadow_realtime_world_lightmaps", "1", "+developer_extra", "1",

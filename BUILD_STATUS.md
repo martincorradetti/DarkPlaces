@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_modules.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mem.c`, `snd_mix.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_lightning.c`, `r_modules.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mem.c`, `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 43 migrated files |
-| rust | passed | no warnings, 129 unit tests |
+| lists | passed | 44 migrated files |
+| rust | passed | no warnings, 131 unit tests |
 | compile | passed | 225 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 164 differential tests |
+| equivalence | passed | 166 differential tests |
 | runtime | passed | server identical: 1658 lines; client identical: 1739 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 223 objects compared, none stale |
-| bench | passed | 146 benchmarks, over 10% slower: EntityStateQW_ReadPlayerUpdate +11.4%, COM_InitGameType +15.7%, AnglesFromVectors, 256 +18.9%, Matrix4x4_ToBonePose7s, 64 +48.2%, AnimateVertices_SSE, positions +20.5%, S_MixToBuffer, mono +15.7%, S_MixToBuffer, mono, 8 speakers +12.6%, S_MixToBuffer, no sounds, 16 bits +39.6%, S_MixToBuffer, no sounds, 8 speakers C +48.3%, S_MixToBuffer, no sounds, effects +14.0%, getsamplesfloat, 8 bits, 1000 +15.8%, getsamplesfloat, 16 bits, 1000 +18.2%, EntityFrame_WriteFrame +31.2%, EntityFrame4_WriteFrame and ack +15.7%, EntityFrameCSQC_WriteFrame +17.4%, SV_movestep +14.3%, SVBSP 200 queries +27.5%, u8_strlen, mixed +10.2%, u8_tolower, 31 characters +59.0%, World_EntitiesInBox, small, 64 +21.1% |
+| bench | passed | 148 benchmarks, over 10% slower: EntityFrameQW_CL_ReadFrame, 50 entities C +15.2%, TraceLineTriangle +10.5%, COM_InitGameType +12.6%, InfoString_GetValue last key +20.7%, MSG_Write, 32 entities, Quake +13.8%, AnglesFromVectors, 256 +21.5%, Matrix4x4_ToBonePose7s, 64 +47.8%, AnimateVertices_SSE, positions +20.0%, AnimateVertices_SSE, with normals +10.6%, R_Modules_DeviceLost +12.0%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, stereo +12.0%, S_MixToBuffer, mono, 8 speakers +13.1%, S_MixToBuffer, no sounds, 16 bits +41.8%, S_MixToBuffer, no sounds, 8 speakers C +47.2%, S_MixToBuffer, no sounds, effects +14.6%, getsamplesfloat, 8 bits, 1000 +16.3%, getsamplesfloat, 16 bits, 1000 +18.0%, EntityFrame_WriteFrame +33.5%, EntityFrameCSQC_WriteFrame +10.5%, SV_movestep +12.8%, SVBSP 200 queries +28.3%, u8_tolower, 31 characters +78.0%, World_EntitiesInBox, small, 64 +23.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -92,6 +92,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `sv_ents_nq.c` | 2 | 2 | Twelve objects that change after the client has joined, with three of Quake's protocols: the size and flags of each update, and a screenshot. Frames and models over 255 aren't reached |
 | `sv_ents4.c` | 2 | 1 | Not reached: nobody can join a server with protocol DP4 ([bug 8](KNOWN_BUGS.md#8)) |
 | `palette.c` | 3 | 2 | Random palettes and brightness settings, client only: a board with all 256 colors, plain and in a player's colors, and sprites. Wrong colors change the screenshots |
+| `r_lightning.c` | 2 | 2 | Two beams that don't move, client only. A texture with slightly different random numbers changes the screenshot. Beams that move their texture, and a texture from a file, aren't reached |
 | `r_modules.c` | 3 | 2 | Start, a new map, a restart and the end, client only. Parts that don't start, aren't told about the map or stop in the wrong order make the test fail. Losing the graphics device isn't reached |
 | `wad.c` | 3 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
 | `model_sprite.c` | 5 | 4 | Sprites of Quake, of Half-Life in three modes, an animated one with 32 bits and one of Quake 2, seen in a screenshot. Wrong transparency or edges change it |
@@ -104,7 +105,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 30 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 31 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -133,6 +134,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `snd_mem.c` | Only looks in one place for a sound | No, the demos run without sound. The runtime test notices it |
 | `model_sprite.c` | A wrong right edge | Yes, in three of the four simulations, and the runtime test notices it, too |
 | `sv_ents.c` | The last entity is left out | Yes, in all four simulations, and the runtime test notices it, too |
+| `r_lightning.c` | Slightly wrong random numbers in the texture | No. The runtime test notices it |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

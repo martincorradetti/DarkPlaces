@@ -83,6 +83,7 @@ float(string s) strlennocol = #476;
 string(string s) strtolower = #480;
 string(string s) strtoupper = #481;
 void(float to, float value) WriteByte = #52;
+void(float to, float value) WriteShort = #54;
 void(float to, float value) WriteCoord = #56;
 
 float seed;
@@ -777,6 +778,20 @@ void() later_round =
 	}
 };
 
+// A beam between two places. It disappears soon, so this has to be done again and again.
+void(float which, vector a, vector b) lightning =
+{
+	WriteByte(0, 23); // MSG_BROADCAST, svc_temp_entity
+	WriteByte(0, 5); // TE_LIGHTNING1
+	WriteShort(0, which); // the entity that it belongs to, which can only have one
+	WriteCoord(0, a_x);
+	WriteCoord(0, a_y);
+	WriteCoord(0, a_z);
+	WriteCoord(0, b_x);
+	WriteCoord(0, b_y);
+	WriteCoord(0, b_z);
+};
+
 void() PlayerPostThink =
 {
 	if (round)
@@ -792,6 +807,12 @@ void() PlayerPostThink =
 		WriteCoord(0, -250);
 		WriteCoord(0, -250);
 		WriteCoord(0, 120);
+	}
+	if (exploded)
+	{
+		// The client makes the texture for the first one, when the random sequence is known.
+		lightning(1000, '-420 -520 260', '-520 -420 200');
+		lightning(1001, '-350 -500 210', '-150 -100 150');
 	}
 	if (frames < 40)
 		return;

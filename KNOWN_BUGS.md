@@ -64,6 +64,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [75](#75) | Half-Life's sprites with mode 2 | `model_sprite.c` | Wrong colors | Reproduced | Same as C |
 | [76](#76) | Messages about sprites | `model_sprite.c` | A wrong number, missing characters | By reading | Same as C |
 | [77](#77) | Full history of the server | `sv_ents.c` | The numbers of frames start again, protocols DP1 to DP3 | Reproduced in a test | Same as C |
+| [78](#78) | `r_lightningbeam_qmbtexture` | `r_lightning.c` | Works the wrong way round | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -555,6 +556,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `sv_ents.c`, `EntityFrame_AddFrame_Server`. After 64 frames without an answer, it calls `EntityFrame_ClearDatabase`, which also forgets the numbers of the last frame and of the last one that arrived. The message then has the number 0, and the next ones begin with 1 again.
 - **Reproduce:** the test `frames_match` in `rust/oracle/tests/sv_ents.rs` has such clients. Not seen in a game, because of [bug 7](#7).
 - **Solution:** keep both numbers.
+- **In Rust:** the same as in C.
+
+## 78
+
+**`r_lightningbeam_qmbtexture` works the wrong way round**
+
+- **Location:** `r_lightning.c`, `CL_Beams_SetupExternalTexture`. `Mod_LoadTextureFromQ3Shader` returns true if it finds the texture, but then the setting is changed back to 0. So with the file, the generated texture is used anyway, and without it, beams show the picture for missing textures.
+- **Reproduce:** a test with a made-up loader has both cases. In the game: set it to 1, with and without `textures/particles/lightning`. Not tried.
+- **Solution:** `if (!Mod_LoadTextureFromQ3Shader(...))`.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

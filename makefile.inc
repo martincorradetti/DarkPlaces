@@ -62,7 +62,6 @@ OBJ_COMMON= \
 	prvm_edict.o \
 	prvm_exec.o \
 	r_explosion.o \
-	r_lightning.o \
 	r_shadow.o \
 	r_sky.o \
 	r_sprites.o \

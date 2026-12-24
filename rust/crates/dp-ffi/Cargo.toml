@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "cl_ents", "cl_ents4", "cl_ents5", "cl_ents_nq", "cl_ents_qw", "collision", "com_crc16", "com_ents", "com_ents4", "com_game", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "model_sprite", "palette", "phys", "polygon", "portals", "protocol", "r_modules", "snd_mem", "snd_mix", "snd_wav", "sv_ents", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "svbsp", "utf8lib", "wad", "world"]
+default = ["bih", "cl_ents", "cl_ents4", "cl_ents5", "cl_ents_nq", "cl_ents_qw", "collision", "com_crc16", "com_ents", "com_ents4", "com_game", "com_infostring", "com_msg", "curves", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "model_sprite", "palette", "phys", "polygon", "portals", "protocol", "r_lightning", "r_modules", "snd_mem", "snd_mix", "snd_wav", "sv_ents", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "svbsp", "utf8lib", "wad", "world"]
 bih = ["dep:dp-geometry"]
 cl_ents = ["dep:dp-net"]
 cl_ents4 = ["dep:dp-net"]
@@ -47,6 +47,7 @@ palette = ["dep:dp-image"]
 polygon = ["dep:dp-geometry"]
 portals = ["dep:dp-geometry"]
 protocol = ["dep:dp-net"]
+r_lightning = ["dep:dp-geometry", "dep:dp-image", "dep:dp-render"]
 r_modules = ["dep:dp-render"]
 snd_mem = ["dep:dp-audio"]
 snd_mix = ["dep:dp-audio"]

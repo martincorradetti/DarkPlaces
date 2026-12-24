@@ -1410,6 +1410,39 @@ pub mod palette {
     }
 }
 
+/// `r_lightning.c`
+pub mod r_lightning {
+    use super::*;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_LightningBeams_Init();
+        pub fn c_CL_Beam_AddPolygons(b: *const c_void);
+        // The settings, as `cvar_t`.
+        pub static mut c_r_lightningbeam_thickness: u8;
+        pub static mut c_r_lightningbeam_scroll: u8;
+        pub static mut c_r_lightningbeam_repeatdistance: u8;
+        pub static mut c_r_lightningbeam_color_red: u8;
+        pub static mut c_r_lightningbeam_color_green: u8;
+        pub static mut c_r_lightningbeam_color_blue: u8;
+        pub static mut c_r_lightningbeam_qmbtexture: u8;
+
+        /// Changes the value of a `cvar_t`.
+        pub fn oracle_change_value(setting: *mut c_void, value: f32);
+        /// Whether two of them are the same.
+        pub fn oracle_same_setting(a: *const c_void, b: *const c_void) -> bool;
+        /// The time and place that the scene is seen from, the start and end of the next
+        /// beam, and whether there is a file with a texture for it.
+        pub fn oracle_set_lightning(
+            time: f64,
+            viewer: *const Vec3,
+            start: *const Vec3,
+            end: *const Vec3,
+            found: bool,
+        );
+    }
+}
+
 /// `r_modules.c`
 pub mod r_modules {
     use super::*;

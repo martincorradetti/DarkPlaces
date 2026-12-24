@@ -406,6 +406,20 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "r_lightning.c",
+        &[
+            "r_lightningbeam_thickness",
+            "r_lightningbeam_scroll",
+            "r_lightningbeam_repeatdistance",
+            "r_lightningbeam_color_red",
+            "r_lightningbeam_color_green",
+            "r_lightningbeam_color_blue",
+            "r_lightningbeam_qmbtexture",
+            "R_LightningBeams_Init",
+            "CL_Beam_AddPolygons",
+        ],
+    ),
+    (
         "r_modules.c",
         &[
             "rendermodule",
