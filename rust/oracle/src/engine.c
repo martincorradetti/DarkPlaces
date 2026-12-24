@@ -742,7 +742,9 @@ int FS_Seek(qfile_t *file, fs_offset_t offset, int whence)
 {
 	if (file->recorded)
 		return seek_video(file, offset, whence);
-	if (whence != SEEK_SET)
+	if (whence == SEEK_CUR)
+		offset += file->position;
+	else if (whence != SEEK_SET)
 		abort();
 	if (offset < 0 || offset > file->size)
 		return -1;
@@ -759,6 +761,13 @@ fs_offset_t FS_Read(qfile_t *file, void *buffer, size_t buffersize)
 	memcpy(buffer, file->data + file->position, buffersize);
 	file->position += buffersize;
 	return buffersize;
+}
+
+int FS_Getc(qfile_t *file)
+{
+	unsigned char c;
+
+	return FS_Read(file, &c, 1) == 1 ? c : EOF;
 }
 
 // For wad.c.
@@ -2041,11 +2050,15 @@ size_t oracle_game_layout(size_t *out)
 // For r_modules.c.
 
 static xcommand_t added_command;
+static struct { const char *name; xcommand_t function; } known_commands[8]; // the last ones
 
 void Cmd_AddCommand(unsigned flags, const char *cmd_name, xcommand_t function, const char *description)
 {
 	Con_Printf("command %s for %u: %s\n", cmd_name, flags, description);
 	added_command = function;
+	memmove(known_commands + 1, known_commands, sizeof(known_commands) - sizeof(known_commands[0]));
+	known_commands[0].name = cmd_name;
+	known_commands[0].function = function;
 }
 
 // Runs the command that was added last.
@@ -4147,6 +4160,270 @@ size_t oracle_demo_layout(size_t *out)
 		offsetof(client_t, edict), offsetof(client_t, name), offsetof(client_t, netaddress), offsetof(client_t, sv_demo_file),
 		offsetof(prvm_prog_t, fieldoffsets.v_angle), offsetof(prvm_prog_t, fieldoffsets.discardabledemo),
 		MAX_QPATH, MAX_SCOREBOARDNAME, svc_disconnect, DEMOMSG_CLIENT_TO_SERVER,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For cl_demo.c: a client whose messages say what happens.
+
+cvar_t cl_autodemo = {CF_CLIENT, "cl_autodemo", "0", ""};
+cvar_t cl_autodemo_nameformat = {CF_CLIENT, "cl_autodemo_nameformat", "0", ""};
+cvar_t cl_autodemo_delete = {CF_CLIENT, "cl_autodemo_delete", "0", ""};
+cvar_t cl_startdemos = {CF_CLIENT, "cl_startdemos", "1", ""};
+cvar_t cl_capturevideo = {CF_CLIENT, "cl_capturevideo", "0", ""};
+cvar_t cl_capturevideo_demo_stop = {CF_CLIENT, "cl_capturevideo_demo_stop", "1", ""};
+cvar_t vid_vsync = {CF_CLIENT, "vid_vsync", "0", ""};
+cvar_t cmdline = {CF_CLIENT, "cmdline", "engine -and more", ""};
+static cmd_state_t demo_commands = {.cbuf = (cmd_buf_t *)&demo_commands};
+cmd_state_t *cmd_local = &demo_commands;
+keydest_t key_dest;
+int key_consoleactive;
+unsigned int scr_con_current;
+// The version whose turn it is.
+static void (*demo_stop_playback)(void);
+static xcommand_t demo_stop_recording;
+
+static void demo_toggle_menu(int mode)
+{
+	Con_Printf("menu %i\n", mode);
+}
+
+void (*MR_ToggleMenu)(int mode) = demo_toggle_menu;
+
+void Cbuf_InsertText(cmd_state_t *cmd, const char *text)
+{
+	Con_Printf("%i first: %s", cmd == cmd_local, text);
+}
+
+void Cbuf_AddText(cmd_state_t *cmd, const char *text)
+{
+	Con_Printf("%i later: %s", cmd == cmd_local, text);
+}
+
+void Cbuf_Execute(cmd_buf_t *cbuf)
+{
+	Con_Printf("%i commands\n", cbuf == cmd_local->cbuf);
+}
+
+void Cmd_ExecuteString(cmd_state_t *cmd, const char *text, size_t textlen, cmd_source_t src, qbool lockmutex)
+{
+	Con_Printf("%i run \"%s\" %i %i %i\n", cmd != cmd_local, text, (int)textlen, src, lockmutex);
+}
+
+void Cvar_SetQuick(cvar_t *var, const char *value)
+{
+	Con_Printf("%s = %s\n", var->name, value);
+}
+
+void Cvar_Callback(cvar_t *var)
+{
+	Con_Printf("changed %s, timedemo %i, restless %i\n", var->name, cls.timedemo, host.restless);
+}
+
+void NetConn_UpdateSockets(void)
+{
+	Con_Printf("sockets, protocol %i, state %i\n", cls.protocol, cls.state);
+}
+
+size_t Sys_TimeString(char buf[], size_t bufsize, const char *timeformat)
+{
+	return dpsnprintf(buf, bufsize, "now as %s", timeformat);
+}
+
+void Log_Printf(const char *logfilename, const char *fmt, ...)
+{
+	va_list args;
+	char text[2048];
+
+	va_start(args, fmt);
+	vsnprintf(text, sizeof(text), fmt, args);
+	va_end(args);
+	Con_Printf("%s: %s", logfilename, text);
+}
+
+static void demo_disconnect(void)
+{
+	if (cls.demoplayback)
+		demo_stop_playback();
+	else if (cls.demorecording)
+		demo_stop_recording(cmd_local);
+	cls.state = ca_disconnected;
+	cls.signon = 0;
+	cls.demoplayback = cls.timedemo = host.restless = cls.demopaused = false;
+}
+
+void CL_Disconnect(void)
+{
+	Con_Printf("disconnect, starting %i\n", cls.demostarting);
+	demo_disconnect();
+}
+
+void CL_DisconnectEx(qbool kicked, const char *reason, ...)
+{
+	va_list args;
+	char text[1024];
+
+	va_start(args, reason);
+	vsnprintf(text, sizeof(text), reason, args);
+	va_end(args);
+	Con_Printf("disconnect %i: %s\n", kicked, text);
+	demo_disconnect();
+}
+
+// The first byte of a message is what to do.
+void CL_ParseServerMessage(void)
+{
+	unsigned int hash = 0;
+	int i;
+
+	for (i = 0;i < cl_message.cursize;i++)
+		hash = hash * 31 + cl_message.data[i];
+	Con_Printf("message of %i at %i%i, %08x, angles", cl_message.cursize, cl_message.readcount, cl_message.badread, hash);
+	for (i = 0;i < 6;i++)
+		Con_Printf(" %08x", ((unsigned int *)cl.mviewangles)[i]);
+	Con_Print("\n");
+	cl_message.readcount = cl_message.cursize;
+	if (cl_message.cursize < 1)
+		return;
+	switch (cl_message.data[0])
+	{
+	case 1:
+		if (cls.signon < SIGNONS)
+			cls.signon++;
+		break;
+	case svc_disconnect:
+		CL_DisconnectEx(false, "end of the demo");
+		break;
+	case 3:
+		cl.mtime[1] = cl.mtime[0];
+		cl.mtime[0] += cl_message.cursize * 0.0625;
+		break;
+	case 4:
+		Host_Error("a bad message");
+	case 5:
+		cl.loadcsqc = true;
+		break;
+	case 6:
+		cls.demopaused = true;
+		break;
+	}
+}
+
+// Prepares a client that isn't connected. Its commands are those of one version.
+void oracle_new_client(void (*init)(void), void (*stop_playback)(void), xcommand_t stop_recording, unsigned char *message, int size)
+{
+	free(cls.demofile);
+	memset(&cls.demonum, 0, offsetof(client_static_t, demopaused) + 1 - offsetof(client_static_t, demonum));
+	cls.state = ca_disconnected;
+	cls.signon = 0;
+	cls.protocol = PROTOCOL_DARKPLACES7;
+	memset(cl.mviewangles, 0, sizeof(cl.mviewangles));
+	memset(cl.viewangles, 0, sizeof(cl.viewangles));
+	memset(cl.mtime, 0, sizeof(cl.mtime));
+	cl.time = host.realtime = 0;
+	cl.loadcsqc = false;
+	sv.active = false;
+	host.state = host_active;
+	host.restless = false;
+	key_dest = key_console;
+	key_consoleactive = 3;
+	scr_con_current = 100;
+	memset(&cl_message, 0, sizeof(cl_message));
+	cl_message.data = message;
+	cl_message.maxsize = size;
+	demo_stop_playback = stop_playback;
+	demo_stop_recording = stop_recording;
+	init();
+	show_truncated = true;
+	srand(5);
+}
+
+xcommand_t oracle_known_command(const char *name)
+{
+	int i;
+
+	for (i = 0;i < 8 && known_commands[i].name;i++)
+		if (!strcmp(known_commands[i].name, name))
+			return known_commands[i].function;
+	abort();
+}
+
+// The time goes on, and the player looks around.
+void oracle_move_client(double realtime, double time, const vec3_t angles)
+{
+	host.realtime += realtime;
+	cl.time += time;
+	VectorCopy(angles, cl.viewangles);
+	cl.loadcsqc = false;
+}
+
+// The setting with this number.
+cvar_t *oracle_demo_setting(int number)
+{
+	cvar_t *settings[] = {&cl_autodemo, &cl_autodemo_delete, &cl_startdemos, &cl_capturevideo_demo_stop, &cl_autodemo_nameformat};
+
+	return settings[number];
+}
+
+void oracle_set_connection(int state, qbool server)
+{
+	cls.state = state;
+	sv.active = server;
+}
+
+// Whether a demo is recorded (1), played (2) or paused (4), and the engine ends (8).
+int oracle_demo_state(void)
+{
+	return cls.demorecording | cls.demoplayback << 1 | cls.demopaused << 2 | (host.state == host_shutdown) << 3;
+}
+
+// Starts a benchmark that has already run for some time.
+void oracle_play_timed(double realtime, const double *speeds)
+{
+	cls.demoplayback = cls.timedemo = host.restless = true;
+	cls.demofile = calloc(1, sizeof(qfile_t));
+	open_files++;
+	dp_strlcpy(cls.demoname, "fast.dem", sizeof(cls.demoname));
+	host.realtime = realtime;
+	cls.td_starttime = speeds[0];
+	cls.td_frames = speeds[1];
+	cls.td_onesecondminfps = speeds[2];
+	cls.td_onesecondavgfps = speeds[3];
+	cls.td_onesecondmaxfps = speeds[4];
+	cls.td_onesecondavgcount = speeds[5];
+}
+
+// Prints everything that cl_demo.c changes.
+void oracle_print_client(void)
+{
+	int i;
+
+	Con_Printf("state %i signon %i protocol %i host %i%i keys %i %i %u random %i\n", cls.state, cls.signon, cls.protocol, host.state, host.restless,
+		key_dest, key_consoleactive, scr_con_current, rand());
+	Con_Printf("demo %i \"%s\" %i%i%i%i%i %i %i, track %i file %i, next message %i\n", cls.demonum, cls.demoname, cls.demorecording, cls.demoplayback, cls.demostarting,
+		cls.timedemo, cls.demopaused, (int)cls.demo_lastcsprogssize, cls.demo_lastcsprogscrc, cls.forcetrack, !!cls.demofile, cl_message.cursize);
+	Con_Printf("timer %a %i %a %a %a %a %a %a %i\n", cls.td_starttime, cls.td_frames, cls.td_onesecondnexttime, cls.td_onesecondframes, cls.td_onesecondrealtime,
+		cls.td_onesecondminfps, cls.td_onesecondmaxfps, cls.td_onesecondavgfps, cls.td_onesecondavgcount);
+	for (i = 0;i < MAX_DEMOS;i++)
+		Con_Printf(" \"%s\"", cls.demos[i]);
+	Con_Printf("\n%i registered\n", !!cl_autodemo.defstring + !!cl_autodemo_nameformat.defstring + !!cl_autodemo_delete.defstring + !!cl_startdemos.defstring);
+}
+
+size_t oracle_client_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(client_static_t, demonum), offsetof(client_static_t, demos), offsetof(client_static_t, demoname),
+		offsetof(client_static_t, demorecording), offsetof(client_static_t, demo_lastcsprogssize),
+		offsetof(client_static_t, demo_lastcsprogscrc), offsetof(client_static_t, demoplayback), offsetof(client_static_t, demostarting),
+		offsetof(client_static_t, timedemo), offsetof(client_static_t, forcetrack), offsetof(client_static_t, demofile),
+		offsetof(client_static_t, td_starttime), offsetof(client_static_t, td_frames), offsetof(client_static_t, td_onesecondnexttime),
+		offsetof(client_static_t, td_onesecondframes), offsetof(client_static_t, td_onesecondrealtime),
+		offsetof(client_static_t, td_onesecondminfps), offsetof(client_static_t, td_onesecondmaxfps),
+		offsetof(client_static_t, td_onesecondavgfps), offsetof(client_static_t, td_onesecondavgcount),
+		MAX_QPATH, MAX_OSPATH, MAX_DEMOS, MAX_DEMONAME, ca_dedicated, ca_connected, SIGNONS, PROTOCOL_QUAKE, host_shutdown, src_local, key_game,
 	};
 
 	memcpy(out, layout, sizeof(layout));

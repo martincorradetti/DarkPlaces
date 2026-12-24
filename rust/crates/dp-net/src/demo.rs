@@ -45,6 +45,44 @@ pub fn whose<'a>(name: &[u8], message: &'a mut [u8]) -> Option<&'a [u8]> {
     Some(&message[..length])
 }
 
+/// Reads the first line of a demo, which is the number of the music. Anything that isn't a
+/// digit also counts, as a digit with another value. `next` returns `None` at the end.
+pub fn track(mut next: impl FnMut() -> Option<u8>) -> i32 {
+    let (mut track, mut is_negative) = (0_i32, false);
+    while let Some(byte) = next().filter(|&byte| byte != b'\n') {
+        if byte == b'-' {
+            is_negative = true;
+        } else {
+            let digit = i32::from(byte) - i32::from(b'0');
+            track = track.wrapping_mul(10).wrapping_add(digit);
+        }
+    }
+    if is_negative {
+        track.wrapping_neg()
+    } else {
+        track
+    }
+}
+
+/// The messages of a whole demo, without its first line.
+pub fn messages(demo: &[u8]) -> &[u8] {
+    let line = demo.iter().position(|&byte| byte == b'\n');
+    line.map_or(&[], |end| &demo[end + 1..])
+}
+
+/// Reads where the player looks. A number that isn't complete has the end of the one before
+/// it, or zeros.
+pub fn angles(bytes: &[u8]) -> Vec3 {
+    let mut value = [0; 4];
+    let mut rest = bytes;
+    [(); 3].map(|()| {
+        let (bytes, after) = rest.split_at(rest.len().min(4));
+        value[..bytes.len()].copy_from_slice(bytes);
+        rest = after;
+        f32::from_le_bytes(value)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,5 +103,29 @@ mod tests {
         let text = b"\x09\n// this demo contains the point of view of: me\n\0";
         assert_eq!(whose(b"me", &mut message), Some(&text[..]));
         assert_eq!(whose(&[b'a'; 30], &mut message), None);
+    }
+
+    #[test]
+    fn the_music_is_in_the_first_line() {
+        let read = |text: &[u8]| {
+            let mut bytes = text.iter().copied();
+            (track(|| bytes.next()), bytes.count())
+        };
+        assert_eq!(read(b"-1\n99"), (-1, 2));
+        assert_eq!(read(b"12\n"), (12, 0));
+        assert_eq!(read(b"1\r\n"), (10 - 35, 0));
+        assert_eq!(read(b"7-0"), (-70, 0));
+        assert_eq!(read(b"\n\n"), (0, 1));
+        assert_eq!(messages(b"-1\nabc\n"), b"abc\n");
+        assert_eq!(messages(b"-1"), b"");
+    }
+
+    #[test]
+    fn angles_are_read_as_they_were_written() {
+        let expected = [90.0, -45.5, 0.0];
+        let bytes = &header(1, false, expected)[4..];
+        assert_eq!(angles(bytes), expected);
+        assert_eq!(angles(&bytes[..4]), [90.0; 3]);
+        assert_eq!(angles(&[]), [0.0; 3]);
     }
 }

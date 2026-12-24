@@ -1,6 +1,6 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
-// cl_collision.c for what traces can hit, com_game.c for how the engine is built,
+// cl_collision.c for what traces can hit, cl_demo.c for the state of the client, com_game.c for how the engine is built,
 // model_sprite.c for whether it is a server,
 // r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
@@ -245,6 +245,54 @@ typedef struct clientscene_s
 clientscene_t;
 
 const clientscene_t *Bridge_ClientScene(void);
+
+// What the client has besides `cls` for recording and playing demos. The last three are null in
+// builds without videos or menus. Described again in cl_demo.rs.
+typedef struct demoview_s
+{
+	cmd_buf_t *commands;
+	int *state;
+	qbool *restless;
+	const double *realtime;
+	const qbool *server_active;
+	const int *signon;
+	int *protocol;
+	qbool *paused;
+	const vec3_t *viewangles;
+	vec3_t *mviewangles;
+	const double *time;
+	const double *mtime;
+	const qbool *loadcsqc;
+	cvar_t *capturevideo;
+	const cvar_t *capturevideo_stop;
+	void (*togglemenu)(int mode);
+}
+demoview_t;
+
+demoview_t Bridge_Demos(void);
+
+#ifdef CONFIG_VIDEO_CAPTURE
+extern cvar_t cl_capturevideo;
+extern cvar_t cl_capturevideo_demo_stop;
+#endif
+
+demoview_t Bridge_Demos(void)
+{
+	demoview_t view =
+	{
+		cmd_local->cbuf, &host.state, &host.restless, &host.realtime, &sv.active, &cls.signon, (int *)&cls.protocol,
+		&cls.demopaused, &cl.viewangles, cl.mviewangles, &cl.time, cl.mtime, &cl.loadcsqc,
+	};
+
+#ifdef CONFIG_VIDEO_CAPTURE
+	view.capturevideo = &cl_capturevideo;
+	view.capturevideo_stop = &cl_capturevideo_demo_stop;
+#endif
+#ifdef CONFIG_MENU
+	view.togglemenu = MR_ToggleMenu;
+#endif
+	return view;
+}
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {

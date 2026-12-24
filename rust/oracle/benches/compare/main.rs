@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 mod bih;
 mod cap_avi;
 mod cl_collision;
+mod cl_demo;
 mod cl_ents;
 mod cl_ents4;
 mod cl_ents5;
@@ -105,6 +106,7 @@ fn main() {
     bih::run(&bench);
     cap_avi::run(&bench);
     cl_collision::run(&bench);
+    cl_demo::run(&bench);
     cl_ents::run(&bench);
     cl_ents4::run(&bench);
     cl_ents5::run(&bench);

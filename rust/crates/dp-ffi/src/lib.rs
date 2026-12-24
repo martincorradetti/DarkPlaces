@@ -10,6 +10,8 @@ pub mod bih;
 pub mod cap_avi;
 #[cfg(feature = "cl_collision")]
 pub mod cl_collision;
+#[cfg(feature = "cl_demo")]
+pub mod cl_demo;
 #[cfg(feature = "cl_ents")]
 pub mod cl_ents;
 #[cfg(feature = "cl_ents4")]
@@ -50,11 +52,12 @@ pub mod curves;
 pub mod database;
 #[cfg(any(feature = "cl_ents4", feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
-#[cfg(feature = "sv_demo")]
+#[cfg(any(feature = "cl_demo", feature = "sv_demo"))]
 mod demo;
 #[cfg(feature = "dpvsimpledecode")]
 pub mod dpvsimpledecode;
 #[cfg(any(
+    feature = "cl_demo",
     feature = "dpvsimpledecode",
     feature = "palette",
     feature = "sv_save",
@@ -82,6 +85,7 @@ pub mod mdfour;
 pub mod meshqueue;
 #[cfg(any(
     feature = "cl_collision",
+    feature = "cl_demo",
     feature = "cl_ents",
     feature = "cl_ents4",
     feature = "cl_ents5",
@@ -221,7 +225,8 @@ mod engine {
     pub struct Setting {
         flags: c_uint,
         name: *const c_char,
-        string: *const c_char,
+        /// The value as it was entered.
+        pub string: *const c_char,
         description: *const c_char,
         /// The value as a whole number.
         pub integer: c_int,

@@ -2014,6 +2014,56 @@ pub mod taskqueue {
     }
 }
 
+/// `cl_demo.c`, with a client that is the same for all threads. The first byte of a message is
+/// what happens: 1 is a step of joining the game, 2 the end of the demo, 3 makes the time of the
+/// message higher by 1/16 for each of its bytes, 4 is an error, 5 means that a program has to be
+/// loaded, and 6 pauses the demo.
+pub mod cl_demo {
+    use super::*;
+    use dp_ffi::message::Message;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_CL_CutDemo(buf: *mut *mut u8, filesize: *mut i64);
+        pub fn c_CL_Demo_Init();
+        pub fn c_CL_NextDemo();
+        pub fn c_CL_PasteDemo(buf: *mut *mut u8, filesize: *mut i64);
+        pub fn c_CL_ReadDemoMessage();
+        pub fn c_CL_StopPlayback();
+        pub fn c_CL_Stop_f(cmd: *mut c_void);
+        pub fn c_CL_WriteDemoMessage(message: *const Message);
+
+        /// Starts anew with the commands of a version. The message has space for the next one of
+        /// a demo.
+        pub fn oracle_new_client(
+            init: unsafe extern "C" fn(),
+            stop_playback: unsafe extern "C" fn(),
+            stop_recording: unsafe extern "C" fn(*mut c_void),
+            message: *mut u8,
+            size: c_int,
+        );
+        /// One of the commands that were added last.
+        pub fn oracle_known_command(name: *const c_char) -> unsafe extern "C" fn(*mut c_void);
+        /// The time goes on, for real and in the game, and the player looks elsewhere.
+        pub fn oracle_move_client(realtime: f64, time: f64, angles: *const [f32; 3]);
+        /// `cl_autodemo`, `cl_autodemo_delete`, `cl_startdemos` or
+        /// `cl_capturevideo_demo_stop`.
+        pub fn oracle_demo_setting(number: c_int) -> *mut c_void;
+        pub fn oracle_change_setting(setting: *mut c_void, value: c_int);
+        /// Changes `cls.state` and whether there is a server.
+        pub fn oracle_set_connection(state: c_int, server: bool);
+        /// Whether a demo is recorded (1), played (2) or paused (4), and the engine ends (8).
+        pub fn oracle_demo_state() -> c_int;
+        /// Plays a demo for a benchmark that has already run for some time: when it started,
+        /// the frames, and of its seconds the slowest, the sum, the fastest and the number.
+        pub fn oracle_play_timed(realtime: f64, speeds: *const [f64; 6]);
+        /// Prints everything that these functions change.
+        pub fn oracle_print_client();
+        /// Places and constants. Returns how many.
+        pub fn oracle_client_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `sv_demo.c`, for a game from [`sv_save::oracle_new_game`].
 pub mod sv_demo {
     use super::*;

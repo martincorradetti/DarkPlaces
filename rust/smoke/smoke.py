@@ -28,7 +28,7 @@ it plays, and once SDL's disk driver mixes them in a thread and writes them to a
 server that is a part of this script, because the engine can't host one. Both
 kinds load and save games, some of which are damaged or from other engines, and the files
 have to be the same. The client also records a demo while its server records another one,
-and plays both. The client needs a
+and plays both. A picture shows that the view turns as it did. The client needs a
 display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
@@ -1159,9 +1159,13 @@ def run_demos(binary, gamedir, data):
         demos[name] = re.sub(rb"\nServer: [^\n]*", lambda match: b"x" * len(match[0]), demo)
         if not demo.endswith(b"\x02"):
             raise SystemExit(f"{binary}: {name} has no end")
+    width, height, pixels = read_screenshot(gamedir, "turning")
+    if len(set(pixels)) < 50:
+        raise SystemExit(f"{binary}: the demo is nearly blank")
     log = (folder / "benchmark.log").read_text()
     messages.append(log[log.index("| run 1 |"):])
-    return {"messages about demos": messages, "demos": [demos[name] for name in sorted(demos)]}
+    return {"messages about demos": messages, "demos": [demos[name] for name in sorted(demos)],
+            "pictures of a demo": pixels}
 
 
 def describe_sounds(a, b):
@@ -1239,8 +1243,9 @@ defer 2 pausedemo
 defer 2.5 pausedemo
 defer 4 "record late; stop; stop; disconnect"
 defer 4.5 "record second.dem nowhere; stop; playdemo missing; playdemo folder/whole"
-defer 5.5 pausedemo
-defer 6 "pausedemo; -left"
+defer 5.8 "screenshot turning.tga"
+defer 6 pausedemo
+defer 6.4 "pausedemo; -left"
 defer 7 "stopdemo; stopdemo; timedemo folder/whole"
 defer 12 "startdemos folder/whole auto_flooded_1_local-2"
 defer 12.1 demos

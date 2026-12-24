@@ -12,5 +12,6 @@ pub mod protocol;
 pub mod quakeworld;
 pub mod shared;
 pub mod stats;
+pub mod timedemo;
 pub mod update;
 pub mod update5;

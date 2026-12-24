@@ -23,7 +23,6 @@ OBJ_COMMON= \
 	crypto.o \
 	cd_shared.o \
 	cl_cmd.o \
-	cl_demo.o \
 	cl_input.o \
 	cl_main.o \
 	cl_parse.o \

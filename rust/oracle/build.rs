@@ -23,6 +23,23 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "cl_demo.c",
+        &[
+            "CL_CutDemo",
+            "CL_Demo_Init",
+            "CL_NextDemo",
+            "CL_PasteDemo",
+            "CL_PlayDemo",
+            "CL_PlayDemo_f",
+            "CL_ReadDemoMessage",
+            "CL_Record_f",
+            "CL_StopPlayback",
+            "CL_Stop_f",
+            "CL_TimeDemo_f",
+            "CL_WriteDemoMessage",
+        ],
+    ),
+    (
         "cl_ents.c",
         &[
             "EntityState_ReadExtendBits",
@@ -731,6 +748,7 @@ fn main() {
         .flag("-D__KERNEL_STRICT_NAMES")
         // As in the client, which is the only one that these matter for.
         .flag("-DCONFIG_VIDEO_CAPTURE")
+        .flag("-DCONFIG_MENU")
         .flag("-DUSEXMP")
         .warnings(false);
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {

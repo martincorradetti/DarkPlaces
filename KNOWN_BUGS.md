@@ -95,6 +95,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [119](#119) | Points as missiles | `cl_collision.c` | Monsters can be missed | By reading | Same as C |
 | [120](#120) | Entities without a size | `cl_collision.c` | Only boxes hit them | By reading | Same as C |
 | [121](#121) | `solid` between 4 and 5 | `cl_collision.c` | Not marked as a part of the map | By reading | Same as C |
+| [125](#125) | `record` with a map and a track | `cl_demo.c` | It says the wrong track | By reading | Same as C |
+| [126](#126) | `record` twice without a connection | `cl_demo.c` | The first file stays open | By reading | Same as C |
+| [127](#127) | Median of `timedemo` | `cl_demo.c` | Wrong with negative numbers | By reading | Same as C |
+| [128](#128) | `timedemo` with a missing file | `cl_demo.c` | The console closes anyway | By reading | Same as C |
 
 ## 1
 
@@ -866,6 +870,42 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `cl_collision.c`. One place cuts off the fraction, so an entity with 4.5 is traced with its model, but another one compares the number itself, so a hit doesn't count as one of the map.
 - **Reproduce:** needs a program with such a number. Not tried.
 - **Solution:** cut off the fraction in both places.
+- **In Rust:** the same as in C.
+
+## 125
+
+**`record` prints the wrong CD track**
+
+- **Location:** `cl_demo.c`, `CL_Record_f`. "Forcing CD track to" prints `cls.forcetrack`, which still has the value from before, instead of `track`.
+- **Reproduce:** `record x map 5`.
+- **Solution:** print `track`.
+- **In Rust:** the same as in C.
+
+## 126
+
+**`record` doesn't close a demo that is already waiting**
+
+- **Location:** `cl_demo.c`, `CL_Record_f`. It only checks whether the client is connected, not whether a demo is already being recorded, and overwrites `cls.demofile`.
+- **Reproduce:** `record a; record b` without a connection. Not tried.
+- **Solution:** call `CL_Stop_f` first.
+- **In Rust:** the same as in C.
+
+## 127
+
+**The median of the number of frames is sorted as another type**
+
+- **Location:** `cl_demo.c`, `CL_FinishTimeDemo`. `DO_MED(frames)` sorts numbers of type `int` with a function that compares them as `double`. On common computers, only negative numbers are sorted wrongly.
+- **Reproduce:** `-benchmark` with several runs, of which some end before the frames are counted. Not tried.
+- **Solution:** a function that compares `int`.
+- **In Rust:** the same as in C.
+
+## 128
+
+**`timedemo` with a file that doesn't exist changes the state**
+
+- **Location:** `cl_demo.c`, `CL_TimeDemo_f`. It hides the console and sets `cls.timedemo` even if the demo couldn't be opened.
+- **Reproduce:** `timedemo missing`. Not tried.
+- **Solution:** `CL_PlayDemo` returns whether it could open the demo, and `CL_TimeDemo_f` returns if not.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

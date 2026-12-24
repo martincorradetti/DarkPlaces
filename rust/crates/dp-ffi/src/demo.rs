@@ -1,7 +1,6 @@
 //! Demo files, for the modules that record them.
 
 use core::ffi::{CStr, c_char, c_int, c_void};
-use core::ptr;
 
 use dp_net::demo;
 
@@ -14,7 +13,7 @@ unsafe extern "C" {
     fn FS_OpenRealFile(path: *const c_char, mode: *const c_char, quiet: bool) -> *mut c_void;
     fn FS_Printf(file: *mut c_void, format: *const c_char, ...) -> c_int;
     /// Returns how much was written.
-    fn FS_Write(file: *mut c_void, data: *const c_void, size: usize) -> i64;
+    pub(crate) fn FS_Write(file: *mut c_void, data: *const c_void, size: usize) -> i64;
     /// Adds an extension to a name that has none.
     fn FS_DefaultExtension(path: *mut c_char, extension: *const c_char, size: usize);
     /// Deletes the file when it is closed.
@@ -41,6 +40,16 @@ pub(crate) unsafe fn file_name<const SIZE: usize>(
     path
 }
 
+/// Creates a file. Returns null if that doesn't work.
+///
+/// # Safety
+///
+/// `path` must be a C string.
+pub(crate) unsafe fn open(path: *const c_char) -> *mut c_void {
+    // SAFETY: the caller guarantees this.
+    unsafe { FS_OpenRealFile(path, c"wb".as_ptr(), false) }
+}
+
 /// Creates a demo. Returns null and prints a message if that doesn't work.
 ///
 /// # Safety
@@ -48,11 +57,10 @@ pub(crate) unsafe fn file_name<const SIZE: usize>(
 /// `path` must be a C string.
 pub(crate) unsafe fn create(path: *const c_char) -> *mut c_void {
     // SAFETY: the caller guarantees this.
-    let file = unsafe { FS_OpenRealFile(path, c"wb".as_ptr(), false) };
+    let file = unsafe { open(path) };
     if file.is_null() {
         // SAFETY: a C string.
         unsafe { engine::Con_Print(c"^1ERROR: couldn't open.\n".as_ptr()) };
-        return ptr::null_mut();
     }
     file
 }
