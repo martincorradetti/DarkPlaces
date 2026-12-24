@@ -1,6 +1,7 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
-// com_game.c for how the engine is built, model_sprite.c for whether it is a server,
+// cl_collision.c for what traces can hit, com_game.c for how the engine is built,
+// model_sprite.c for whether it is a server,
 // r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
 
@@ -218,9 +219,49 @@ void Bridge_JoinGame(void);
 void Bridge_UpdateAutoCvars(prvm_prog_t *prog);
 void Bridge_CloseSavedGame(qfile_t *file);
 
+// Where the client keeps what its traces can hit. Described again in cl_collision.rs.
+typedef struct clientscene_s
+{
+	prvm_prog_t *prog;
+	world_t *world;
+	model_t **worldmodel;
+	model_t **models;
+	model_t **csqc_models;
+	entity_t **entities;
+	size_t stride;
+	size_t render;
+	const int *num_entities;
+	const int *max_entities;
+	unsigned char **active;
+	int **brushmodels;
+	const int *num_brushmodels;
+	scoreboard_t **scores;
+	size_t score_stride;
+	const int *maxclients;
+	const int *playerentity;
+	const vec_t *playermins;
+	const vec_t *playermaxs;
+}
+clientscene_t;
+
+const clientscene_t *Bridge_ClientScene(void);
+
 prvm_prog_t *Bridge_ClientProgram(void)
 {
 	return CLVM_prog;
+}
+
+const clientscene_t *Bridge_ClientScene(void)
+{
+	static const clientscene_t scene =
+	{
+		CLVM_prog, &cl.world, &cl.worldmodel, cl.model_precache, cl.csqc_model_precache,
+		&cl.entities, sizeof(entity_t), offsetof(entity_t, render), &cl.num_entities, &cl.max_entities,
+		&cl.entities_active, &cl.brushmodel_entities, &cl.num_brushmodel_entities,
+		&cl.scores, sizeof(scoreboard_t), &cl.maxclients, &cl.playerentity, cl.playerstandmins, cl.playerstandmaxs,
+	};
+
+	return &scene;
 }
 
 // Whether traces in the world of the client or the server only know a few sizes of boxes,

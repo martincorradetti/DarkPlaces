@@ -10,6 +10,7 @@
 #include "meshqueue.h"
 #include "snd_main.h"
 #include "cl_video.h"
+#include "difftest.h"
 #include <ctype.h>
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
@@ -956,7 +957,7 @@ extern cvar_t collision_extendmovelength; // of the original collision.c
 extern cvar_t replaced_extendmovelength __asm__("collision_extendmovelength"); // of its replacement
 static struct { unsigned int seed; unsigned int links; int surprises; qbool quiet; qbool worldonly; } landscape;
 
-#define WALKER_FIELDS 19
+#define WALKER_FIELDS 21
 #define WALKER_SELF 40
 
 static void walk_error(const char *format, ...)
@@ -1001,6 +1002,8 @@ prvm_prog_t *oracle_walkers(int count, prvm_vec_t *fields, prvm_vec_t *globals)
 	prog->fieldoffsets.origin = 14;
 	prog->fieldoffsets.yaw_speed = 17;
 	prog->fieldoffsets.movetype = 18;
+	prog->fieldoffsets.owner = 19;
+	prog->fieldoffsets.clipgroup = 20;
 	for (i = 0; i < count; i++)
 	{
 		edicts[i].priv.server = priv + i;
@@ -1107,17 +1110,20 @@ int SV_PointSuperContents(const vec3_t point)
 	return p[2] < 40 && landscape_cell(p) & 32 ? liquids[landscape_cell(p) >> 6 & 3] : 0;
 }
 
-trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
+static void landscape_print(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, int entity, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
+{
+	Con_Printf("trace %a %a %a, %a %a %a, %a %a %a, %a %a %a, %i %i %x %i %i %a\n",
+		start[0], start[1], start[2], mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], end[0], end[1], end[2],
+		type, entity, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+}
+
+static trace_t landscape_trace(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type)
 {
 	static const float normals[4] = {1, 0.75f, 0.5f, 0.25f};
 	trace_t trace;
 	double from[3], to[3], ground;
 	unsigned int cell;
 
-	if (!landscape.quiet)
-		Con_Printf("trace %a %a %a, %a %a %a, %a %a %a, %a %a %a, %i %i %x %i %i %a\n",
-			start[0], start[1], start[2], mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], end[0], end[1], end[2],
-			type, (int)(passedict - SVVM_prog->edicts), hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 	landscape.worldonly = type == MOVE_WORLDONLY;
 	VectorCopy(start, from);
 	VectorCopy(end, to);
@@ -1155,6 +1161,13 @@ trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, co
 		trace.ent = SVVM_prog->edicts + (landscape_cell(to) >> 10) % SVVM_prog->num_edicts;
 	}
 	return trace;
+}
+
+trace_t SV_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
+{
+	if (!landscape.quiet)
+		landscape_print(start, mins, maxs, end, type, passedict - SVVM_prog->edicts, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+	return landscape_trace(start, mins, maxs, end, type);
 }
 
 trace_t SV_TraceLine(const vec3_t start, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
@@ -1231,21 +1244,110 @@ cvar_t sv_gameplayfix_nudgeoutofsolid_separation;
 cvar_t cl_gameplayfix_nudgeoutofsolid_separation;
 static model_t stuck_worlds[2];
 
+// The world of the client is the landscape, too.
 void Mod_CollisionBIH_TraceBox(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t boxmins, const vec3_t boxmaxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
 {
-	abort(); // only its address is used
+	*trace = landscape_trace(start, boxmins, boxmaxs, end, MOVE_NOMONSTERS);
+}
+
+// Does the same, but isn't known for being exact.
+static void hulls_trace_box(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t boxmins, const vec3_t boxmaxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	*trace = landscape_trace(start, boxmins, boxmaxs, end, MOVE_NOMONSTERS);
+}
+
+static void landscape_trace_line(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	*trace = landscape_trace(start, vec3_origin, vec3_origin, end, MOVE_NOMONSTERS);
+}
+
+static void landscape_trace_point(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	*trace = landscape_trace(start, vec3_origin, vec3_origin, start, MOVE_NOMONSTERS);
+}
+
+// Things of the client that are everywhere. A door prints when something is traced against
+// it, and what hits the player is stuck.
+static void touch_door(void);
+
+static void everywhere_trace_box(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t boxmins, const vec3_t boxmaxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	touch_door();
+}
+
+static void everywhere_trace_line(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	touch_door();
+}
+
+static void everywhere_trace_point(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	touch_door();
+}
+
+static model_t door = {.TraceBox = everywhere_trace_box, .TraceLine = everywhere_trace_line, .TracePoint = everywhere_trace_point};
+static scoreboard_t scores[MAX_SCOREBOARD];
+static int map_models[256];
+
+static void things_everywhere(qbool exist)
+{
+	free(cl.entities);
+	free(cl.entities_active);
+	cl.entities = calloc(3, sizeof(entity_t));
+	cl.entities_active = calloc(MAX_EDICTS, 1);
+	cl.max_entities = cl.num_entities = 3;
+	cl.scores = scores;
+	cl.brushmodel_entities = map_models;
+	cl.playerentity = 0;
+	cl.num_brushmodel_entities = cl.maxclients = exist;
+	if (!exist)
+		return;
+	memcpy(scores[0].name, "player", 7);
+	cl.entities_active[1] = true;
+	map_models[0] = 2;
+	cl.entities[1].render.matrix = cl.entities[2].render.matrix = cl.entities[2].render.inversematrix = identitymatrix;
+	cl.entities[2].render.model = &door;
+	VectorSet(cl.playerstandmins, -1e9f, -1e9f, -1e9f);
+	VectorSet(cl.playerstandmaxs, 1e9f, 1e9f, 1e9f);
+	VectorCopy(cl.playerstandmins, cl.entities[2].render.mins);
+	VectorCopy(cl.playerstandmaxs, cl.entities[2].render.maxs);
+	CLVM_prog->num_edicts = max(CLVM_prog->num_edicts, 1);
+	World_SetSize(&cl.world, "everywhere", cl.playerstandmins, cl.playerstandmaxs, CLVM_prog); // to count searches
+}
+
+difftest_t difftest;
+static model_t blast_world;
+static void blast_options(int type, qbool ignored, float extend, int startsupercontents);
+static unsigned int searches; // in the client's world, up to the last trace
+
+void Difftest_WriteTrace(difftest_side_t side, const trace_t *trace, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend)
+{
+	if (side != DIFFTEST_CLIENT)
+		abort();
+	if (cl.worldmodel == &blast_world)
+	{
+		blast_options(type, passedict != NULL, extend, trace->startsupercontents);
+		return;
+	}
+	landscape_print(start, mins, maxs, end, type, passedict ? passedict - CLVM_prog->edicts : -1, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
+	Con_Printf("client: %a in %x, %i searches\n", trace->fraction, trace->startsupercontents, (int)(cl.world.areagrid_stats_calls - searches));
+	searches = cl.world.areagrid_stats_calls;
 }
 
 // The worlds of the server and the client: 0 for none, 1 for one with exact traces, 2 with hulls.
 void oracle_stuck_worlds(int server, int client, int clipnodes, float server_separation, float client_separation)
 {
 	stuck_worlds[0].TraceBox = server == 1 ? Mod_CollisionBIH_TraceBox : NULL;
-	stuck_worlds[1].TraceBox = client == 1 ? Mod_CollisionBIH_TraceBox : NULL;
+	stuck_worlds[1].TraceBox = client == 1 ? Mod_CollisionBIH_TraceBox : hulls_trace_box;
+	stuck_worlds[1].TraceLine = landscape_trace_line;
+	stuck_worlds[1].TracePoint = landscape_trace_point;
 	stuck_worlds[0].brushq1.numclipnodes = clipnodes;
 	sv.worldmodel = server ? &stuck_worlds[0] : NULL;
 	cl.worldmodel = client ? &stuck_worlds[1] : NULL;
 	sv_gameplayfix_nudgeoutofsolid_separation.value = server_separation;
 	cl_gameplayfix_nudgeoutofsolid_separation.value = client_separation;
+	difftest.state = !landscape.quiet;
+	things_everywhere(!landscape.quiet);
 }
 
 // Gives the program of the server to another one, too, and returns that.
@@ -1254,13 +1356,6 @@ prvm_prog_t *oracle_share_program(int number)
 	prvm_prog_list[number] = *SVVM_prog;
 	prvm_prog_list[number].name = "menu";
 	return &prvm_prog_list[number];
-}
-
-trace_t CL_TraceBox(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend, qbool hitnetworkbrushmodels, qbool hitnetworkplayers, int *hitnetworkentity, qbool hitcsqcentities)
-{
-	if (!landscape.quiet)
-		Con_Printf("client %i %i %i %i\n", hitnetworkbrushmodels, hitnetworkplayers, hitnetworkentity != NULL, hitcsqcentities);
-	return SV_TraceBox(start, mins, maxs, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 }
 
 void Sys_Error(const char *error, ...)
@@ -1689,14 +1784,17 @@ void oracle_players(int maxclients)
 
 // For cl_ents5.c: the skeletons of the client.
 
-static qbool always_a_model;
-
-// Sets the time, and whether every number has a model.
+// Sets the time, and whether every number except 0 has a model.
 void oracle_view_skeletons(double time, qbool always)
 {
+	int i;
+
 	cl.time = time;
 	cls.levelmempool = (mempool_t *)&pools[1];
-	always_a_model = always;
+	if (cl.model_precache[1] && cl.model_precache[5] == (always ? animated_models : NULL))
+		return;
+	for (i = 1; i < MAX_MODELS; i++)
+		cl.model_precache[i] = i % 5 ? &animated_models[i % 5 - 1] : always ? &animated_models[0] : NULL;
 }
 
 unsigned int oracle_move_sequence(void)
@@ -1742,13 +1840,6 @@ entityframe4_database_t *oracle_take_history4(void)
 entityframe4_database_t *oracle_history4(void)
 {
 	return cl.entitydatabase4;
-}
-
-model_t *CL_GetModelByIndex(int modelindex)
-{
-	unsigned int i = (unsigned int)modelindex % 5;
-
-	return i ? &animated_models[i - 1] : always_a_model ? &animated_models[0] : NULL;
 }
 
 void CL_NewFrameReceived(int num)
@@ -2319,6 +2410,9 @@ void oracle_set_walls(const float (*walls)[4], int count, int patience, float ex
 	}
 	blast.count = count;
 	blast.patience = patience;
+	cl.worldmodel = &blast_world;
+	difftest.state = true;
+	things_everywhere(true);
 	collision_extendmovelength.value = replaced_extendmovelength.value = extend;
 }
 
@@ -2352,36 +2446,64 @@ void oracle_print_traces(void)
 	blast_traces.count = blast_traces.hash = 0;
 }
 
-trace_t CL_TraceLine(const vec3_t start, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend, qbool hitnetworkbrushmodels, qbool hitnetworkplayers, int *hitnetworkentity, qbool hitcsqcentities, qbool hitsurfaces)
+static void touch_door(void)
 {
-	trace_t trace;
-	int i, options[] = {type, passedict != NULL, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, hitnetworkbrushmodels, hitnetworkplayers, hitnetworkentity != NULL, hitcsqcentities, hitsurfaces};
+	if (cl.worldmodel == &blast_world)
+		blast_traces.hash = blast_traces.hash * 31 + 1;
+	else
+		Con_Printf("door\n");
+}
+
+// What a trace asked for that its world doesn't get.
+static void blast_options(int type, qbool ignored, float extend, int startsupercontents)
+{
+	int options[] = {type, ignored, startsupercontents, cl.world.areagrid_stats_calls - searches};
+
+	blast_traces.hash = hash_floats(blast_traces.hash, &extend, 1);
+	blast_traces.hash = (blast_traces.hash * 31) ^ hash_bytes(options, sizeof(options));
+	searches = cl.world.areagrid_stats_calls;
+}
+
+static void blast_trace(trace_t *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, qbool surfaces)
+{
+	int i, options[] = {hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, surfaces};
 	double from, to;
 
 	blast_traces.count++;
 	blast_traces.hash = hash_floats(blast_traces.hash, start, 3);
 	blast_traces.hash = hash_floats(blast_traces.hash, end, 3);
-	blast_traces.hash = hash_floats(blast_traces.hash, &extend, 1);
 	blast_traces.hash = (blast_traces.hash * 31) ^ hash_bytes(options, sizeof(options));
 	if (blast.patience && !--blast.patience)
 		Host_Error("abandoned");
-	memset(&trace, 0, sizeof(trace));
-	trace.fraction = 1;
 	for (i = 0;i < blast.count;i++)
 	{
 		const plane_t *wall = blast.walls + i;
 		from = DotProduct(start, wall->normal) - wall->dist;
 		to = DotProduct(end, wall->normal) - wall->dist;
-		if (from >= 0 && to < 0 && from / (from - to) < trace.fraction)
+		if (from >= 0 && to < 0 && from / (from - to) < trace->fraction)
 		{
-			trace.fraction = from / (from - to);
-			trace.plane = *wall;
+			trace->fraction = from / (from - to);
+			trace->plane = *wall;
 		}
 	}
-	for (i = 0;i < 3;i++)
-		trace.endpos[i] = start[i] + trace.fraction * ((double)end[i] - start[i]);
-	return trace;
 }
+
+static void blast_trace_line(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	blast_trace(trace, start, end, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, false);
+}
+
+static void blast_trace_surfaces(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	blast_trace(trace, start, end, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, true);
+}
+
+static void blast_trace_point(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	blast_trace(trace, start, start, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, false);
+}
+
+static model_t blast_world = {.TraceLine = blast_trace_line, .TraceLineAgainstSurfaces = blast_trace_surfaces, .TracePoint = blast_trace_point};
 
 rtexturepool_t *R_AllocTexturePool(void)
 {
@@ -3698,6 +3820,282 @@ size_t oracle_recording_layout(size_t *out)
 		offsetof(recording_t, videofile), offsetof(recording_t, writeendvideo), offsetof(recording_t, writevideoframe),
 		offsetof(recording_t, writesoundframe), offsetof(recording_t, formatspecific),
 		sizeof(capturevideoformat_t), sizeof(portable_sampleframe_t), PAINTBUFFER_SIZE, CAPTUREVIDEOFORMAT_AVI_I420,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(*layout);
+}
+
+// For cl_collision.c: models that are boxes, and a client's scene with them.
+
+cvar_t sv_debugmove;
+cvar_t chase_active;
+cvar_t cl_areagrid_link_SOLID_NOT;
+
+#define BRICKS 16
+#define BRICK_FIELDS 27
+#define SCENE_ENTITIES 64
+
+typedef struct brickinfo_s
+{
+	vec3_t bounds[3][2]; // usual, turned around the vertical axis, turned in any way
+	int contents;
+	int functions; // bits for which exist
+}
+brickinfo_t;
+
+typedef struct sceneinfo_s
+{
+	int world; // the number of a model, or -1
+	int numthings, numbodies, maxclients, playerentity, gamemode, debugmove, chase, linkall, patience;
+	qbool quiet;
+	vec3_t playermins, playermaxs;
+}
+sceneinfo_t;
+
+// An entity of the server. The first ones are the players.
+typedef struct thinginfo_s
+{
+	int model; // or -1
+	vec3_t origin, angles;
+	float alpha;
+	int effects, flags, wanted, frame, points;
+	qbool active, map, named;
+}
+thinginfo_t;
+
+// What the program of the client doesn't know about its entities.
+typedef struct bodyinfo_s
+{
+	int frame;
+	float weight;
+	int bones;
+	qbool free;
+}
+bodyinfo_t;
+
+static struct { model_t models[BRICKS]; int contents[BRICKS]; int patience; qbool quiet; prvm_edict_t edicts[SCENE_ENTITIES]; edict_engineprivate_t priv[SCENE_ENTITIES]; skeleton_t skeletons[SCENE_ENTITIES]; } bricks;
+
+static void brick_print(const char *what, const model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton)
+{
+	if (!bricks.quiet)
+		Con_Printf("%s %i, frame %i %a, bones %i", what, (int)(model - bricks.models),
+			frameblend ? frameblend[0].subframe : -1, frameblend ? frameblend[0].lerp : 0,
+			skeleton ? (int)(size_t)skeleton->relativetransforms : -1);
+}
+
+static void brick_trace(const char *what, model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, trace_t *trace, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	brick_print(what, model, frameblend, skeleton);
+	if (!bricks.quiet)
+		Con_Printf(": %a %a %a, %a %a %a, %a %a %a, %a %a %a, %x %x %x\n",
+			start[0], start[1], start[2], mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2], end[0], end[1], end[2],
+			hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask);
+	if (bricks.patience && !--bricks.patience)
+		Host_Error("abandoned");
+	Collision_ClipTrace_Box(trace, model->normalmins, model->normalmaxs, start, mins, maxs, end,
+		hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, bricks.contents[model - bricks.models], 0, NULL);
+}
+
+static void brick_trace_box(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t boxmins, const vec3_t boxmaxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	brick_trace("box", model, frameblend, skeleton, trace, start, boxmins, boxmaxs, end, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask);
+}
+
+static void brick_trace_line(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	brick_trace("line", model, frameblend, skeleton, trace, start, vec3_origin, vec3_origin, end, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask);
+}
+
+static void brick_trace_surfaces(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	brick_trace("surfaces", model, frameblend, skeleton, trace, start, vec3_origin, vec3_origin, end, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask);
+}
+
+static void brick_trace_point(model_t *model, const struct frameblend_s *frameblend, const struct skeleton_s *skeleton, struct trace_s *trace, const vec3_t start, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
+{
+	brick_trace("point", model, frameblend, skeleton, trace, start, vec3_origin, vec3_origin, start, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask);
+}
+
+static void brick_round_up(model_t *model, const vec3_t inmins, const vec3_t inmaxs, vec3_t outmins, vec3_t outmaxs)
+{
+	int i;
+
+	brick_print("round up", model, NULL, NULL);
+	for (i = 0;i < 3;i++)
+	{
+		outmins[i] = inmins[i] < -8 ? -32 : -4;
+		outmaxs[i] = inmaxs[i] > 8 ? 32 : 4;
+	}
+}
+
+static void brick_find_place(model_t *model, const vec3_t in, vec3_t out, vec_t radius)
+{
+	brick_print("find", model, NULL, NULL);
+	VectorSet(out, in[1] + radius, in[2], in[0]);
+}
+
+void oracle_scene_models(const brickinfo_t *info, int count)
+{
+	int i;
+	model_t *model;
+
+	memset(cl.model_precache, 0, sizeof(cl.model_precache));
+	memset(cl.csqc_model_precache, 0, sizeof(cl.csqc_model_precache));
+	memset(bricks.models, 0, sizeof(bricks.models));
+	for (i = 0;i < count;i++)
+	{
+		model = &bricks.models[i];
+		VectorCopy(info[i].bounds[0][0], model->normalmins);
+		VectorCopy(info[i].bounds[0][1], model->normalmaxs);
+		VectorCopy(info[i].bounds[1][0], model->yawmins);
+		VectorCopy(info[i].bounds[1][1], model->yawmaxs);
+		VectorCopy(info[i].bounds[2][0], model->rotatedmins);
+		VectorCopy(info[i].bounds[2][1], model->rotatedmaxs);
+		bricks.contents[i] = info[i].contents;
+		model->TraceBox = info[i].functions & 1 ? brick_trace_box : NULL;
+		model->TraceLine = info[i].functions & 2 ? brick_trace_line : NULL;
+		model->TraceLineAgainstSurfaces = info[i].functions & 4 ? brick_trace_surfaces : NULL;
+		model->TracePoint = info[i].functions & 8 ? brick_trace_point : NULL;
+		model->brush.RoundUpToHullSize = info[i].functions & 16 ? brick_round_up : NULL;
+		model->brush.FindNonSolidLocation = info[i].functions & 32 ? brick_find_place : NULL;
+		cl.model_precache[i + 1] = model;
+		cl.csqc_model_precache[count - 1 - i] = model;
+	}
+	cl.model_precache[MAX_MODELS - 1] = cl.csqc_model_precache[MAX_MODELS - 1] = bricks.models;
+}
+
+// `fields` has the fields of each entity of the program. No entity is in the world afterwards.
+prvm_prog_t *oracle_scene(const sceneinfo_t *info, const thinginfo_t *things, const bodyinfo_t *bodies, prvm_vec_t *fields)
+{
+	static const vec3_t worldmins = {-1024, -1024, -1024}, worldmaxs = {1024, 1024, 1024};
+	prvm_prog_t *prog = CLVM_prog;
+	entity_render_t *render;
+	int i;
+
+	things_everywhere(false);
+	free(cl.entities);
+	cl.entities = calloc(info->numthings, sizeof(entity_t));
+	cl.max_entities = cl.num_entities = info->numthings;
+	for (i = 0;i < info->numthings;i++)
+	{
+		render = &cl.entities[i].render;
+		Matrix4x4_CreateFromQuakeEntity(&render->matrix, things[i].origin[0], things[i].origin[1], things[i].origin[2],
+			things[i].angles[0], things[i].angles[1], things[i].angles[2], 1);
+		Matrix4x4_Invert_Simple(&render->inversematrix, &render->matrix);
+		render->model = things[i].model >= 0 ? &bricks.models[things[i].model] : NULL;
+		if (render->model)
+		{
+			VectorAdd(things[i].origin, render->model->rotatedmins, render->mins);
+			VectorAdd(things[i].origin, render->model->rotatedmaxs, render->maxs);
+		}
+		render->alpha = things[i].alpha;
+		render->effects = things[i].effects;
+		render->flags = things[i].flags;
+		render->frameblend[0].subframe = things[i].frame;
+		render->frameblend[0].lerp = 1;
+		if (things[i].frame & 1)
+		{
+			render->skeleton = &bricks.skeletons[i];
+			render->skeleton->relativetransforms = (matrix4x4_t *)(size_t)(1000 + i);
+		}
+		cl.entities[i].state_current.effects = things[i].wanted;
+		cl.entities_active[i] = things[i].active;
+		if (things[i].map)
+			cl.brushmodel_entities[cl.num_brushmodel_entities++] = i;
+		if (i > 0 && i <= info->maxclients)
+		{
+			scores[i - 1].frags = things[i].points;
+			scores[i - 1].name[0] = things[i].named ? 'x' : 0;
+		}
+	}
+	cl.maxclients = info->maxclients;
+	cl.playerentity = info->playerentity;
+	VectorCopy(info->playermins, cl.playerstandmins);
+	VectorCopy(info->playermaxs, cl.playerstandmaxs);
+	cl.worldmodel = info->world >= 0 ? &bricks.models[info->world] : NULL;
+	original_mode = replaced_mode = info->gamemode;
+	sv_debugmove.integer = info->debugmove;
+	chase_active.integer = info->chase;
+	cl_areagrid_link_SOLID_NOT.integer = info->linkall;
+	bricks.patience = info->patience;
+	bricks.quiet = info->quiet;
+	difftest.state = !info->quiet;
+
+	memset(prog, 0, sizeof(*prog));
+	memset(&prog->fieldoffsets, 0xff, sizeof(prog->fieldoffsets));
+	memset(bricks.edicts, 0, sizeof(bricks.edicts));
+	memset(bricks.priv, 0, sizeof(bricks.priv));
+	prog->num_edicts = prog->max_edicts = info->numbodies;
+	prog->edicts = bricks.edicts;
+	prog->edictprivate = bricks.priv;
+	prog->edictsfields.fp = fields;
+	prog->fieldoffsets.solid = 0;
+	prog->fieldoffsets.mins = 1;
+	prog->fieldoffsets.maxs = 4;
+	prog->fieldoffsets.origin = 7;
+	prog->fieldoffsets.angles = 10;
+	prog->fieldoffsets.avelocity = 13;
+	prog->fieldoffsets.flags = 16;
+	prog->fieldoffsets.owner = 17;
+	prog->fieldoffsets.clipgroup = 18;
+	prog->fieldoffsets.modelindex = 19;
+	prog->fieldoffsets.dphitcontentsmask = 20;
+	prog->fieldoffsets.absmin = 21;
+	prog->fieldoffsets.absmax = 24;
+	for (i = 0;i < info->numbodies;i++)
+	{
+		bricks.edicts[i].priv.server = &bricks.priv[i];
+		bricks.edicts[i].fields.fp = fields + i * BRICK_FIELDS;
+		bricks.edicts[i].free = bodies[i].free;
+		bricks.priv[i].frameblend[0].subframe = bodies[i].frame;
+		bricks.priv[i].frameblend[0].lerp = bodies[i].weight;
+		bricks.priv[i].skeleton.relativetransforms = (matrix4x4_t *)(size_t)bodies[i].bones;
+	}
+	sv_areagrid_mingridsize.value = 128;
+	World_SetSize(&cl.world, "scene", worldmins, worldmaxs, prog);
+	return prog;
+}
+
+// After how many traces against models the frame is abandoned, or 0 for never.
+void oracle_scene_patience(int patience)
+{
+	searches = cl.world.areagrid_stats_calls;
+	bricks.patience = patience;
+}
+
+// The number of a model in the scene, or -1.
+int oracle_scene_model(const model_t *model)
+{
+	return model ? model - bricks.models : -1;
+}
+
+entity_render_t *oracle_scene_thing(int number)
+{
+	return &cl.entities[number].render;
+}
+
+size_t oracle_scene_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(entity_render_t, matrix), offsetof(entity_render_t, inversematrix), offsetof(entity_render_t, alpha),
+		offsetof(entity_render_t, model), offsetof(entity_render_t, effects), offsetof(entity_render_t, flags),
+		offsetof(entity_render_t, mins), offsetof(entity_render_t, maxs), offsetof(entity_render_t, frameblend), offsetof(entity_render_t, skeleton),
+		offsetof(scoreboard_t, name), offsetof(scoreboard_t, frags),
+		sizeof(frameblend_t), offsetof(edict_engineprivate_t, frameblend), offsetof(edict_engineprivate_t, skeleton),
+		offsetof(model_t, brush.FindNonSolidLocation), offsetof(model_t, brush.RoundUpToHullSize),
+		offsetof(model_t, normalmins), offsetof(model_t, yawmins), offsetof(model_t, rotatedmins),
+		offsetof(model_t, TraceBox), offsetof(model_t, TraceLine),
+		offsetof(prvm_prog_t, fieldoffsets.absmax), offsetof(prvm_prog_t, fieldoffsets.absmin), offsetof(prvm_prog_t, fieldoffsets.avelocity),
+		offsetof(prvm_prog_t, fieldoffsets.clipgroup), offsetof(prvm_prog_t, fieldoffsets.dphitcontentsmask),
+		offsetof(prvm_prog_t, fieldoffsets.modelindex), offsetof(prvm_prog_t, fieldoffsets.owner),
+		sizeof(difftest_t), offsetof(difftest_t, state), sizeof(trace_t),
+		MAX_EDICTS, MAX_MODELS, GAME_NEXUIZ, GAME_VORETOURNAMENT, FL_MONSTER, RENDER_EXTERIORMODEL, EF_ADDITIVE, EF_NODEPTHTEST, EF_SELECTABLE,
+		MOVE_NOMONSTERS, MOVE_MISSILE, MOVE_WORLDONLY, MOVE_HITMODEL,
+		SOLID_TRIGGER, SOLID_BBOX, SOLID_SLIDEBOX, SOLID_BSP, SOLID_CORPSE,
+		SUPERCONTENTS_SOLID, SUPERCONTENTS_BODY, SUPERCONTENTS_CORPSE, SUPERCONTENTS_PLAYERCLIP, SUPERCONTENTS_MONSTERCLIP,
+		DIFFTEST_CLIENT,
 	};
 
 	memcpy(out, layout, sizeof(layout));

@@ -12,5 +12,6 @@ pub mod brush;
 pub mod cache;
 pub mod compile;
 pub mod grid;
+pub mod obstacle;
 pub mod sweep;
 pub mod trace;

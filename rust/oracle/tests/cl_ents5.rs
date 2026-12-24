@@ -19,6 +19,8 @@ use dp_oracle::{Rng, cl_ents5::*, console};
 
 /// How many entities there can be without making space for more.
 const ENTITIES: usize = 256;
+/// `MAX_MODELS`
+const MODELS: u16 = 8192;
 
 fn state(rng: &mut Rng, number: usize) -> EntityState {
     let float = |rng: &mut Rng| match rng.below(3) {
@@ -33,7 +35,7 @@ fn state(rng: &mut Rng, number: usize) -> EntityState {
     state.angles = [(); 3].map(|()| float(rng));
     state.effects = (rng.bits() as i32) >> rng.below(32);
     let short = |rng: &mut Rng| (rng.bits() as u16) >> (rng.below(3) * 6);
-    (state.model, state.frame, state.trail) = (short(rng), short(rng), short(rng));
+    (state.model, state.frame, state.trail) = (short(rng) % MODELS, short(rng), short(rng));
     state.tag_entity = short(rng);
     state.light = [(); 4].map(|()| short(rng));
     let [a, b, c, d, e, f, g, h, ..] = rng.bits().to_le_bytes();
@@ -133,6 +135,8 @@ struct Outcome {
     moves: u32,
     entities: Vec<[Known; 2]>,
     active: Vec<u8>,
+    /// Whether an entity has bones without a model.
+    without_model: bool,
 }
 
 fn known(state: EntityState) -> Known {
@@ -183,6 +187,8 @@ fn read_frame(rust: bool, bytes: &[u8]) -> Outcome {
             active.as_mut_ptr(),
             numbers.as_mut_ptr(),
         );
+        let mut skeletons = states.iter().map(|[_, _, now]| now.skeleton);
+        let without_model = skeletons.any(|[model, bones]| model == 0 && bones != 0);
         let entities = states.into_iter().map(|[_, previous, current]| {
             // The previous bones may be gone, and nothing uses them.
             let previous = EntityState {
@@ -199,6 +205,7 @@ fn read_frame(rust: bool, bytes: &[u8]) -> Outcome {
             moves: oracle_move_sequence(),
             entities: entities.collect(),
             active,
+            without_model,
         }
     }
 }
@@ -211,7 +218,7 @@ fn entities_match() {
     let _lock = CLIENT.lock().unwrap_or_else(PoisonError::into_inner);
     let mut rng = Rng(35);
     let [mut aborted, mut expanded, mut moved, mut with_bones] = [0; 4];
-    let [mut bad, mut printed, mut unknown] = [0; 3];
+    let [mut bad, mut printed, mut unknown, mut skipped] = [0; 4];
     for case in 0..2_500 {
         let wild = rng.below(5) == 0;
         let protocol = [1 + rng.below(4), rng.below(16)][rng.below(8) / 7] as c_int;
@@ -227,7 +234,7 @@ fn entities_match() {
             .collect();
         let time = 50.0 + rng.signed() * 50.0;
 
-        let mut outcomes = [false, true].map(|rust| {
+        let run = |rust: bool| {
             // SAFETY: one thread uses the client, and the states are as many as it says.
             unsafe {
                 let before = oracle_allocations();
@@ -259,10 +266,16 @@ fn entities_match() {
                 assert_eq!(oracle_allocations(), before);
                 list
             }
-        });
-        let [c, rust] = &mut outcomes;
+        };
+        let rust = run(true);
+        if wild && rust.iter().any(|outcome| outcome.without_model) {
+            // Bones are only compared if they have a model.
+            skipped += 1;
+            continue;
+        }
+        let c = run(false);
         assert_eq!(c.len(), rust.len(), "case {case}");
-        for (i, (c, rust)) in c.iter().zip(rust).enumerate() {
+        for (i, (c, rust)) in c.iter().zip(&rust).enumerate() {
             let place = format!("case {case} frame {i}");
             let general = |outcome: &Outcome| {
                 let Outcome { error, printed, .. } = outcome;
@@ -304,4 +317,5 @@ fn entities_match() {
         printed / 1_000,
     ];
     assert!(counts.iter().all(|&count| count > 100), "{counts:?}");
+    assert!(skipped < 100, "{skipped}");
 }

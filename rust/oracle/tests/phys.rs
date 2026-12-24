@@ -165,7 +165,7 @@ fn getting_out_matches() {
     // something solid, and nudging in the second round.
     let mut counts = [[0; 3]; 2];
     let [mut bad_ends, mut second_round, mut refused] = [0; 3];
-    for _ in 0..150_000 {
+    for _ in 0..200_000 {
         let fields = some_fields(&mut rng);
         let setup = some_setup(&mut rng);
         let action = some_action(&mut rng);

@@ -143,11 +143,20 @@ pub struct Program {
 pub enum Field {
     /// The function that sends the entity, for clients with a program of their own.
     SendEntity = 0,
+    /// Its box in the world.
+    AbsMax = 3,
+    AbsMin = 4,
     Angles = 18,
+    /// How fast its angles change.
+    AngularVelocity = 21,
     /// What kind of entity it is.
     ClassName = 46,
+    /// The members of a group don't collide.
+    ClipGroup = 50,
     /// Whether it is dead.
     DeadFlag = 68,
+    /// Which contents stop it, or 0 for the usual ones.
+    HitContents = 74,
     /// The entity that it fights.
     Enemy = 78,
     /// Bits such as whether it stands on the ground.
@@ -162,9 +171,13 @@ pub enum Field {
     /// A text for the player. In the first entity, the name of the map.
     Message = 121,
     Mins = 122,
+    /// The number of its model.
+    ModelIndex = 125,
     /// How it moves.
     MoveType = 128,
     Origin = 139,
+    /// The entity that it belongs to, and doesn't collide with.
+    Owner = 140,
     /// How others collide with the entity.
     Solid = 162,
     Velocity = 182,
@@ -214,6 +227,14 @@ pub struct Link {
 /// `ENTITYGRIDAREAS`: how many cells of the grid an entity can be in.
 pub const ENTITY_CELLS: usize = 16;
 
+/// `frameblend_t`: a frame of a model, and how much it counts.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FramePart {
+    pub frame: c_int,
+    pub weight: f32,
+}
+
 /// `edict_engineprivate_t`, up to the skeleton. Menu programs have less.
 #[repr(C)]
 #[derive(Debug)]
@@ -238,7 +259,8 @@ pub struct Private {
     water_origin: Vec3,
     moved_from: [Vec3; 2],
     blend: [FrameBlend; 4],
-    frames: [[c_int; 2]; 8],
+    /// The frames of its model that are mixed (`frameblend_t`).
+    pub frames: [FramePart; 8],
     /// Addresses of the model and the bones, if QuakeC controls them.
     pub skeleton: [usize; 2],
 }
@@ -265,6 +287,7 @@ impl Program {
     /// # Safety
     ///
     /// `program` must be loaded, and `entity` one of its entities.
+    #[inline(always)]
     unsafe fn place(program: *mut Self, entity: *mut Entity, field: Field) -> Option<*mut f32> {
         // SAFETY: the caller guarantees this, and the engine sets the places of all fields.
         unsafe {

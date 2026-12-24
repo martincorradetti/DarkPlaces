@@ -135,6 +135,14 @@ struct Buffer {
     offset: c_int,
 }
 
+/// How long an array is, and where.
+#[repr(C)]
+#[derive(Debug)]
+struct List {
+    count: c_int,
+    first: *const c_void,
+}
+
 /// The start of `model_brush_t`.
 #[repr(C)]
 #[derive(Debug)]
@@ -152,6 +160,24 @@ pub struct Brush {
     pub visible_leaf_count: c_int,
     pub leaf_count: c_int,
     pub leafs: *const Leaf,
+    /// Numbers and arrays of what leafs refer to, portals and brushes.
+    parts: [List; 6],
+    cluster_count: c_int,
+    cluster_size: c_int,
+    clusters: *const u8,
+    collision_counts: [c_int; 2],
+    collision_mesh: [*const c_void; 2],
+    meshes: [*const c_void; 2],
+    // All functions can be null.
+    contents_functions: [*const c_void; 2],
+    visibility_functions: [*const c_void; 6],
+    light_function: *const c_void,
+    /// Moves a point away from walls.
+    pub find_free_place: Option<FindFreePlace>,
+    find_leaf: *const c_void,
+    ambient_function: *const c_void,
+    /// Only for maps that know a few sizes of boxes.
+    pub round_up_box: Option<RoundUpBox>,
 }
 
 /// `bih_t`
@@ -232,6 +258,17 @@ pub type TracePoint = unsafe extern "C" fn(
     c_int,
     c_int,
     c_int,
+);
+
+/// Has the point, where to write the new one, and how far that has to be from walls.
+pub type FindFreePlace = unsafe extern "C" fn(*mut Model, *const Vec3<f32>, *mut Vec3<f32>, f32);
+/// Has the lowest and highest corner of a box, and where to write those of the next size.
+pub type RoundUpBox = unsafe extern "C" fn(
+    *mut Model,
+    *const Vec3<f32>,
+    *const Vec3<f32>,
+    *mut Vec3<f32>,
+    *mut Vec3<f32>,
 );
 
 /// `texture_t`, a material and what is drawn with it now.

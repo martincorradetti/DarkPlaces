@@ -8,6 +8,8 @@
 pub mod bih;
 #[cfg(feature = "cap_avi")]
 pub mod cap_avi;
+#[cfg(feature = "cl_collision")]
+pub mod cl_collision;
 #[cfg(feature = "cl_ents")]
 pub mod cl_ents;
 #[cfg(feature = "cl_ents4")]
@@ -19,12 +21,14 @@ pub mod cl_ents_nq;
 #[cfg(feature = "cl_ents_qw")]
 pub mod cl_ents_qw;
 #[cfg(any(
+    feature = "cl_collision",
     feature = "cl_ents",
     feature = "cl_ents4",
     feature = "cl_ents5",
     feature = "cl_ents_nq",
     feature = "cl_ents_qw"
 ))]
+#[allow(dead_code, reason = "which ones are used depends on the features")]
 pub mod client;
 #[cfg(feature = "collision")]
 pub mod collision;
@@ -75,6 +79,7 @@ pub mod mdfour;
 #[cfg(feature = "meshqueue")]
 pub mod meshqueue;
 #[cfg(any(
+    feature = "cl_collision",
     feature = "cl_ents",
     feature = "cl_ents4",
     feature = "cl_ents5",
@@ -98,6 +103,7 @@ pub mod mod_skeletal_animatevertices_generic;
 #[cfg(feature = "mod_skeletal_animatevertices_sse")]
 pub mod mod_skeletal_animatevertices_sse;
 #[cfg(any(
+    feature = "cl_collision",
     feature = "cl_ents5",
     feature = "collision",
     feature = "mod_skeletal_animatevertices_generic",
@@ -121,6 +127,7 @@ pub mod polygon;
 #[cfg(feature = "portals")]
 pub mod portals;
 #[cfg(any(
+    feature = "cl_collision",
     feature = "phys",
     feature = "sv_ents",
     feature = "sv_ents4",

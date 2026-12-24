@@ -92,6 +92,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [116](#116) | A full disk while recording | `cap_avi.c` | Noticed too late | Reproduced in a test | Same as C |
 | [117](#117) | An empty recorded video | `cap_avi.c` | It ends with an error | Reproduced in a test | Same as C |
 | [118](#118) | `DP_VIDEO_CAPTURE=disabled` | `snd_main.c` | It doesn't compile | Reproduced | Not migrated |
+| [119](#119) | Points as missiles | `cl_collision.c` | Monsters can be missed | By reading | Same as C |
+| [120](#120) | Entities without a size | `cl_collision.c` | Only boxes hit them | By reading | Same as C |
+| [121](#121) | `solid` between 4 and 5 | `cl_collision.c` | Not marked as a part of the map | By reading | Same as C |
 
 ## 1
 
@@ -837,6 +840,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `make sdl-release DP_VIDEO_CAPTURE=disabled`.
 - **Solution:** put this line into `#ifdef CONFIG_VIDEO_CAPTURE`. With that, both configurations could be built.
 - **In Rust:** not migrated.
+
+## 119
+
+**`CL_TracePoint` can miss monsters for missiles**
+
+- **Location:** `cl_collision.c`, `CL_TracePoint`, line 264. For `MOVE_MISSILE`, monsters count as 15 units larger, but the area in which entities are looked for isn't enlarged, unlike in `CL_TraceLine` and `CL_TraceBox`.
+- **Reproduce:** a client's program that traces from a point to the same point as a missile, near a monster. Compared in a test, not tried in a game.
+- **Solution:** enlarge the area, as for lines.
+- **In Rust:** the same as in C.
+
+## 120
+
+**Lines and boxes treat entities without a size differently**
+
+- **Location:** `cl_collision.c`. `CL_TracePoint` and `CL_TraceLine` leave out entities whose size is 0, `CL_TraceBox` doesn't.
+- **Reproduce:** trace a line and a box against such an entity in a client's program. Not tried.
+- **Solution:** decide for one of the two.
+- **In Rust:** the same as in C.
+
+## 121
+
+**Entities with a `solid` that isn't a whole number**
+
+- **Location:** `cl_collision.c`. One place cuts off the fraction, so an entity with 4.5 is traced with its model, but another one compares the number itself, so a hit doesn't count as one of the map.
+- **Reproduce:** needs a program with such a number. Not tried.
+- **Solution:** cut off the fraction in both places.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

@@ -2151,7 +2151,7 @@ pub mod sv_move {
         );
     }
     /// How many numbers each entity has. The others are the places of some.
-    pub const FIELDS: usize = 19;
+    pub const FIELDS: usize = 21;
     #[allow(missing_docs)]
     pub const ANGLES: usize = 0;
     #[allow(missing_docs)]
@@ -2353,6 +2353,247 @@ pub mod sv_ents5 {
     }
 }
 
+/// `cl_collision.c`
+pub mod cl_collision {
+    use super::*;
+    use dp_ffi::cl_collision::{Drawn, Trace};
+    use dp_ffi::model::Model;
+    use dp_ffi::program::{Entity, Program};
+    use dp_math::vector::Vec3;
+
+    /// The model of a box.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    pub struct Brick {
+        /// Its corners. Then those if it can turn around the vertical axis, or in any way.
+        pub bounds: [[Vec3; 2]; 3],
+        /// `SUPERCONTENTS_` bits.
+        pub contents: c_int,
+        /// Bits for the functions that it has: for tracing boxes, lines, lines against
+        /// surfaces, and points, for rounding up boxes, and for finding a free place.
+        pub functions: c_int,
+    }
+
+    /// The client's settings, and what else a scene needs.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    pub struct Scene {
+        /// The number of the map's model, or -1.
+        pub world: c_int,
+        /// How many entities the server sent.
+        pub things: c_int,
+        /// How many entities the client's program has.
+        pub bodies: c_int,
+        /// The first of the server's entities after the world are players.
+        pub players: c_int,
+        /// The one of this client.
+        pub this_player: c_int,
+        /// `gamemode_t`
+        pub game: c_int,
+        /// `sv_debugmove`
+        pub debug: c_int,
+        /// `chase_active`
+        pub chase: c_int,
+        /// `cl_areagrid_link_SOLID_NOT`
+        pub link_all: c_int,
+        /// After how many traces against models the frame is abandoned, or 0.
+        pub patience: c_int,
+        /// Whether nothing is printed.
+        pub quiet: bool,
+        /// The box of players.
+        pub player: [Vec3; 2],
+    }
+
+    /// An entity that the server sent.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    pub struct Thing {
+        /// The number of its model, or -1.
+        pub model: c_int,
+        /// Where it is.
+        pub origin: Vec3,
+        /// How it is turned.
+        pub angles: Vec3,
+        /// How opaque it is.
+        pub alpha: f32,
+        /// `EF_` bits that the renderer uses.
+        pub effects: c_int,
+        /// `RENDER_` bits.
+        pub flags: c_int,
+        /// `EF_` bits from the server.
+        pub sent_effects: c_int,
+        /// The frame of its model. Odd ones have bones.
+        pub frame: c_int,
+        /// The points of a player.
+        pub points: c_int,
+        /// Whether it exists.
+        pub active: bool,
+        /// Whether it is a part of the map.
+        pub map: bool,
+        /// Whether a player has a name.
+        pub named: bool,
+    }
+
+    /// An entity of the client's program, except its fields.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    pub struct Body {
+        /// The first frame of its model.
+        pub frame: c_int,
+        /// How much that counts.
+        pub weight: f32,
+        /// Stands for its bones, or 0.
+        pub bones: c_int,
+        /// Whether it isn't used.
+        pub free: bool,
+    }
+
+    /// How many models there can be.
+    pub const BRICKS: usize = 16;
+    /// How many entities a program can have.
+    pub const BODIES: usize = 64;
+    /// Where the fields of the program's entities are.
+    #[allow(missing_docs)]
+    pub mod place {
+        pub const SOLID: usize = 0;
+        pub const MINS: usize = 1;
+        pub const MAXS: usize = 4;
+        pub const ORIGIN: usize = 7;
+        pub const ANGLES: usize = 10;
+        pub const SPEED: usize = 13;
+        pub const FLAGS: usize = 16;
+        /// This is an integer.
+        pub const OWNER: usize = 17;
+        pub const GROUP: usize = 18;
+        pub const MODEL: usize = 19;
+        pub const HIT_CONTENTS: usize = 20;
+        /// How many numbers each entity has.
+        pub const COUNT: usize = 27;
+    }
+
+    /// The type of [`CL_TraceLine`](dp_ffi::cl_collision::CL_TraceLine).
+    pub type TraceLine = unsafe extern "C" fn(
+        *const Vec3,
+        *const Vec3,
+        c_int,
+        *mut Entity,
+        c_int,
+        c_int,
+        c_int,
+        f32,
+        bool,
+        bool,
+        *mut c_int,
+        bool,
+        bool,
+    ) -> Trace;
+    /// The type of [`CL_TraceBox`](dp_ffi::cl_collision::CL_TraceBox).
+    pub type TraceBox = unsafe extern "C" fn(
+        *const Vec3,
+        *const Vec3,
+        *const Vec3,
+        *const Vec3,
+        c_int,
+        *mut Entity,
+        c_int,
+        c_int,
+        c_int,
+        f32,
+        bool,
+        bool,
+        *mut c_int,
+        bool,
+    ) -> Trace;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_CL_SelectTraceLine(
+            start: *const Vec3,
+            end: *const Vec3,
+            impact: *mut Vec3,
+            normal: *mut Vec3,
+            hitent: *mut c_int,
+            ignoreent: *const Drawn,
+        ) -> f32;
+        pub fn c_CL_FindNonSolidLocation(in_: *const Vec3, out: *mut Vec3, radius: f32);
+        pub fn c_CL_GetModelByIndex(modelindex: c_int) -> *mut Model;
+        pub fn c_CL_GetModelFromEdict(ed: *mut Entity) -> *mut Model;
+        pub fn c_CL_LinkEdict(ent: *mut Entity);
+        pub fn c_CL_GenericHitSuperContentsMask(passedict: *const Entity) -> c_int;
+        pub fn c_CL_TracePoint(
+            start: *const Vec3,
+            kind: c_int,
+            passedict: *mut Entity,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            hitnetworkbrushmodels: bool,
+            hitnetworkplayers: bool,
+            hitnetworkentity: *mut c_int,
+            hitcsqcentities: bool,
+        ) -> Trace;
+        pub fn c_CL_TraceLine(
+            start: *const Vec3,
+            end: *const Vec3,
+            kind: c_int,
+            passedict: *mut Entity,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            extend: f32,
+            hitnetworkbrushmodels: bool,
+            hitnetworkplayers: bool,
+            hitnetworkentity: *mut c_int,
+            hitcsqcentities: bool,
+            hitsurfaces: bool,
+        ) -> Trace;
+        pub fn c_CL_TraceBox(
+            start: *const Vec3,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            end: *const Vec3,
+            kind: c_int,
+            passedict: *mut Entity,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+            extend: f32,
+            hitnetworkbrushmodels: bool,
+            hitnetworkplayers: bool,
+            hitnetworkentity: *mut c_int,
+            hitcsqcentities: bool,
+        ) -> Trace;
+        pub fn c_CL_Cache_TraceLineSurfaces(
+            start: *const Vec3,
+            end: *const Vec3,
+            kind: c_int,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        ) -> Trace;
+
+        /// Makes the models. Their numbers are one more than their places, and from the last
+        /// one backwards -1, -2 and so on. The first is also the last one possible.
+        pub fn oracle_scene_models(bricks: *const Brick, count: c_int);
+        /// Makes a scene for the client, with the program that it returns. Its entities have
+        /// [`place::COUNT`] fields each, and aren't in the world yet.
+        pub fn oracle_scene(
+            scene: *const Scene,
+            things: *const Thing,
+            bodies: *const Body,
+            fields: *mut f32,
+        ) -> *mut Program;
+        /// Changes how patient the scene is.
+        pub fn oracle_scene_patience(patience: c_int);
+        /// The place of a model, or -1.
+        pub fn oracle_scene_model(model: *const Model) -> c_int;
+        /// How an entity of the server is drawn.
+        pub fn oracle_scene_thing(number: c_int) -> *mut Drawn;
+        /// Like `oracle_model_layout`.
+        pub fn oracle_scene_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `cl_ents.c`
 pub mod cl_ents {
     use super::*;
@@ -2398,8 +2639,8 @@ pub mod cl_ents5 {
     #[allow(missing_docs)]
     unsafe extern "C" {
         pub fn c_EntityFrame5_CL_ReadFrame();
-        /// Sets the time of the client, and whether it has a model for every number instead
-        /// of four out of five.
+        /// Sets the time of the client, and whether it has a model for every number except
+        /// 0 instead of four out of five.
         pub fn oracle_view_skeletons(time: f64, always: bool);
         pub fn oracle_move_sequence() -> u32;
         /// Frees the skeletons of the client. Each has 16 bytes, with the address of the

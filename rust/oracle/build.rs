@@ -8,6 +8,21 @@ const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
     ("cap_avi.c", &["SCR_CaptureVideo_Avi_BeginVideo"]),
     (
+        "cl_collision.c",
+        &[
+            "CL_SelectTraceLine",
+            "CL_FindNonSolidLocation",
+            "CL_GetModelByIndex",
+            "CL_GetModelFromEdict",
+            "CL_LinkEdict",
+            "CL_GenericHitSuperContentsMask",
+            "CL_TracePoint",
+            "CL_TraceLine",
+            "CL_TraceBox",
+            "CL_Cache_TraceLineSurfaces",
+        ],
+    ),
+    (
         "cl_ents.c",
         &[
             "EntityState_ReadExtendBits",
