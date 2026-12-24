@@ -27,7 +27,8 @@ twice more to play sounds: once it records them in a video, with that of a video
 it plays, and once SDL's disk driver mixes them in a thread and writes them to a file. Last, it joins a small QuakeWorld
 server that is a part of this script, because the engine can't host one. Both
 kinds load and save games, some of which are damaged or from other engines, and the files
-have to be the same. The client needs a
+have to be the same. The client also records a demo while its server records another one,
+and plays both. The client needs a
 display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
@@ -1126,6 +1127,43 @@ def run_saved_games(binary, gamedir, data, client):
     return {"messages about saved games": messages, "saved games": [first, second, *files.values()]}
 
 
+def run_demos(binary, gamedir, data):
+    """The demos that a client and its server record, and what the client says while it
+    records and plays them."""
+    shutil.copytree(data, gamedir)
+    (gamedir / "id1" / "sound.cfg").write_text("")  # the map runs this
+    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(free_port()), "-nosound",
+               "-difftest_clock", "0.05", "-difftest_recordinput", "+developer", "1", "+vid_fullscreen", "0",
+               "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "1", "+exec", "demos.cfg"]
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, cwd=gamedir, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        raise SystemExit(f"{binary}: timed out with demos\n" + (error.stdout or b"").decode(errors="replace")[-3000:])
+    text = done.stdout.decode(errors="replace")
+    if done.returncode:
+        raise SystemExit(f"{binary}: exit code {done.returncode} with demos\n" + text[-3000:])
+    lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+    messages = [line for line in lines if re.search("demo|recording|CD track|signon|changed name|frames |couldn't open|^Relative ", line, re.I)]
+    folder = gamedir / "user" / "id1"
+    for expected in ("Forcing CD track", "Demo unpaused", "Completed demo", "Stopped recording demo", "ERROR: couldn't open",
+                     "Playing demo auto", "2 demo(s) in loop", "0 demo(s) in loop"):
+        if not any(line.startswith(expected) for line in messages):
+            raise SystemExit(f"{binary}: no line starts with {expected!r}:\n" + "\n".join(messages))
+    if messages.count("Playing demo folder/whole.dem.") != 3:
+        raise SystemExit(f"{binary}: didn't play the demo three times:\n" + "\n".join(messages))
+    demos = {str(path.relative_to(folder)).replace("\\", "/"): path.read_bytes() for path in folder.rglob("*.dem")}
+    if set(demos) != {"folder/whole.dem", "second.dem", "auto_flooded_1_local-2.dem"}:
+        raise SystemExit(f"{binary}: not the expected demos: {sorted(demos)}")
+    for name, demo in demos.items():
+        # The server has sent its version.
+        demos[name] = re.sub(rb"\nServer: [^\n]*", lambda match: b"x" * len(match[0]), demo)
+        if not demo.endswith(b"\x02"):
+            raise SystemExit(f"{binary}: {name} has no end")
+    log = (folder / "benchmark.log").read_text()
+    messages.append(log[log.index("| run 1 |"):])
+    return {"messages about demos": messages, "demos": [demos[name] for name in sorted(demos)]}
+
+
 def describe_sounds(a, b):
     """Where the sounds of two threads differ."""
     if len(a) != len(b):
@@ -1188,6 +1226,28 @@ EXPECTED_FROM_CLIENT = [  # what smoke.qc changes about the things it shares wit
 ]
 
 
+# Runs in the client. The time for a frame is fixed, so all of this always does the same.
+DEMO_SCRIPT = """
+sv_autodemo_perclient 2
+sv_autodemo_perclient_nameformat auto
+sv_autodemo_perclient_discardable 1
+record
+record ../outside flooded
+record folder/whole flooded 3
+defer 1 "+forward; +left; name first"
+defer 2 pausedemo
+defer 2.5 pausedemo
+defer 4 "record late; stop; stop; disconnect"
+defer 4.5 "record second.dem nowhere; stop; playdemo missing; playdemo folder/whole"
+defer 5.5 pausedemo
+defer 6 "pausedemo; -left"
+defer 7 "stopdemo; stopdemo; timedemo folder/whole"
+defer 12 "startdemos folder/whole auto_flooded_1_local-2"
+defer 12.1 demos
+defer 18 "stopdemo; startdemos; quit"
+"""
+
+
 def write_data(root):
     """The files the engine reads: a map, a server program and an empty config."""
     fteqcc = shutil.which("fteqcc") or shutil.which("fteqcc64")
@@ -1209,6 +1269,7 @@ def write_data(root):
     (game / "video" / "smoke.wav").write_bytes(build_wave(random.Random(22050), 22050, 1, 16, 4 * 22050))
     (game / "sound.cfg").write_text(SOUND_SCRIPT)
     (game / "thread.cfg").write_text(THREAD_SCRIPT)
+    (game / "demos.cfg").write_text(DEMO_SCRIPT)
     (game / "progs").mkdir()
     (game / "progs" / "worm.iqm").write_bytes(build_model())
     write_images(game)
@@ -1278,6 +1339,7 @@ def main():
             sounds = run_sounds(binary, root / "sounds", data) if args.client else {}
             if args.client:
                 sounds.update(run_quakeworld(binary, root / "quakeworld", data))
+                sounds.update(run_demos(binary, root / "demos", data))
             sounds.update(run_saved_games(binary, root / "saved", data, args.client))
             results.append((lines, images, sounds))
         if args.client and len(results) == 2:
@@ -1300,7 +1362,7 @@ def main():
                 first = next(((x, y) for x, y in zip(sounds_a[name], sounds_b[name]) if x != y), None)
                 raise SystemExit(f"different {name}" + (f": {first}" if "messages" in name else ""))
         print(f"identical: {len(a)} lines, " + (f"{len(images_a)} screenshots, the sound and" if args.client else "and")
-              + f" {len(sounds_a['saved games'])} saved games")
+              + f" {len(sounds_a['saved games'])} saved games" + (f", {len(sounds_a['demos'])} demos" if args.client else ""))
 
 
 if __name__ == "__main__":

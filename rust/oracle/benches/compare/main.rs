@@ -48,6 +48,7 @@ mod snd_mem;
 mod snd_mix;
 mod snd_sdl;
 mod snd_wav;
+mod sv_demo;
 mod sv_ents;
 mod sv_ents4;
 mod sv_ents5;
@@ -142,6 +143,7 @@ fn main() {
     snd_mix::run(&bench);
     snd_sdl::run(&bench);
     snd_wav::run(&bench);
+    sv_demo::run(&bench);
     sv_ents::run(&bench);
     sv_ents4::run(&bench);
     sv_ents5::run(&bench);

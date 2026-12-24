@@ -118,6 +118,7 @@ What the first candidates own and touch:
 | `sv_save` | Nothing of its own. Reads and changes the whole state of the game | Migrated. Reading words, entities and lists of texts are still in C. Errors leave with `longjmp`. `rust/bridge_common.c` tells it what is saved |
 | `cap_avi` | The state of a recorded video is in `cls.capturevideo`, with memory for the index | Migrated. `cl_screen.c` calls it through function pointers. `rust/bridge.c` tells it where the state is |
 | `cl_collision` | Nothing but settings. Reads the entities, players and models in `cl`, and the world of the client's program | Migrated. The traces of models are still in C, and may leave with `longjmp`. Lights trace in other threads, too. `rust/bridge_common.c` tells it where everything is |
+| `sv_demo` | Nothing of its own. The file and its state belong to each player on the server | Migrated |
 
 ## How a frame runs
 

@@ -2014,6 +2014,41 @@ pub mod taskqueue {
     }
 }
 
+/// `sv_demo.c`, for a game from [`sv_save::oracle_new_game`].
+pub mod sv_demo {
+    use super::*;
+    use dp_ffi::message::Message;
+    use dp_ffi::server::Client;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SV_StartDemoRecording(
+            client: *mut Client,
+            filename: *const c_char,
+            forcetrack: c_int,
+        );
+        pub fn c_SV_WriteDemoMessage(
+            client: *mut Client,
+            sendbuffer: *const Message,
+            clienttoserver: bool,
+        );
+        pub fn c_SV_StopDemoRecording(client: *mut Client);
+        pub fn c_SV_WriteNetnameIntoDemo(client: *mut Client);
+
+        /// A player, and whether the game can decide not to keep demos. `fields` gets the
+        /// place of the angles, and then whether the game doesn't need the demo.
+        pub fn oracle_demo_player(
+            number: c_int,
+            name: *const c_char,
+            address: *const c_char,
+            can_discard: bool,
+            fields: *mut *mut [f32; 4],
+        ) -> *mut Client;
+        /// Sizes and places. Returns how many.
+        pub fn oracle_demo_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `sv_save.c`, with a small game that is the same for all threads. Program 0 is the server's,
 /// 1 another one.
 pub mod sv_save {

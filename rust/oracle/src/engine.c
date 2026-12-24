@@ -3508,13 +3508,20 @@ qfile_t *FS_OpenRealFile(const char *filepath, const char *mode, qbool quiet)
 	return file;
 }
 
+// Makes room for something else to keep.
+static void reserve_written(size_t size)
+{
+	while (written.space <= written.size + size)
+		if (!(written.data = realloc(written.data, written.space = max(written.space * 2, 1 << 16))))
+			abort();
+}
+
 int FS_Printf(qfile_t *file, const char *format, ...)
 {
 	va_list args;
 	int length;
 
-	if (!written.data)
-		written.data = malloc(written.space = 1 << 16);
+	reserve_written(0);
 	for (;;)
 	{
 		va_start(args, format);
@@ -3714,6 +3721,13 @@ fs_offset_t FS_Write(qfile_t *file, const void *data, size_t datasize)
 	size_t i, step = datasize > 1 << 20 || !disk.data_space ? 65537 : 1; // some of a large picture is enough
 	uint64_t hash = 0;
 
+	if (!file->recorded) // a demo
+	{
+		reserve_written(datasize);
+		memcpy(written.data + written.size, data, datasize);
+		written.size += datasize;
+		return datasize;
+	}
 	for (i = 0;i < datasize;i += step)
 		hash = (hash ^ ((const unsigned char *)data)[i]) * 0x100000001b3ull;
 	note_operation(0, file->position, datasize, hash);
@@ -4096,6 +4110,43 @@ size_t oracle_scene_layout(size_t *out)
 		SOLID_TRIGGER, SOLID_BBOX, SOLID_SLIDEBOX, SOLID_BSP, SOLID_CORPSE,
 		SUPERCONTENTS_SOLID, SUPERCONTENTS_BODY, SUPERCONTENTS_CORPSE, SUPERCONTENTS_PLAYERCLIP, SUPERCONTENTS_MONSTERCLIP,
 		DIFFTEST_CLIENT,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For sv_demo.c: players whose demos are recorded.
+
+cvar_t sv_autodemo_perclient_discardable;
+
+void FS_RemoveOnClose(qfile_t *file)
+{
+	Con_Print("remove it later\n");
+}
+
+// A player of a game from oracle_new_game. `fields` gets the place of the angles, and then
+// whether the game doesn't need the demo.
+client_t *oracle_demo_player(int number, const char *name, const char *address, qbool can_discard, prvm_vec_t **fields)
+{
+	client_t *client = svs.clients + number;
+
+	SVVM_prog->fieldoffsets.v_angle = 0;
+	SVVM_prog->fieldoffsets.discardabledemo = 3;
+	sv_autodemo_perclient_discardable.integer = can_discard;
+	dp_strlcpy(client->name, name, sizeof(client->name));
+	dp_strlcpy(client->netaddress, address, sizeof(client->netaddress));
+	*fields = client->edict->fields.fp;
+	return client;
+}
+
+size_t oracle_demo_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(client_t, edict), offsetof(client_t, name), offsetof(client_t, netaddress), offsetof(client_t, sv_demo_file),
+		offsetof(prvm_prog_t, fieldoffsets.v_angle), offsetof(prvm_prog_t, fieldoffsets.discardabledemo),
+		MAX_QPATH, MAX_SCOREBOARDNAME, svc_disconnect, DEMOMSG_CLIENT_TO_SERVER,
 	};
 
 	memcpy(out, layout, sizeof(layout));

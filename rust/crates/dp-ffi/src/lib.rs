@@ -50,6 +50,8 @@ pub mod curves;
 pub mod database;
 #[cfg(any(feature = "cl_ents4", feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
+#[cfg(feature = "sv_demo")]
+mod demo;
 #[cfg(feature = "dpvsimpledecode")]
 pub mod dpvsimpledecode;
 #[cfg(any(
@@ -87,9 +89,11 @@ pub mod meshqueue;
     feature = "cl_ents_qw",
     feature = "com_msg",
     feature = "protocol",
+    feature = "sv_demo",
     feature = "sv_ents",
     feature = "sv_ents4",
     feature = "sv_ents5",
+    feature = "sv_ents_csqc",
     feature = "sv_ents_nq"
 ))]
 pub mod message;
@@ -129,6 +133,7 @@ pub mod portals;
 #[cfg(any(
     feature = "cl_collision",
     feature = "phys",
+    feature = "sv_demo",
     feature = "sv_ents",
     feature = "sv_ents4",
     feature = "sv_ents5",
@@ -155,6 +160,7 @@ pub mod r_sprites;
 pub mod r_stats;
 #[cfg(any(
     feature = "protocol",
+    feature = "sv_demo",
     feature = "sv_ents",
     feature = "sv_ents5",
     feature = "sv_ents_csqc",
@@ -176,6 +182,8 @@ pub mod snd_wav;
     feature = "snd_wav"
 ))]
 pub mod sound;
+#[cfg(feature = "sv_demo")]
+pub mod sv_demo;
 #[cfg(feature = "sv_ents")]
 pub mod sv_ents;
 #[cfg(feature = "sv_ents4")]

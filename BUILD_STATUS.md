@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_collision.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_collision.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 54 migrated files |
-| rust | passed | no warnings, 172 unit tests |
+| lists | passed | 55 migrated files |
+| rust | passed | no warnings, 174 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 212 differential tests |
-| runtime | passed | server identical: 1658 lines, and 5 saved games; client identical: 2074 lines, 6 screenshots, the sound and 5 saved games |
-| demos | passed | identical: 4 simulations and 5 playbacks; frames over 10% slower: arena/arena playback +10.4%, librequake/lq_e0m1 simulation +13.5%, librequake/lq_e1m2 simulation +26.1%, librequake/demo2 playback +10.0% |
+| equivalence | passed | 214 differential tests |
+| runtime | passed | server identical: 1658 lines, and 5 saved games; client identical: 2074 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
+| demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 181 benchmarks, over 10% slower: AVI, 1000 sounds +17.5%, CL_TracePoint, 64 +12.5%, CL_TraceBox, near, 64 +11.1%, EntityStateQW_ReadPlayerUpdate +12.7%, CRC_Block_CaseInsensitive 16 B +15.9%, COM_InitGameType +35.6%, InfoString_GetValue last key +41.3%, MSG_Write, 32 entities, Quake +29.1%, AnglesFromVectors, 256 +21.4%, Matrix4x4_ToBonePose7s, 64 +20.2%, R_MeshQueue scene 2000 +12.8%, AnimateVertices_SSE, positions +24.8%, R_Modules_DeviceLost +10.5%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, mono, 8 speakers +11.3%, S_MixToBuffer, no sounds, 16 bits +41.1%, S_MixToBuffer, no sounds, 8 speakers C +46.4%, S_MixToBuffer, no sounds, effects +14.3%, getsamplesfloat, 8 bits, 1000 +10.2%, getsamplesfloat, 16 bits, 1000 +22.3%, EntityFrame_WriteFrame +32.0%, EntityFrame4_WriteFrame and ack +13.0%, EntityFrameCSQC_WriteFrame +15.1%, SV_movestep +12.2%, SVBSP 200 queries +23.8%, u8_tolower, 31 characters +57.6% |
+| bench | passed | 183 benchmarks, over 10% slower: CL_Cache_TraceLineSurfaces, 64 +16.7%, COM_InitGameType +17.6%, InfoString_GetValue last key +19.1%, AnglesFromVectors, 256 +22.2%, Matrix4x4_ToBonePose7s, 64 +47.7%, AnimateVertices_SSE, positions +22.9%, Palette_Init +10.3%, PHYS_NudgeOutOfSolid, free +14.2%, PHYS_NudgeOutOfSolid, stuck +17.4%, PolygonD brush faces +10.2%, Protocol_WriteStatsReliable +16.9%, S_MixToBuffer, no sounds, 16 bits +37.7%, S_MixToBuffer, no sounds, 32 bits +11.6%, S_MixToBuffer, no sounds, 8 speakers C +46.2%, S_MixToBuffer, no sounds, effects +12.5%, getsamplesfloat, 8 bits, 1000 +11.9%, getsamplesfloat, 16 bits, 1000 +21.0%, EntityFrame4_WriteFrame and ack +11.1%, EntityFrameCSQC_WriteFrame +12.5%, SVBSP 200 queries +28.6%, u8_strlen, mixed +11.0%, u8_tolower, 31 characters +75.4%, World_EntitiesInBox, small, 64 +36.5%, World_EntitiesInBox, large, 64 +20.7% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -103,6 +103,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `sv_save.c` | 2 | 4 | The server and the client load a game, save it, load that and save it again. They also load files from Quake, with Windows line ends, of another version, cut off, and with a missing map. The saved files and messages are compared. Entities that aren't put into the world, or texts in the wrong place, make the test fail |
 | `cap_avi.c` | 9 | 9 | A whole recorded video with 24 pictures of an odd size and sound, client only. Wrong colors, padding or flags in the index make the test fail. Videos with several parts, without sound, on a full disk or to a pipe aren't reached |
 | `cl_collision.c` | 7 | 6 | 40 entities of the client's program and 300 traces between them. A wrong margin for missiles makes the test fail. Hits on other players and on moving parts of the map aren't reached |
+| `sv_demo.c` | 2 | 2 | A demo that the server records for a player, with `sv_autodemo_perclient 2`, and that the client then plays, client only. A wrong size makes the test fail |
 | `wad.c` | 3 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
 | `model_sprite.c` | 5 | 4 | Sprites of Quake, of Half-Life in three modes, an animated one with 32 bits and one of Quake 2, seen in a screenshot. Wrong transparency or edges change it |
 | `meshqueue.c` | 3 | 2 | Four transparent boards behind each other, a map with transparent surfaces, and an explosion, client only. A wrong order changes the screenshots |
@@ -115,7 +116,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 41 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 42 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -155,6 +156,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `sv_save.c` | Loaded entities aren't put into the world | No, the demos don't load games. The runtime test notices it |
 | `cap_avi.c` | Chunks of an odd size aren't padded | No, the demos don't record videos. The runtime test notices it |
 | `cl_collision.c` | Parts of the map are ignored | Yes, in one of five playbacks |
+| `sv_demo.c` | A wrong size before each message | Yes, in all four simulations. The runtime test notices it, too |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

@@ -19,9 +19,9 @@ use crate::message::Message;
 type Vec3 = [f32; 3];
 
 /// Space for the name of a player.
-const PLAYER_NAME: usize = 128;
+pub const PLAYER_NAME: usize = 128;
 /// Space for the name of a file.
-const PATH: usize = 128;
+pub const PATH: usize = 128;
 const PACKETS: usize = 256;
 const SPAWN_PARAMETERS: usize = 16;
 /// Space for a message.
@@ -89,7 +89,8 @@ pub struct Client {
     highest_move: c_uint,
     movement: Movement,
     direction: Vec3,
-    entity: *mut c_void,
+    /// Its entity in the program of the server (`prvm_edict_t`).
+    pub entity: *mut c_void,
     /// How long messages take, in seconds.
     pub ping: f32,
     ping_timeout: f64,
@@ -99,7 +100,8 @@ pub struct Client {
     pub names: [[c_char; PLAYER_NAME]; 2],
     colors_and_frags: [c_int; 4],
     models_and_skins: [[c_char; PATH]; 4],
-    address: [c_char; PATH],
+    /// Where it is in the network, as text.
+    pub address: [c_char; PATH],
     seen: [f32; MAX_ENTITIES],
     /// What it knows about the entities that the game sends itself.
     pub shared: SharedEntities,
@@ -125,7 +127,8 @@ pub struct Client {
     download_deflated: bool,
     has_fixed_angles: bool,
     fixed_angles: Vec3,
-    demo: *mut c_void,
+    /// The file that records what it gets, or null.
+    pub demo: *mut c_void,
     /// How many messages in a row had nothing about entities.
     pub skipped_frames: c_int,
     /// The number of the movement that the last message was for.
@@ -153,6 +156,7 @@ unsafe extern "C" {
 }
 
 /// The protocol of the running server.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
 pub(crate) fn protocol() -> Protocol {
     // SAFETY: only the thread of the server uses it.
     Protocol(unsafe { (&raw const sv.protocol).read() })

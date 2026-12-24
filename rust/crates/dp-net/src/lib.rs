@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod demo;
 pub mod entity;
 pub mod frame5;
 pub mod history;

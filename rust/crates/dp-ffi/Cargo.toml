@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "cap_avi", "cl_collision", "cl_ents", "cl_ents4", "cl_ents5", "cl_ents_nq", "cl_ents_qw", "collision", "com_crc16", "com_ents", "com_ents4", "com_game", "com_infostring", "com_msg", "curves", "dpvsimpledecode", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "model_sprite", "palette", "phys", "polygon", "portals", "protocol", "r_explosion", "r_lightning", "r_modules", "r_sky", "r_stats", "r_sprites", "snd_mem", "snd_mix", "snd_sdl", "snd_wav", "sv_ents", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "sv_save", "svbsp", "taskqueue", "utf8lib", "wad", "world"]
+default = ["bih", "cap_avi", "cl_collision", "cl_ents", "cl_ents4", "cl_ents5", "cl_ents_nq", "cl_ents_qw", "collision", "com_crc16", "com_ents", "com_ents4", "com_game", "com_infostring", "com_msg", "curves", "dpvsimpledecode", "filematch", "fractalnoise", "hmac", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "model_sprite", "palette", "phys", "polygon", "portals", "protocol", "r_explosion", "r_lightning", "r_modules", "r_sky", "r_stats", "r_sprites", "snd_mem", "snd_mix", "snd_sdl", "snd_wav", "sv_demo", "sv_ents", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "sv_save", "svbsp", "taskqueue", "utf8lib", "wad", "world"]
 bih = ["dep:dp-geometry"]
 cap_avi = ["dep:dp-image"]
 cl_collision = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math", "dep:dp-net", "dep:dp-physics"]
@@ -60,6 +60,7 @@ snd_mem = ["dep:dp-audio"]
 snd_mix = ["dep:dp-audio"]
 snd_sdl = ["dep:dp-audio"]
 snd_wav = ["dep:dp-audio"]
+sv_demo = ["dep:dp-net"]
 sv_ents = ["dep:dp-net"]
 sv_ents4 = ["dep:dp-net"]
 sv_ents5 = ["dep:dp-geometry", "dep:dp-math", "dep:dp-net"]

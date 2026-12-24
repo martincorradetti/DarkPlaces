@@ -155,6 +155,8 @@ pub enum Field {
     ClipGroup = 50,
     /// Whether it is dead.
     DeadFlag = 68,
+    /// Whether the recorded demo of a player isn't needed.
+    DiscardableDemo = 70,
     /// Which contents stop it, or 0 for the usual ones.
     HitContents = 74,
     /// The entity that it fights.
@@ -180,6 +182,8 @@ pub enum Field {
     Owner = 140,
     /// How others collide with the entity.
     Solid = 162,
+    /// Where a player looks.
+    ViewAngles = 181,
     Velocity = 182,
     /// Where its eyes are, seen from its origin.
     ViewOffset = 186,

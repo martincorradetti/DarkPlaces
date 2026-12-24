@@ -526,6 +526,15 @@ const FILES: &[(&str, &[&str])] = &[
     ),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     (
+        "sv_demo.c",
+        &[
+            "SV_StartDemoRecording",
+            "SV_WriteDemoMessage",
+            "SV_StopDemoRecording",
+            "SV_WriteNetnameIntoDemo",
+        ],
+    ),
+    (
         "sv_ents.c",
         &[
             "EntityState_DeltaBits",

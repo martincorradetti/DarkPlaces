@@ -62,7 +62,6 @@ OBJ_COMMON= \
 	r_shadow.o \
 	sbar.o \
 	sv_ccmds.o \
-	sv_demo.o \
 	sv_main.o \
 	sv_phys.o \
 	sv_send.o \
