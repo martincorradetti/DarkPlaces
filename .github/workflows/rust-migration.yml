@@ -37,6 +37,8 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -63,12 +65,9 @@ jobs:
           }
           build c disabled
           build rust enabled
-          build rust-but-threads "${all/thread_sdl/}"
-          build c-but-threads thread_sdl
+          git checkout -q HEAD~1 -- rust/crates/dp-ffi/src/taskqueue.rs
+          build rust-before enabled
       - name: Run
         run: |
           export GALLIUM_DRIVER=llvmpipe
-          python rust/smoke/diagnose.py smoke-data/old builds/c/darkplaces-sdl.exe builds/rust/darkplaces-sdl.exe \
-            builds/rust-but-threads/darkplaces-sdl.exe builds/c-but-threads/darkplaces-sdl.exe
-          echo With the new program
-          python rust/smoke/diagnose.py smoke-data/new builds/c/darkplaces-sdl.exe builds/rust/darkplaces-sdl.exe
+          python rust/smoke/diagnose.py smoke-data/new builds/c/darkplaces-sdl.exe builds/rust/darkplaces-sdl.exe builds/rust-before/darkplaces-sdl.exe

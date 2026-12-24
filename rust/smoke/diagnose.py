@@ -35,8 +35,8 @@ def watch(log, stop, seen):
         time.sleep(0.01)
 
 
-for attempt in range(2):
-    for threads in "0", "1", "4":
+for attempt in range(3):
+    for threads in "0", "4":
         for binary in sys.argv[2:]:
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / "game"
