@@ -218,8 +218,9 @@ fn one_sound_in_detail() {
     // SAFETY: only one test runs at a time.
     unsafe { oracle_set_loading_messages(1) };
     let outcome = compare(&new_sound("a.wav"), true);
+    // On Windows, C prints all digits of these numbers.
     assert_eq!(
-        outcome.messages,
+        outcome.messages.replace(".0000000000000p", "p"),
         "loading sound a.wav\n\
          loading a.wav, 0x1p+0 {\n\
          file sound/a.wav\n\
