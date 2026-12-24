@@ -893,8 +893,11 @@ def run(binary, gamedir, client):
                     "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
                     # Beams of lightning that don't move.
                     "+r_lightningbeam_scroll", "0", "+r_lightningbeam_thickness", "12", "+r_lightningbeam_color_red", "0.6",
-                    # A graph of statistics that stay as they are. It only shows a short time, so what was
-                    # before that doesn't matter. smoke.qc turns it off after two screenshots.
+                    # A graph of statistics that stay as they are. It only shows a short time, but frames from
+                    # before that are a line on its left side. One of the statistics is the quality, which
+                    # would depend on how fast this computer is. smoke.qc turns the graph off after two
+                    # screenshots.
+                    "+cl_minfps", "0",
                     "+r_speeds_graph", "1", "+r_speeds_graph_seconds", "0.1", "+r_speeds_graph_maxdefault", "200",
                     "+r_speeds_graph_x", "1000", "+r_speeds_graph_y", "8", "+r_speeds_graph_height", "100",
                     "+r_speeds_graph_filter_r", "quality", "+r_speeds_graph_filter_g", "world_surfaces",
@@ -919,6 +922,8 @@ def run(binary, gamedir, client):
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0", "+r_drawworld", "0", "+r_novis", "1",
                     "+cl_nolerp", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_dynamic", "0", "+r_cullentities_trace", "0",
+                    "+r_speeds_graph", "0",  # shows how many frames there were
+                    "+cl_minfps", "0",  # lowers the quality on a slow computer
                     "+developer_networkentities", "2", "+connect", f"127.0.0.1:{server.port}"]
     elif client != "thread":
         command += ["+map", "flooded" if client == "sound" else "smoke"]
