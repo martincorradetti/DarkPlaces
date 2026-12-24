@@ -21,6 +21,8 @@ fn layout_matches() {
     // SAFETY: there is enough space.
     let count = unsafe { oracle_server_program_layout(c.as_mut_ptr()) };
     let place = |field: Field| offset_of!(Program, fields) + field as usize * size_of::<c_int>();
+    let global =
+        |global: Global| offset_of!(Program, global_places) + global as usize * size_of::<c_int>();
     let rust = [
         0, // the first in the list
         place(Field::SendEntity),
@@ -38,7 +40,7 @@ fn layout_matches() {
         place(Field::Origin),
         place(Field::MoveType),
         offset_of!(Program, global_places),
-        offset_of!(Program, global_places) + Global::Current as usize * size_of::<c_int>(),
+        global(Global::Current),
         offset_of!(Program, globals),
         offset_of!(Program, argument_count),
         offset_of!(Program, error),
@@ -46,6 +48,13 @@ fn layout_matches() {
         ARGUMENT,
         place(Field::Velocity),
         place(Field::ViewOffset),
+        place(Field::DeadFlag),
+        place(Field::Message),
+        global(Global::Intermission),
+        global(Global::KilledMonsters),
+        global(Global::TotalMonsters),
+        offset_of!(Program, entity_size),
+        offset_of!(Program, string_buffers),
     ];
     assert_eq!(c[..count], rust);
 }

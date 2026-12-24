@@ -10,4 +10,5 @@ pub mod color;
 pub mod game;
 pub mod infostring;
 pub mod pattern;
+pub mod savegame;
 pub mod wide;

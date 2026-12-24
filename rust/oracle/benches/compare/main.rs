@@ -52,6 +52,7 @@ mod sv_ents5;
 mod sv_ents_csqc;
 mod sv_ents_nq;
 mod sv_move;
+mod sv_save;
 mod svbsp;
 mod taskqueue;
 mod utf8lib;
@@ -143,6 +144,7 @@ fn main() {
     sv_ents_csqc::run(&bench);
     sv_ents_nq::run(&bench);
     sv_move::run(&bench);
+    sv_save::run(&bench);
     svbsp::run(&bench);
     taskqueue::run(&bench);
     utf8lib::run(&bench);

@@ -83,6 +83,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [107](#107) | Threads for tasks | `taskqueue.c` | They use a processor without work | By reading | Same as C |
 | [108](#108) | A thread that can't be started | `taskqueue.c` | The engine waits forever | By reading | Same as C |
 | [109](#109) | Tasks that are done | `r_shadow.c` | Results could be seen too early | By reading | Not migrated |
+| [110](#110) | Texts in saved games | `sv_save.c` | Backslashes double, quotes cut the text off | Reproduced | Same as C |
+| [111](#111) | The time in saved games | `sv_save.c` | Less exact | Reproduced in a test | Same as C |
+| [112](#112) | Styles of light in saved games | `sv_save.c` | Some are lost | By reading | Same as C |
 
 ## 1
 
@@ -747,6 +750,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** needs threads and such a processor. Not tried.
 - **Solution:** an atomic write with release semantics.
 - **In Rust:** `taskqueue.c` reads it with acquire semantics, but the write is still in C.
+
+## 110
+
+**Texts of string buffers change when a game is saved and loaded**
+
+- **Location:** `sv_save.c`. Texts of string buffers are written with `\\`, `\n` and `\"` for special characters, but the loader doesn't turn them back. So backslashes double each time, line breaks stay as two characters, and a quote ends the text.
+- **Reproduce:** save a game whose program has a text with a backslash in a saved string buffer, load it and save it again. The runtime test does that.
+- **Solution:** turn them back while loading (`parsebackslash` of `COM_ParseToken_Simple`).
+- **In Rust:** the same as in C.
+
+## 111
+
+**The time of a saved game is less exact after loading**
+
+- **Location:** `sv_save.c`, `SV_Loadgame_f`. The time goes through a `float`, so 123.456789 becomes 123.456787. The longer a game takes, the larger this gets.
+- **Reproduce:** save a game after hours, and load it.
+- **Solution:** use `double`.
+- **In Rust:** the same as in C.
+
+## 112
+
+**A style of light that starts with a brace ends the list**
+
+- **Location:** `sv_save.c`, `SV_Loadgame_f`. The styles of light end at the first `{`, where the global variables begin. A style can start with this character, too.
+- **Reproduce:** only if a game's program sets such a style. Not tried.
+- **Solution:** count the styles.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

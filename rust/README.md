@@ -23,7 +23,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
-| `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, the characters of Windows, and the games that the engine knows by name. No `unsafe`, no dependencies. |
+| `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, the characters of Windows, the games that the engine knows by name, and how saved games are written. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, the updates of Quake's and DarkPlaces' protocols, and the entities that games send to client programs. No `unsafe`. Needs `dp-math`, for bones. |
 | `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD), sprites, videos. No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
@@ -34,7 +34,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
 | `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
-| `smoke` | Runs a generated map with small programs for the server (`smoke.qc`) and the client (`client.qc`) in the dedicated server and the client, which also joins a small QuakeWorld server written in Python. |
+| `smoke` | Runs a generated map with small programs for the server (`smoke.qc`) and the client (`client.qc`) in the dedicated server and the client, which also joins a small QuakeWorld server written in Python. Both load and save games. |
 | `difftest` | Plays the same demos in both builds and compares every frame, see [its README](difftest/README.md). |
 | `docs`, `tools` | Roadmap, progress, the analysis of the C code, and the scripts that generate its tables. |
 

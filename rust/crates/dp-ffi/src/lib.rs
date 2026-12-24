@@ -46,7 +46,12 @@ pub mod database;
 pub mod database4;
 #[cfg(feature = "dpvsimpledecode")]
 pub mod dpvsimpledecode;
-#[cfg(any(feature = "dpvsimpledecode", feature = "palette", feature = "wad"))]
+#[cfg(any(
+    feature = "dpvsimpledecode",
+    feature = "palette",
+    feature = "sv_save",
+    feature = "wad"
+))]
 mod file;
 #[cfg(feature = "filematch")]
 pub mod filematch;
@@ -121,6 +126,7 @@ pub mod portals;
     feature = "sv_ents_csqc",
     feature = "sv_ents_nq",
     feature = "sv_move",
+    feature = "sv_save",
     feature = "world"
 ))]
 pub mod program;
@@ -173,6 +179,8 @@ pub mod sv_ents_csqc;
 pub mod sv_ents_nq;
 #[cfg(feature = "sv_move")]
 pub mod sv_move;
+#[cfg(feature = "sv_save")]
+pub mod sv_save;
 #[cfg(feature = "svbsp")]
 pub mod svbsp;
 #[cfg(feature = "taskqueue")]

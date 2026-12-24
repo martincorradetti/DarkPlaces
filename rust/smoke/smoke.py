@@ -23,11 +23,12 @@ over the network with an HMAC-MD4 signed rcon command and a wrongly signed one.
 With --client they are SDL clients, which host the map, join it and render it.
 The ball is left out of that comparison because its path depends on the frame
 rate, and screenshots are compared instead, pixel for pixel. Then the client runs
-twice more to play sounds: once it records them in a video, with that of a video which it
-plays, and once SDL's disk driver mixes them in a thread and writes them to a file. Last,
-it joins a small QuakeWorld server that is a part of this script, because the engine can't
-host one. The client needs a display with OpenGL 3.2 or newer. Mesa's software renderer in
-Xvfb will do:
+twice more to play sounds: once it records them in a video, with that of a video which
+it plays, and once SDL's disk driver mixes them in a thread and writes them to a file. Last, it joins a small QuakeWorld
+server that is a part of this script, because the engine can't host one. Both
+kinds load and save games, some of which are damaged or from other engines, and the files
+have to be the same. The client needs a
+display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
 
@@ -595,6 +596,69 @@ defer 1 first
 DISK = "disk.raw"
 
 
+# --- saved games -------------------------------------------------------------
+
+def build_saved_game():
+    """A game in the map full of water, whose program does nothing at the start: a player,
+    a worm, and entities that aren't there any more. At the end is what only this engine
+    knows, and something that no engine does."""
+    lines = ["5", "A_game_of_the_smoke_test______kills:__3/_12"]
+    lines += [f"{i * 1.25:.6f}" for i in range(16)]
+    lines += ["2", "flooded", "123.456789"]
+    lines += [("mmnmmommommnonmmonqnmmo", "m", "abcdefghijklmnopqrstuvwxyz")[i % 3] for i in range(70)]
+    entities = ["{\n}"] * 12
+    entities[0] = """{\n"classname" "worldspawn"\n"message" "The Flooded\\nHall"\n"model" "maps/flooded.bsp"
+"modelindex" "1"\n"solid" "4"\n"movetype" "7"\n}"""
+    entities[1] = """{\n"classname" "player"\n"health" "77"\n"origin" "-100.5 200.25 0.1"
+"angles" "0 45 0"\n"mins" "-16 -16 -24"\n"maxs" "16 16 32"\n"unknown" "field"\n}"""
+    entities[10] = """{\n"classname" "a \\"worm\\""\n"origin" "0.333333343 1e+10 -0"\n"model" "progs/worm.iqm"
+"modelindex" "3"\n"goalentity" "1"\n"think" "ball_think"\n"nextthink" "123.5"\n}"""
+    lines += ["""{\n"mapname" "flooded"\n"total_monsters" "12"\n"seed" "1234"\n"world" "0"\n"unknown" "global"\n}"""]
+    for number, entity in enumerate(entities):
+        lines += [f"// edict {number}", entity]
+    lines += ["/*", "// DarkPlaces extended savegame", "sv.lightstyles 0 mmnmmommommnonmmonqnmmo", "sv.lightstyles 200 az",
+              "sv.lightstyles 256 az", "sv.model_precache 1 maps/flooded.bsp", "sv.model_precache 3 progs/worm.iqm",
+              "sv.sound_precache 2 smoke/low.wav", "sv.sound_precache -1 smoke/low.wav", 'sv.buffer 2 1 "string"',
+              'sv.bufstr 2 0 "first"', 'sv.bufstr 2 130 "the last \\\\ one"', 'sv.bufstr 4 1 "without a line for its list"',
+              "sv.future 1 2 3", "*/", ""]
+    return "\n".join(lines).encode()
+
+
+def write_saved_games(game):
+    good = build_saved_game()
+    (game / "start.sav").write_bytes(good)
+    (game / "windows.sav").write_bytes(good.replace(b"\n", b"\r\n"))
+    (game / "version4.sav").write_bytes(good.replace(b"5", b"4", 1))
+    (game / "quake.sav").write_bytes(good[:good.index(b"/*")])  # without what is only for this engine
+    (game / "nomap.sav").write_bytes(good.replace(b"flooded", b"nowhere", 1))
+    (game / "cut.sav").write_bytes(good[:good.index(b" 130")])
+    (game / "saved.cfg").write_text("\n".join(SAVED_COMMANDS + ["load again", ""]))
+
+
+# Games are saved as soon as they are loaded, before time goes on or a player joins.
+SAVED_COMMANDS = [
+    "save", "save ../outside", "load missing", "load version4", "load nomap", "save nothing",
+    "load start", "save again", "load again", "save folder/third.dat",
+    "load windows", "save windows2", "load quake", "save quake2", "load cut", "save cut2",
+]
+
+
+def read_saved_games(gamedir):
+    """All games that the engine has saved."""
+    folder = gamedir / "user" / "id1"
+    files = [folder / name for name in ("again.sav", "folder/third.dat", "windows2.sav", "quake2.sav", "cut2.sav")]
+    if set(files) != {path for path in folder.rglob("*") if path.suffix in (".sav", ".dat")}:
+        raise SystemExit(f"not the expected files in {folder}: {sorted(folder.rglob('*'))}")
+    return {str(path.relative_to(folder)).replace("\\", "/"): path.read_bytes().decode("latin-1") for path in files}
+
+
+def saved_messages(lines):
+    """What the engine says about saved games."""
+    words = ("Loading game ", "Loading extended ", "Saving game ", "Savegame ", "done.", "save <", "Relative ", "ERROR: couldn't open",
+             "Warning: saving ", "unsupported ", "unexpected ", "Couldn't load map ", "Can't ", "SMOKE loaded ")
+    return [line for line in lines if line.startswith(words) or "is not a" in line]
+
+
 def read_thread_sounds(gamedir):
     """The sounds that the audio library wrote, without the silence between them, or None
     if this machine's library can't write to a file."""
@@ -1018,6 +1082,34 @@ def run_sounds(binary, gamedir, data):
     return outcomes
 
 
+def run_saved_games(binary, gamedir, data, client):
+    """The games that the engine saves after loading others, and what it says. A client
+    then plays the last one."""
+    shutil.copytree(data, gamedir)
+    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(free_port()), "+developer", "1"]
+    if client:
+        command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
+    command += ["+exec", "saved.cfg"] + ([] if client else ["+defer", "1", "quit"])
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, cwd=gamedir, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        raise SystemExit(f"{binary}: timed out with saved games\n" + (error.stdout or b"").decode(errors="replace")[-3000:])
+    text = done.stdout.decode(errors="replace")
+    if done.returncode:
+        raise SystemExit(f"{binary}: exit code {done.returncode} with saved games\n" + text[-3000:])
+    lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+    messages = saved_messages(lines)
+    for expected in "Savegame is version 4, not 5", "Loading extended DarkPlaces savegame", *(["SMOKE loaded "] if client else []):
+        if not any(line.startswith(expected) for line in messages):
+            raise SystemExit(f"{binary}: no line starts with {expected!r}:\n" + "\n".join(messages))
+    files = read_saved_games(gamedir)
+    first, second = files.pop("again.sav"), files.pop("folder/third.dat")
+    # Backslashes are doubled each time, because of a bug.
+    if first != second.replace("\\\\\\\\", "\\\\") or "The Flooded\\nHall" not in first or "the last" not in first:
+        raise SystemExit(f"{binary}: a loaded game isn't the same as before:\n{first}\n{second}")
+    return {"messages about saved games": messages, "saved games": [first, second, *files.values()]}
+
+
 def describe_sounds(a, b):
     """Where the sounds of two threads differ."""
     if len(a) != len(b):
@@ -1105,6 +1197,7 @@ def write_data(root):
     (game / "progs" / "worm.iqm").write_bytes(build_model())
     write_images(game)
     write_skies(game)
+    write_saved_games(game)
     # Larger lights would need more nodes than the engine first allocates. It then
     # tries again without any occluders, because of a bug in gl_rsurf.c.
     # x y z radius red green blue style
@@ -1169,6 +1262,7 @@ def main():
             sounds = run_sounds(binary, root / "sounds", data) if args.client else {}
             if args.client:
                 sounds.update(run_quakeworld(binary, root / "quakeworld", data))
+            sounds.update(run_saved_games(binary, root / "saved", data, args.client))
             results.append((lines, images, sounds))
         if args.client and len(results) == 2:
             threads = [sounds.pop("thread, samples") for _, _, sounds in results]
@@ -1189,7 +1283,8 @@ def main():
             if sounds_a[name] != sounds_b[name]:
                 first = next(((x, y) for x, y in zip(sounds_a[name], sounds_b[name]) if x != y), None)
                 raise SystemExit(f"different {name}" + (f": {first}" if "messages" in name else ""))
-        print(f"identical: {len(a)} lines" + (f", {len(images_a)} screenshots and the sound" if args.client else ""))
+        print(f"identical: {len(a)} lines, " + (f"{len(images_a)} screenshots, the sound and" if args.client else "and")
+              + f" {len(sounds_a['saved games'])} saved games")
 
 
 if __name__ == "__main__":

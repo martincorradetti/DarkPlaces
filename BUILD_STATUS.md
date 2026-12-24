@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 51 migrated files |
-| rust | passed | no warnings, 161 unit tests |
+| lists | passed | 52 migrated files |
+| rust | passed | no warnings, 163 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 196 differential tests |
-| runtime | passed | server identical: 1658 lines; client identical: 1739 lines, 6 screenshots and the sound |
+| equivalence | passed | 201 differential tests |
+| runtime | passed | server identical: 1658 lines, and 5 saved games; client identical: 1739 lines, 6 screenshots, the sound and 5 saved games |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 168 benchmarks, over 10% slower: EntityStateQW_ReadPlayerUpdate +11.4%, COM_InitGameType +15.1%, MSG_Write, 32 entities, Quake +25.3%, AnglesFromVectors, 256 +20.7%, Matrix4x4_ToBonePose7s, 64 +48.1%, AnimateVertices_SSE, positions +23.4%, R_Modules_DeviceLost +10.4%, S_MixToBuffer, mono +16.2%, S_MixToBuffer, stereo +10.7%, S_MixToBuffer, mono, 8 speakers +14.0%, S_MixToBuffer, no sounds, 16 bits +40.6%, S_MixToBuffer, no sounds, 8 speakers C +46.2%, S_MixToBuffer, no sounds, effects +14.1%, 1024 frames for the device +30.1%, getsamplesfloat, 8 bits, 1000 +15.5%, getsamplesfloat, 16 bits, 1000 +15.2%, EntityFrame_WriteFrame +30.8%, EntityFrame4_WriteFrame and ack +10.5%, EntityFrameCSQC_WriteFrame +11.5%, SV_movestep +11.4%, SVBSP 200 queries +29.3%, u8_tolower, 31 characters +74.6%, World_EntitiesInBox, small, 64 +17.7% |
+| bench | passed | 170 benchmarks, over 10% slower: COM_InitGameType +16.1%, fractalnoisequick 8x8 +10.9%, AnglesFromVectors, 256 +25.1%, Matrix4x4_ToBonePose7s, 64 +47.4%, AnimateVertices_SSE, positions +20.8%, AnimateVertices_SSE, with normals +10.5%, S_MixToBuffer, mono +15.0%, S_MixToBuffer, mono, 8 speakers +12.2%, S_MixToBuffer, no sounds, 16 bits +42.2%, S_MixToBuffer, no sounds, 8 speakers C +45.7%, S_MixToBuffer, no sounds, effects +13.8%, 1024 frames for the device +26.0%, getsamplesfloat, 8 bits, 1000 +16.0%, getsamplesfloat, 16 bits, 1000 +16.6%, EntityFrame_WriteFrame +31.2%, EntityFrame4_WriteFrame and ack +12.6%, SVBSP 200 queries +29.1%, u8_tolower, 31 characters +79.4%, World_EntitiesInBox, small, 64 +22.0% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -100,6 +100,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `r_stats.c` | 5 | 3 | The graph, client only. Lines with swapped ends change the screenshots. The text of `r_speeds` isn't compared, because it has times |
 | `dpvsimpledecode.c` | 5 | 8 | A video with sound, client only. Not noticing its end makes the test fail. Its picture isn't compared, because the engine never shows it ([bug 103](KNOWN_BUGS.md#103)) |
 | `taskqueue.c` | 6 | 2 | Light that bounces off walls, client only: tasks in each frame, without other threads. Ignoring the order of tasks makes the test fail. Threads aren't reached |
+| `sv_save.c` | 2 | 4 | The server and the client load a game, save it, load that and save it again. They also load files from Quake, with Windows line ends, of another version, cut off, and with a missing map. The saved files and messages are compared. Entities that aren't put into the world, or texts in the wrong place, make the test fail |
 | `wad.c` | 3 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
 | `model_sprite.c` | 5 | 4 | Sprites of Quake, of Half-Life in three modes, an animated one with 32 bits and one of Quake 2, seen in a screenshot. Wrong transparency or edges change it |
 | `meshqueue.c` | 3 | 2 | Four transparent boards behind each other, a map with transparent surfaces, and an explosion, client only. A wrong order changes the screenshots |
@@ -112,7 +113,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 38 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 39 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -149,6 +150,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `r_stats.c` | The statistics are never set back to 0 | Yes, in all five playbacks |
 | `dpvsimpledecode.c` | The end of a video isn't noticed | No, the demos have no videos. The runtime test notices it |
 | `taskqueue.c` | Tasks don't wait for those before them | No. The runtime test notices it |
+| `sv_save.c` | Loaded entities aren't put into the world | No, the demos don't load games. The runtime test notices it |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |
@@ -156,7 +158,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 
 What it doesn't notice is left to the differential tests and the runtime test.
 
-Not covered by any automatic test: real sound cards, menus, live keyboard and mouse input, saved games, network play between two machines, real graphics drivers.
+Not covered by any automatic test: real sound cards, menus, live keyboard and mouse input, network play between two machines, real graphics drivers.
 
 ## Played by people
 

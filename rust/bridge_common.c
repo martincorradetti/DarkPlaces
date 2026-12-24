@@ -1,7 +1,8 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
-// com_game.c for how the engine is built, model_sprite.c for whether it is a server, and
-// r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene.
+// com_game.c for how the engine is built, model_sprite.c for whether it is a server,
+// r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
+// for what is saved.
 
 #include "quakedef.h"
 #include "sbar.h"
@@ -189,6 +190,33 @@ sceneview_t;
 
 statisticsview_t Bridge_Statistics(void);
 sceneview_t Bridge_StatisticsScene(void);
+
+// What the server has besides its entities that is saved, or changes when a game is loaded.
+// Described again in sv_save.rs.
+typedef struct savedserver_s
+{
+	qbool *active;
+	qbool *paused;
+	qbool *loadgame;
+	double *time;
+	const char *map;
+	const char *worldname;
+	world_t *world;
+	char (*lightstyles)[64];
+	char (*model_precache)[MAX_QPATH];
+	model_t **models;
+	char (*sound_precache)[MAX_QPATH];
+	float *spawn_parms;
+	double realtime;
+}
+savedserver_t;
+
+savedserver_t Bridge_SavedServer(void);
+prvm_edict_t *Bridge_ActivePlayer(int client);
+void Bridge_LeaveGame(void);
+void Bridge_JoinGame(void);
+void Bridge_UpdateAutoCvars(prvm_prog_t *prog);
+void Bridge_CloseSavedGame(qfile_t *file);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -407,4 +435,52 @@ sceneview_t Bridge_StatisticsScene(void)
 	view.world = world;
 	view.leaf = world && world->brush.PointInLeaf ? world->brush.PointInLeaf(world, r_refdef.view.origin) : NULL;
 	return view;
+}
+
+savedserver_t Bridge_SavedServer(void)
+{
+	savedserver_t server =
+	{
+		&sv.active, &sv.paused, &sv.loadgame, &sv.time, sv.worldbasename, sv.worldname, &sv.world, sv.lightstyles,
+		sv.model_precache, sv.models, sv.sound_precache, svs.clients ? svs.clients[0].spawn_parms : NULL, host.realtime,
+	};
+
+	return server;
+}
+
+// The entity of a player, or null if there is none with this number.
+prvm_edict_t *Bridge_ActivePlayer(int client)
+{
+	return svs.clients[client].active ? svs.clients[client].edict : NULL;
+}
+
+// Before a game is loaded. The next demo of the title screen doesn't start either.
+void Bridge_LeaveGame(void)
+{
+	if (host.hook.Disconnect)
+		host.hook.Disconnect(false, NULL);
+	if (host.hook.ToggleMenu)
+		host.hook.ToggleMenu();
+	cls.demonum = -1;
+}
+
+// Afterwards. A dedicated server has no player to join it.
+void Bridge_JoinGame(void)
+{
+	if (sv.active && host.hook.ConnectLocal)
+		host.hook.ConnectLocal();
+}
+
+// Gives a program the values of the settings that it knows.
+void Bridge_UpdateAutoCvars(prvm_prog_t *prog)
+{
+	Cvar_UpdateAllAutoCvars(prog->console_cmd->cvars);
+}
+
+void Bridge_CloseSavedGame(qfile_t *file)
+{
+	FS_Close(file);
+#ifdef __EMSCRIPTEN__
+	js_syncFS(false);
+#endif
 }

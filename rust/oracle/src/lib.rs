@@ -1932,6 +1932,69 @@ pub mod taskqueue {
     }
 }
 
+/// `sv_save.c`, with a small game that is the same for all threads. Program 0 is the server's,
+/// 1 another one.
+pub mod sv_save {
+    use super::*;
+    use dp_ffi::program::Program;
+    use dp_ffi::sv_save::{SavedServer, TextList};
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SV_Savegame_to(prog: *mut Program, name: *const c_char);
+        pub fn c_SV_Savegame_f(cmd: *mut c_void);
+        pub fn c_SV_Loadgame_f(cmd: *mut c_void);
+
+        /// Starts anew: whether there is a server and a client, what `SV_IsLocalServer` says,
+        /// how many players and entities there are, and the time.
+        pub fn oracle_new_game(
+            active: bool,
+            client: bool,
+            local: c_int,
+            players: c_int,
+            entities: c_int,
+            now: f64,
+        );
+        pub fn oracle_saved_program(program: c_int) -> *mut Program;
+        /// The 12 numbers of an entity, or the 6 global variables of the program for -1.
+        pub fn oracle_saved_numbers(program: c_int, entity: c_int) -> *mut f32;
+        pub fn oracle_remove_entity(program: c_int, entity: c_int);
+        /// Whether somebody plays.
+        pub fn oracle_set_player(number: c_int, active: bool);
+        pub fn oracle_set_map(name: *const c_char, time: f64);
+        /// What was written to a file since the last call.
+        pub fn oracle_written(length: *mut usize) -> *const u8;
+        /// Runs a command. Returns whether it left with [`oracle_error`].
+        pub fn oracle_try_command(
+            command: unsafe extern "C" fn(*mut c_void),
+            count: c_int,
+            words: *const *const c_char,
+        ) -> bool;
+        pub fn oracle_error() -> *const c_char;
+        /// Prints everything that loading can change.
+        pub fn oracle_print_saved();
+        /// Sizes, places and limits. Returns how many.
+        pub fn oracle_saved_layout(out: *mut usize) -> usize;
+
+        pub static mut current_skill: c_int;
+        /// A `cvar_t`.
+        pub static mut developer_entityparsing: u8;
+        pub fn Bridge_SavedServer() -> SavedServer;
+        pub fn BufStr_FindCreateReplace(
+            program: *mut Program,
+            index: c_int,
+            flags: c_uint,
+            format: *const c_char,
+        ) -> *mut TextList;
+        pub fn BufStr_Set(
+            program: *mut Program,
+            list: *mut TextList,
+            index: c_int,
+            text: *const c_char,
+        );
+    }
+}
+
 /// `snd_mix.c`. Its functions, and what they work on, are the same for all threads.
 pub mod mixer {
     use super::*;

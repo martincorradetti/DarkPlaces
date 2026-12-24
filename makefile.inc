@@ -66,7 +66,6 @@ OBJ_COMMON= \
 	sv_demo.o \
 	sv_main.o \
 	sv_phys.o \
-	sv_save.o \
 	sv_send.o \
 	sv_user.o \
 	svvm_cmds.o \

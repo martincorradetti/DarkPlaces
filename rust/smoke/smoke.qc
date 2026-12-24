@@ -19,6 +19,7 @@ void end_sys_globals;
 .float movetype, solid;
 .vector origin, velocity, angles;
 .string classname, model;
+.string message;
 .vector mins, maxs, size;
 .void() touch, think;
 .float nextthink;
@@ -820,6 +821,17 @@ void(float which, vector a, vector b) lightning =
 
 void() PlayerPostThink =
 {
+	if (mapname == "flooded")
+	{
+		// The player of a saved game, not a new one.
+		if (self.health == 77 && !shot)
+		{
+			shot = 1;
+			print("SMOKE loaded ", sprintf("%.9v %.9g %s\n", self.origin, total_monsters, world.message));
+			localcmd("quit\n");
+		}
+		return;
+	}
 	if (round)
 	{
 		later_round();

@@ -542,6 +542,10 @@ const FILES: &[(&str, &[&str])] = &[
         "sv_move.c",
         &["SV_CheckBottom", "SV_movestep", "VM_SV_MoveToGoal"],
     ),
+    (
+        "sv_save.c",
+        &["SV_Savegame_to", "SV_Savegame_f", "SV_Loadgame_f"],
+    ),
     ("svbsp.c", &["SVBSP_Init", "SVBSP_AddPolygon"]),
     (
         "taskqueue.c",
@@ -659,6 +663,19 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "size_t COM_ToLowerString(", "\n}\n"),
     ("fs.c", "const char *FS_FileWithoutPath (", "\n}\n"),
     ("fs.c", "void FS_StripExtension (", "\n}\n"),
+    ("fs.c", "void FS_DefaultExtension (", "\n}\n"),
+    ("common.c", "qbool COM_ParseToken_Simple(", "\n}\n"),
+    ("zone.c", "void Mem_ExpandableArray_FreeRecord(", "\n}\n"),
+    ("prvm_cmds.c", "static void BufStr_Expand(", "\n}\n"),
+    ("prvm_cmds.c", "static void BufStr_Shrink(", "\n}\n"),
+    (
+        "prvm_cmds.c",
+        "prvm_stringbuffer_t *BufStr_FindCreateReplace (",
+        "\n}\n",
+    ),
+    ("prvm_cmds.c", "void BufStr_Set(", "\n}\n"),
+    ("prvm_cmds.c", "void BufStr_Del(", "\n}\n"),
+    ("prvm_cmds.c", "void BufStr_Flush(", "\n}\n"),
 ];
 
 /// Because of bug 7 in `KNOWN_BUGS.md`, this file doesn't remember the entities that it has

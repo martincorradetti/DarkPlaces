@@ -13,6 +13,8 @@
 #include <ctype.h>
 sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
+char com_token[MAX_INPUTLINE];
+unsigned com_token_len;
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
@@ -585,6 +587,10 @@ size_t oracle_server_program_layout(size_t *out)
 		offsetof(prvm_prog_t, globaloffsets.self), offsetof(prvm_prog_t, globals), offsetof(prvm_prog_t, argc),
 		offsetof(prvm_prog_t, error_cmd), OFS_RETURN, OFS_PARM0,
 		offsetof(prvm_prog_t, fieldoffsets.velocity), offsetof(prvm_prog_t, fieldoffsets.view_ofs),
+		offsetof(prvm_prog_t, fieldoffsets.deadflag), offsetof(prvm_prog_t, fieldoffsets.message),
+		offsetof(prvm_prog_t, globaloffsets.intermission_running), offsetof(prvm_prog_t, globaloffsets.killed_monsters),
+		offsetof(prvm_prog_t, globaloffsets.total_monsters), offsetof(prvm_prog_t, entityfields),
+		offsetof(prvm_prog_t, stringbuffersarray),
 	};
 
 	memcpy(out, layout, sizeof(layout));
@@ -670,12 +676,14 @@ unsigned char *FS_LoadFile(const char *path, mempool_t *pool, qbool quiet, fs_of
 		// The engine has one zero behind the file. The original files read further than that.
 		data = (unsigned char *)Mem_Alloc(pool, file_size + 64);
 		memcpy(data, file_data, file_size);
-		*filesizepointer = file_size;
+		if (filesizepointer)
+			*filesizepointer = file_size;
 		return data;
 	}
 	i = find_file(path, quiet);
 
-	*filesizepointer = i < 0 ? 0 : files[i].size;
+	if (filesizepointer)
+		*filesizepointer = i < 0 ? 0 : files[i].size;
 	if (i < 0)
 		return NULL;
 	data = _Mem_Alloc(pool, NULL, files[i].size + 1, 16, __FILE__, __LINE__);
@@ -3088,4 +3096,443 @@ static void *resize_queue(void *data, size_t size)
 	queues[i].data = data;
 	queues[i].size = size;
 	return data;
+}
+
+// For sv_save.c: a small game. Its state is printed, and what is written to a file is kept.
+
+#define SAVED_FIELDS 12 // of each entity, see saved_program
+#define SAVED_GLOBALS 6
+#define SAVED_MODEL(name) ((model_t *)(size_t)(hash_bytes(name, strlen(name)) | 1))
+
+int current_skill;
+cvar_t skill = {.name = "skill"};
+cvar_t developer_entityparsing;
+static struct { char *data; size_t size, space; } written;
+static struct { prvm_vec_t globals[SAVED_GLOBALS]; cmd_state_t commands; int cvars; int local; client_t *clients; } saved;
+
+static void saved_error(const char *format, ...)
+{
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(error_text, sizeof(error_text), format, args);
+	va_end(args);
+	longjmp(abortframe, 1);
+}
+
+static void saved_places(prvm_prog_t *prog)
+{
+	int i;
+
+	for (i = 0; i < prog->max_edicts; i++)
+	{
+		prog->edicts[i].priv.server = (edict_engineprivate_t *)prog->edictprivate + i;
+		prog->edicts[i].fields.fp = prog->edictsfields.fp + i * SAVED_FIELDS;
+	}
+}
+
+// A program with some entities, all zero.
+static void saved_program(prvm_prog_t *prog, const char *name, int count)
+{
+	static char strings[] = "\0The Slipgate Complex\0\"a\ttab\", and a name that is too long for a comment\0caf\xc3\xa9 % s\x7f\n_";
+
+	memset(prog, 0, sizeof(*prog));
+	memset(&prog->fieldoffsets, 0xff, sizeof(prog->fieldoffsets));
+	memset(&prog->globaloffsets, 0xff, sizeof(prog->globaloffsets));
+	prog->name = name;
+	prog->strings = strings;
+	prog->stringssize = sizeof(strings);
+	prog->num_edicts = prog->max_edicts = count;
+	prog->limit_edicts = MAX_EDICTS;
+	prog->edicts = calloc(MAX_EDICTS, sizeof(*prog->edicts));
+	prog->edictprivate = calloc(count, sizeof(edict_engineprivate_t));
+	prog->edictsfields.fp = calloc(count * SAVED_FIELDS, sizeof(prvm_vec_t));
+	prog->entityfields = SAVED_FIELDS;
+	memset(saved.globals, 0, sizeof(saved.globals));
+	prog->globals.fp = saved.globals;
+	prog->progs_mempool = (mempool_t *)&pools[1];
+	prog->console_cmd = &saved.commands;
+	saved.commands.cvars = (cvar_state_t *)&saved.cvars;
+	prog->error_cmd = saved_error;
+	prog->globaloffsets.killed_monsters = 1;
+	prog->globaloffsets.total_monsters = 2;
+	prog->globaloffsets.intermission_running = 3;
+	prog->fieldoffsets.origin = 0;
+	prog->fieldoffsets.mins = 3;
+	prog->fieldoffsets.maxs = 6;
+	prog->fieldoffsets.deadflag = 9;
+	prog->fieldoffsets.message = 10;
+	prog->fieldoffsets.solid = 11;
+	Mem_ExpandableArray_NewArray(&prog->stringbuffersarray, prog->progs_mempool, sizeof(prvm_stringbuffer_t), 64);
+	saved_places(prog);
+}
+
+static void saved_free(prvm_prog_t *prog)
+{
+	if (prog->console_cmd != &saved.commands) // not from saved_program
+		return;
+	BufStr_Flush(prog);
+	free(prog->edicts);
+	free(prog->edictprivate);
+	free(prog->edictsfields.fp);
+	memset(prog, 0, sizeof(*prog));
+}
+
+// Only what this uses. All of it takes much longer.
+static void saved_clear_server(void)
+{
+	sv.active = sv.paused = sv.loadgame = false;
+	sv.time = 0;
+	sv.worldbasename[0] = sv.worldname[0] = 0;
+	memset(&sv.world, 0, sizeof(sv.world));
+	memset(sv.lightstyles, 0, sizeof(sv.lightstyles));
+	memset(sv.model_precache, 0, sizeof(sv.model_precache));
+	memset(sv.models, 0, sizeof(sv.models));
+	memset(sv.sound_precache, 0, sizeof(sv.sound_precache));
+}
+
+static void saved_disconnect(qbool leaving, const char *reason, ...)
+{
+	Con_Printf("disconnect %i %s\n", leaving, reason ? reason : "(null)");
+}
+
+static void saved_menu(void)
+{
+	Con_Print("menu\n");
+}
+
+static void saved_connect(void)
+{
+	Con_Print("connect\n");
+}
+
+// Starts anew. The first program is the server's, the second one is another.
+void oracle_new_game(qbool active, qbool client, int local, int players, int entities, double now)
+{
+	int i;
+
+	for (i = 0;i < 2;i++)
+	{
+		saved_free(prvm_prog_list + i);
+		saved_program(prvm_prog_list + i, i ? "menu" : "server", entities);
+	}
+	free(saved.clients);
+	svs.clients = saved.clients = calloc(players, sizeof(client_t));
+	svs.maxclients = players;
+	for (i = 0;i < players;i++)
+		svs.clients[i].edict = SVVM_prog->edicts + i + 1;
+	saved_clear_server();
+	sv.active = active;
+	host.realtime = now;
+	host.hook.Disconnect = client ? saved_disconnect : NULL;
+	host.hook.ToggleMenu = client ? saved_menu : NULL;
+	host.hook.ConnectLocal = client ? saved_connect : NULL;
+	cls.demonum = 3;
+	current_skill = 9;
+	skill.value = 9;
+	saved.local = local;
+	landscape.quiet = false;
+	landscape.surprises = 0;
+}
+
+prvm_prog_t *oracle_saved_program(int program)
+{
+	return prvm_prog_list + program;
+}
+
+// The numbers of an entity of a program, or its global variables for -1.
+prvm_vec_t *oracle_saved_numbers(int program, int entity)
+{
+	prvm_prog_t *prog = prvm_prog_list + program;
+
+	return entity < 0 ? prog->globals.fp : prog->edicts[entity].fields.fp;
+}
+
+void oracle_remove_entity(int program, int entity)
+{
+	prvm_prog_list[program].edicts[entity].free = true;
+}
+
+void oracle_set_player(int number, qbool active)
+{
+	svs.clients[number].active = active;
+}
+
+void oracle_set_map(const char *name, double time)
+{
+	dp_strlcpy(sv.worldbasename, name, sizeof(sv.worldbasename));
+	sv.time = time;
+}
+
+// What was written to a file since the last call.
+const char *oracle_written(size_t *length)
+{
+	*length = written.size;
+	written.size = 0;
+	return written.data;
+}
+
+// Runs a command with these words. Returns whether it left with an error.
+qbool oracle_try_command(void (*command)(cmd_state_t *), int count, const char **words)
+{
+	static cmd_state_t cmd;
+
+	cmd.argc = count;
+	memcpy(cmd.argv, words, count * sizeof(*words));
+	cmd.null_string = "";
+	if (setjmp(abortframe))
+		return true;
+	command(&cmd);
+	return false;
+}
+
+static void print_bits(const char *what, const prvm_vec_t *values, int count)
+{
+	int i;
+
+	Con_Print(what);
+	for (i = 0;i < count;i++)
+		Con_Printf(" %08x", ((const unsigned int *)values)[i]);
+	Con_Print("\n");
+}
+
+// Prints everything that loading can change.
+void oracle_print_saved(void)
+{
+	prvm_prog_t *prog = SVVM_prog;
+	unsigned int removed = 0;
+	int i, k, empty = 0;
+
+	Con_Printf("server %i %i %i \"%s\" %a\n", sv.active, sv.paused, sv.loadgame, sv.worldbasename, sv.time);
+	Con_Printf("skill %i %f demo %i\n", current_skill, skill.value, cls.demonum);
+	for (i = 0;i < svs.maxclients;i++)
+		print_bits("player", svs.clients[i].spawn_parms, NUM_SPAWN_PARMS);
+	for (i = 0;i < MAX_LIGHTSTYLES;i++)
+		if (sv.lightstyles[i][0])
+			Con_Printf("style %i \"%s\"\n", i, sv.lightstyles[i]);
+	for (i = 0;i < MAX_MODELS;i++)
+		if (sv.model_precache[i][0] || sv.models[i])
+			Con_Printf("model %i \"%s\" %i\n", i, sv.model_precache[i], sv.models[i] == SAVED_MODEL(sv.model_precache[i]));
+	for (i = 0;i < MAX_SOUNDS;i++)
+		if (sv.sound_precache[i][0])
+			Con_Printf("sound %i \"%s\"\n", i, sv.sound_precache[i]);
+	Con_Printf("lists %i\n", (int)Mem_ExpandableArray_IndexRange(&prog->stringbuffersarray));
+	for (i = 0;i < (int)Mem_ExpandableArray_IndexRange(&prog->stringbuffersarray);i++)
+	{
+		prvm_stringbuffer_t *list = Mem_ExpandableArray_RecordAtIndex(&prog->stringbuffersarray, i);
+
+		if (!list)
+			continue;
+		Con_Printf("list %i flags %i, %i of %i\n", i, list->flags, list->num_strings, list->max_strings);
+		for (k = 0;k < list->num_strings;k++)
+			if (list->strings[k])
+				Con_Printf("%i \"%s\"\n", k, list->strings[k]);
+	}
+	print_bits("globals", prog->globals.fp, SAVED_GLOBALS);
+	Con_Printf("entities %i of %i\n", prog->num_edicts, prog->max_edicts);
+	for (i = 0;i < prog->max_edicts;i++)
+	{
+		qbool linked = prog->edicts[i].priv.server->areagrid[0].list.prev != NULL;
+
+		for (k = 0;k < SAVED_FIELDS && !((int *)prog->edicts[i].fields.fp)[k];k++)
+			;
+		if (k == SAVED_FIELDS && !linked)
+		{
+			empty++;
+			if (prog->edicts[i].free)
+				removed = removed * 31 + i;
+			continue;
+		}
+		Con_Printf("entity %i%s%s", i, prog->edicts[i].free ? " free" : "", linked ? " linked" : "");
+		print_bits("", prog->edicts[i].fields.fp, SAVED_FIELDS);
+	}
+	Con_Printf("%i empty, removed %08x\n", empty, removed);
+}
+
+size_t oracle_saved_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(savedserver_t), offsetof(savedserver_t, paused), offsetof(savedserver_t, loadgame), offsetof(savedserver_t, time),
+		offsetof(savedserver_t, map), offsetof(savedserver_t, worldname), offsetof(savedserver_t, world),
+		offsetof(savedserver_t, lightstyles), offsetof(savedserver_t, model_precache), offsetof(savedserver_t, models),
+		offsetof(savedserver_t, sound_precache), offsetof(savedserver_t, spawn_parms), offsetof(savedserver_t, realtime),
+		sizeof(prvm_stringbuffer_t), offsetof(prvm_stringbuffer_t, num_strings), offsetof(prvm_stringbuffer_t, strings),
+		offsetof(prvm_stringbuffer_t, origin), offsetof(prvm_stringbuffer_t, flags),
+		SAVEGAME_COMMENT_LENGTH, NUM_SPAWN_PARMS, MAX_QPATH, sizeof(sv.lightstyles[0]), MAX_LIGHTSTYLES, MAX_MODELS, MAX_SOUNDS,
+		MAX_EDICTS, STRINGBUFFER_SAVED, STRINGBUFFER_QCFLAGS, STRINGBUFFER_TEMP, sizeof(com_token),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+qfile_t *FS_OpenRealFile(const char *filepath, const char *mode, qbool quiet)
+{
+	Con_Printf("create %s %s %i\n", filepath, mode, quiet);
+	if (!strncmp(filepath, "locked", 6))
+		return NULL;
+	open_files++;
+	return calloc(1, sizeof(qfile_t));
+}
+
+int FS_Printf(qfile_t *file, const char *format, ...)
+{
+	va_list args;
+	int length;
+
+	if (!written.data)
+		written.data = malloc(written.space = 1 << 16);
+	for (;;)
+	{
+		va_start(args, format);
+		length = vsnprintf(written.data + written.size, written.space - written.size, format, args);
+		va_end(args);
+		if (length < 0)
+			abort();
+		if (written.size + length < written.space)
+			break;
+		written.data = realloc(written.data, written.space *= 2);
+	}
+	written.size += length;
+	return length;
+}
+
+int FS_Print(qfile_t *file, const char *msg)
+{
+	return FS_Printf(file, "%s", msg);
+}
+
+static void saved_write(qfile_t *f, const prvm_vec_t *values, int count)
+{
+	int i;
+
+	FS_Print(f, "{\n");
+	for (i = 0;i < count;i++)
+		if (((const int *)values)[i])
+			FS_Printf(f, "\"n%i\" \"%.9g\"\n", i, values[i]);
+	FS_Print(f, "}\n");
+}
+
+void PRVM_ED_WriteGlobals(prvm_prog_t *prog, qfile_t *f)
+{
+	saved_write(f, prog->globals.fp, SAVED_GLOBALS);
+}
+
+void PRVM_ED_Write(prvm_prog_t *prog, qfile_t *f, prvm_edict_t *ed)
+{
+	saved_write(f, ed->fields.fp, ed->free ? 0 : SAVED_FIELDS);
+}
+
+// Reads names and values until a brace. Returns how many.
+static int saved_parse(prvm_prog_t *prog, const char *data, prvm_vec_t *values, int count)
+{
+	int i, pairs;
+
+	for (pairs = 0;;pairs++)
+	{
+		if (!COM_ParseToken_Simple(&data, false, false, true))
+			prog->error_cmd("no brace at the end");
+		if (com_token[0] == '}')
+			return pairs;
+		i = com_token[0] == 'n' ? atoi(com_token + 1) : -1;
+		if (!COM_ParseToken_Simple(&data, false, true, true) || com_token[0] == '}')
+			prog->error_cmd("%i has no value", i);
+		if (i >= 0 && i < count)
+			values[i] = atof(com_token);
+		else
+			Con_Printf("%i is unknown\n", i);
+	}
+}
+
+void PRVM_ED_ParseGlobals(prvm_prog_t *prog, const char *data)
+{
+	saved_parse(prog, data, prog->globals.fp, SAVED_GLOBALS);
+}
+
+const char *PRVM_ED_ParseEdict(prvm_prog_t *prog, const char *data, prvm_edict_t *ent, qbool saveload)
+{
+	if (!saveload)
+		Con_Print("not saved\n");
+	if (!saved_parse(prog, data, ent->fields.fp, SAVED_FIELDS))
+		ent->free = true;
+	return data;
+}
+
+void Cvar_UpdateAllAutoCvars(cvar_state_t *cvars)
+{
+	Con_Printf("settings %i\n", cvars == (cvar_state_t *)&saved.cvars);
+}
+
+void PRVM_MEM_IncreaseEdicts(prvm_prog_t *prog)
+{
+	int count = min(prog->max_edicts + 256, prog->limit_edicts);
+	prvm_vec_t *fields = calloc(count * SAVED_FIELDS, sizeof(*fields));
+	edict_engineprivate_t *priv = calloc(count, sizeof(*priv));
+
+	Con_Printf("%i entities instead of %i\n", count, prog->max_edicts);
+	memcpy(fields, prog->edictsfields.fp, prog->max_edicts * SAVED_FIELDS * sizeof(*fields));
+	memcpy(priv, prog->edictprivate, prog->max_edicts * sizeof(*priv));
+	free(prog->edictsfields.fp);
+	free(prog->edictprivate);
+	prog->edictsfields.fp = fields;
+	prog->edictprivate = priv;
+	prog->max_edicts = count;
+	saved_places(prog);
+}
+
+int SV_IsLocalServer(void)
+{
+	return saved.local;
+}
+
+// The players move, as when the game has space for more of them than before.
+void SV_SpawnServer(const char *map)
+{
+	static const vec3_t mins = {-512, -512, -64}, maxs = {512, 512, 64};
+	client_t *clients;
+	int i;
+
+	Con_Printf("spawn \"%s\" %i\n", map, sv.active);
+	dp_strlcpy(com_token, "spawned", sizeof(com_token));
+	if (!strcmp(map, "broken"))
+		Host_Error("this map doesn't work");
+	saved_clear_server();
+	if (!strcmp(map, "missing"))
+		return;
+	saved_free(SVVM_prog);
+	saved_program(SVVM_prog, "server", 5);
+	clients = calloc(svs.maxclients, sizeof(client_t));
+	for (i = 0;i < svs.maxclients;i++)
+		clients[i].spawn_parms[i] = 7;
+	free(saved.clients);
+	svs.clients = saved.clients = clients;
+	sv.active = true;
+	sv.time = 1;
+	dp_strlcpy(sv.worldbasename, map, sizeof(sv.worldbasename));
+	dpsnprintf(sv.worldname, sizeof(sv.worldname), "maps/%s.bsp", map);
+	dp_strlcpy(sv.lightstyles[0], "spawned", sizeof(sv.lightstyles[0]));
+	dp_strlcpy(sv.lightstyles[200], "spawned", sizeof(sv.lightstyles[200]));
+	dp_strlcpy(sv.model_precache[1], sv.worldname, sizeof(sv.model_precache[1]));
+	sv.models[1] = SAVED_MODEL(sv.worldname);
+	dp_strlcpy(sv.sound_precache[1], "spawned.wav", sizeof(sv.sound_precache[1]));
+	BufStr_Set(SVVM_prog, BufStr_FindCreateReplace(SVVM_prog, 1, STRINGBUFFER_SAVED, "string"), 0, "spawned");
+	World_Start(&sv.world);
+	World_SetSize(&sv.world, sv.worldname, mins, maxs, SVVM_prog);
+	for (i = 1;i < 5;i++)
+	{
+		vec3_t place = {i * 100, i * 50, i};
+
+		oracle_saved_numbers(0, i)[i] = i;
+		oracle_saved_numbers(0, i)[11] = SOLID_BSP;
+		World_LinkEdict(&sv.world, SVVM_prog->edicts + i, place, place, false);
+	}
+	SVVM_prog->edicts[3].free = true;
+}
+
+model_t *Mod_ForName(const char *name, qbool crash, qbool checkdisk, const char *parentname)
+{
+	Con_Printf("load \"%s\" %i %i %s\n", name, crash, checkdisk, parentname ? parentname : "(null)");
+	dp_strlcpy(com_token, "loaded", sizeof(com_token));
+	return SAVED_MODEL(name);
 }

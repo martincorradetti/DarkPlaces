@@ -28,7 +28,7 @@ const FUNCTIONS: usize = 47;
 /// `memexpandablearray_t`
 #[repr(C)]
 #[derive(Debug)]
-struct ExpandableArray {
+pub struct ExpandableArray {
     pool: *mut c_void,
     sizes: [usize; 4],
     arrays: *mut c_void,
@@ -63,7 +63,9 @@ pub struct Program {
     strings: *mut c_char,
     strings_size: c_int,
     definitions: [*mut c_void; 3],
-    sizes: [c_int; 17],
+    /// How many numbers the fields of an entity have.
+    pub entity_size: c_int,
+    sizes: [c_int; 16],
     statement_places: [*mut c_int; 2],
     statement_profile: *mut f64,
     statements_covered: c_int,
@@ -73,7 +75,8 @@ pub struct Program {
     pub globals: *mut f32,
     known_string_counts: [c_int; 3],
     known_strings: [*mut c_void; 4],
-    string_buffers: ExpandableArray,
+    /// Lists of texts.
+    pub string_buffers: ExpandableArray,
     garbage_collection: [c_int; 5],
     pool: *mut c_void,
     builtins: *mut c_void,
@@ -143,6 +146,8 @@ pub enum Field {
     Angles = 18,
     /// What kind of entity it is.
     ClassName = 46,
+    /// Whether it is dead.
+    DeadFlag = 68,
     /// The entity that it fights.
     Enemy = 78,
     /// Bits such as whether it stands on the ground.
@@ -154,6 +159,8 @@ pub enum Field {
     /// The direction that it turns to.
     IdealYaw = 101,
     Maxs = 120,
+    /// A text for the player. In the first entity, the name of the map.
+    Message = 121,
     Mins = 122,
     /// How it moves.
     MoveType = 128,
@@ -168,8 +175,13 @@ pub enum Field {
 /// The place of a global variable in [`Program::global_places`], in the same way.
 #[derive(Clone, Copy, Debug)]
 pub enum Global {
+    /// Whether the level is over.
+    Intermission = 27,
+    /// How many monsters were killed.
+    KilledMonsters = 28,
     /// The entity that the program is working on.
     Current = 104,
+    TotalMonsters = 112,
 }
 
 /// Where the program stores what a function of the engine returns, and its first argument.
@@ -236,7 +248,7 @@ unsafe extern "C" {
     /// is the server's.
     static mut prvm_prog_list: Program;
     /// The text that belongs to a string in QuakeC.
-    fn PRVM_GetString(program: *mut Program, string: c_int) -> *const c_char;
+    pub(crate) fn PRVM_GetString(program: *mut Program, string: c_int) -> *const c_char;
 }
 
 /// The server's program.
@@ -329,6 +341,24 @@ impl Program {
             if let Some(place) = Self::place(program, entity, field) {
                 place.cast::<[f32; N]>().write(value);
             }
+        }
+    }
+
+    /// The number in a global variable of the type `float`, or 0 if there is no such
+    /// variable. The engine adds all that it knows.
+    ///
+    /// # Safety
+    ///
+    /// `program` must be loaded.
+    pub(crate) unsafe fn global_float(program: *mut Self, global: Global) -> f32 {
+        // SAFETY: the caller guarantees this, and the engine sets the places of all
+        // variables.
+        unsafe {
+            let place = usize::try_from((*program).global_places[global as usize]);
+            if place.is_err() {
+                engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!());
+            }
+            place.map_or(0.0, |place| (*program).globals.add(place).read())
         }
     }
 
