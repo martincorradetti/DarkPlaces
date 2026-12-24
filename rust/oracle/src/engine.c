@@ -94,6 +94,7 @@ mempool_t *tempmempool;
 static char pools[2];
 mempool_t *zonemempool = (mempool_t *)&pools[0];
 static _Thread_local int allocations;
+static _Thread_local size_t last_allocation;
 
 void *oracle_pool(void)
 {
@@ -103,6 +104,12 @@ void *oracle_pool(void)
 int oracle_allocations(void)
 {
 	return allocations;
+}
+
+// The size of the last new block of memory.
+size_t oracle_last_allocation(void)
+{
+	return last_allocation;
 }
 
 mempool_t *_Mem_AllocPool(const char *name, unsigned flags, mempool_t *parent, const char *filename, int fileline)
@@ -134,6 +141,7 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 		return memset(memory, 0xa5, size);
 	}
 	allocations++;
+	last_allocation = size;
 	if (large && pool != tempmempool)
 		return memory;
 	return memset(memory, pool == tempmempool ? 0xa5 : 0, size);
@@ -576,15 +584,20 @@ size_t oracle_database4_layout(size_t *out)
 
 // Files that a test makes up. Each thread has its own.
 
-static _Thread_local struct { char name[64]; const unsigned char *data; size_t size; } files[8];
+static _Thread_local struct { char name[160]; const unsigned char *data; size_t size; } files[8];
 
 // Without data, there is no such file.
 void oracle_set_file(const char *name, const unsigned char *data, size_t size)
 {
 	int i;
 
-	for (i = 0;files[i].name[0] && strcmp(files[i].name, name);i++)
+	for (i = 0;i < 8 && strcmp(files[i].name, name);i++)
 		;
+	if (i == 8)
+		for (i = 0;i < 8 && files[i].data;i++)
+			;
+	if (i == 8)
+		abort(); // too many at the same time
 	dp_strlcpy(files[i].name, name, sizeof(files[i].name));
 	files[i].data = data;
 	files[i].size = size;
@@ -838,11 +851,6 @@ void oracle_set_underwater(qbool underwater, double frametime)
 	cl.realframetime = frametime;
 }
 
-qbool S_LoadSound(sfx_t *sfx, qbool complain)
-{
-	return sfx->fetcher != NULL && complain;
-}
-
 void S_StopChannel(unsigned int channel_ind, qbool lockmutex, qbool freesfx)
 {
 	if (lockmutex || freesfx || stopped >= 64)
@@ -885,7 +893,8 @@ size_t oracle_mixer_layout(size_t *out)
 		sizeof(listener_t), offsetof(listener_t, channel_unswapped), offsetof(listener_t, yawangle),
 		offsetof(listener_t, dotscale), offsetof(listener_t, dotbias), offsetof(listener_t, ambientvolume),
 		sizeof(speakerlayout_t), offsetof(speakerlayout_t, name), offsetof(speakerlayout_t, channels),
-		offsetof(speakerlayout_t, listeners),
+		offsetof(speakerlayout_t, listeners), sizeof(snd_ringbuffer_t), offsetof(snd_ringbuffer_t, ring),
+		offsetof(snd_ringbuffer_t, maxframes), offsetof(snd_ringbuffer_t, startframe), offsetof(snd_ringbuffer_t, endframe),
 	};
 
 	memcpy(out, layout, sizeof(layout));
@@ -1768,4 +1777,49 @@ void R_SkinFrame_PrepareForPurge(void)
 void R_SkinFrame_Purge(void)
 {
 	Con_Printf("purge\n");
+}
+
+// For snd_mem.c. WAV files are loaded by the original snd_wav.c or its replacement.
+
+static qbool modules = true;
+
+// Whether there is a buffer for the sound, and the engine is built with support for modules.
+void oracle_set_sound(qbool buffer, qbool with_modules)
+{
+	snd_renderbuffer = buffer ? &renderbuffer : NULL;
+	modules = with_modules;
+}
+
+// Finds one of the files that a test makes up. If its contents start with an X, it is damaged.
+static qbool load_compressed(const char *kind, const char *filename, sfx_t *sfx)
+{
+	int i;
+
+	Con_Printf("%s of %s, peak %a, flags %u, loaded %i: ", kind, sfx->name, sfx->volume_peak, sfx->flags, sfx->fetcher != NULL);
+	i = find_file(filename, false);
+	if (i < 0 || files[i].data[0] == 'X')
+		return false;
+	sfx->volume_peak = 0.5;
+	sfx->fetcher_data = files;
+	return true;
+}
+
+qbool OGG_LoadVorbisFile(const char *filename, sfx_t *sfx)
+{
+	return load_compressed("ogg", filename, sfx);
+}
+
+qbool XMP_LoadModFile(const char *filename, sfx_t *sfx)
+{
+	return modules && load_compressed("module", filename, sfx);
+}
+
+void SCR_PushLoadingScreen(const char *msg, float len_in_parent)
+{
+	Con_Printf("loading %s, %a {\n", msg, len_in_parent);
+}
+
+void SCR_PopLoadingScreen(qbool redraw)
+{
+	Con_Printf("} redraw %i\n", redraw);
 }

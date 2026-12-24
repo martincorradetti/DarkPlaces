@@ -400,6 +400,7 @@ const FILES: &[(&str, &[&str])] = &[
             "R_Modules_DeviceRestored",
         ],
     ),
+    ("snd_mem.c", &["Snd_CreateRingBuffer", "S_LoadSound"]),
     ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     ("sv_ents4.c", &["EntityFrame4_WriteFrame"]),
@@ -535,8 +536,9 @@ fn main() {
         .flag("-fPIC")
         .flag("-D_FILE_OFFSET_BITS=64")
         .flag("-D__KERNEL_STRICT_NAMES")
-        // As in the client, which is the only one that this matters for.
+        // As in the client, which is the only one that these matter for.
         .flag("-DCONFIG_VIDEO_CAPTURE")
+        .flag("-DUSEXMP")
         .warnings(false);
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
         build.flag("-mno-avx");
@@ -550,9 +552,10 @@ fn main() {
     println!("cargo::rerun-if-changed=../bridge_common.c");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
-    let forced = "src/forced_game.c";
-    println!("cargo::rerun-if-changed={forced}");
-    build.file(forced);
+    for variant in ["src/forced_game.c", "src/no_modules.c"] {
+        println!("cargo::rerun-if-changed={variant}");
+        build.file(variant);
+    }
 
     // `engine.c` includes these. In a file of their own, the linker wouldn't find
     // them either.

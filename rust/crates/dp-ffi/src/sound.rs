@@ -48,6 +48,8 @@ pub struct Sfx {
 }
 
 impl Sfx {
+    /// In `flags`: there was no file for it.
+    pub const FILEMISSING: c_uint = 1 << 0;
     /// In `flags`: decompressed while it is played.
     pub const STREAMED: c_uint = 1 << 2;
 }
@@ -112,12 +114,21 @@ pub type GetSamples = unsafe extern "C" fn(
     outsamplesfloat: *mut f32,
 );
 
-/// `snd_ringbuffer_t`: what has been mixed and not played yet, up to its format.
+/// `snd_ringbuffer_t`: what has been mixed and not played yet. It goes on at the start
+/// after the end.
 #[repr(C)]
 #[derive(Debug)]
 pub struct RenderBuffer {
     /// What the sound card wants.
     pub format: Format,
+    /// The samples.
+    pub ring: *mut u8,
+    /// How many frames fit into it, which are samples for all channels.
+    pub maxframes: c_uint,
+    /// The first frame that hasn't been played.
+    pub startframe: c_uint,
+    /// Where the next frame goes.
+    pub endframe: c_uint,
 }
 
 /// `listener_t`: a speaker.
@@ -168,7 +179,15 @@ unsafe extern "C" {
     pub(crate) fn S_LoadSound(sfx: *mut Sfx, complain: bool) -> bool;
     /// Stops a channel. Without `lockmutex`, the caller must have the lock.
     pub(crate) fn S_StopChannel(channel_ind: c_uint, lockmutex: bool, freesfx: bool);
-    // These four are in `rust/bridge.c`.
+    /// Loads an Ogg file, unless the sound is already loaded. Returns whether it is.
+    pub(crate) fn OGG_LoadVorbisFile(filename: *const c_char, sfx: *mut Sfx) -> bool;
+    /// Starts showing what is being loaded, and how much of the whole that is.
+    pub(crate) fn SCR_PushLoadingScreen(msg: *const c_char, len_in_parent: f32);
+    /// Ends the last one that was started.
+    pub(crate) fn SCR_PopLoadingScreen(redraw: bool);
+    // These five are in `rust/bridge.c`.
+    /// Loads a music module, if the engine was built with support for them.
+    pub(crate) fn Bridge_LoadModule(filename: *const c_char, sfx: *mut Sfx) -> bool;
     pub(crate) fn Bridge_ViewUnderwater() -> bool;
     pub(crate) fn Bridge_FrameTime() -> f64;
     pub(crate) fn Bridge_CapturingVideo() -> bool;

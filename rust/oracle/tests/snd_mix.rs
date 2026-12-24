@@ -7,7 +7,7 @@ use std::sync::{Mutex, PoisonError};
 
 use dp_ffi::snd_mix::{S_MixToBuffer, S_SetUnderwaterIntensity};
 use dp_ffi::sound::{Channel, Fetcher, Format, RenderBuffer, Sfx, Speaker, SpeakerLayout};
-use dp_oracle::{Rng, mixer::*, sound::new_sound};
+use dp_oracle::{Rng, console, mixer::*, sound::new_sound};
 
 /// Everything here is the same for all threads, so only one test uses it at a time.
 static ENGINE: Mutex<()> = Mutex::new(());
@@ -46,7 +46,7 @@ static FETCHER: Fetcher = Fetcher {
 
 #[test]
 fn layouts_match() {
-    let mut c = [0; 20];
+    let mut c = [0; 30];
     // SAFETY: there is enough space.
     let count = unsafe { oracle_mixer_layout(c.as_mut_ptr()) };
     let rust = [
@@ -63,6 +63,11 @@ fn layouts_match() {
         offset_of!(SpeakerLayout, name),
         offset_of!(SpeakerLayout, channels),
         offset_of!(SpeakerLayout, listeners),
+        size_of::<RenderBuffer>(),
+        offset_of!(RenderBuffer, ring),
+        offset_of!(RenderBuffer, maxframes),
+        offset_of!(RenderBuffer, startframe),
+        offset_of!(RenderBuffer, endframe),
     ];
     assert_eq!(c[..count], rust);
 }
@@ -75,6 +80,8 @@ struct Outcome {
     stopped: Vec<c_uint>,
     reads: Vec<[c_int; 3]>,
     captured: Vec<[u32; 8]>,
+    /// About sounds that aren't loaded, because there is no file.
+    messages: Vec<u8>,
 }
 
 impl Outcome {
@@ -82,6 +89,7 @@ impl Outcome {
     fn compare(&self, rust: &Self, what: &str) {
         assert_eq!(self.reads, rust.reads, "reads, {what}");
         assert_eq!(self.stopped, rust.stopped, "stopped, {what}");
+        assert_eq!(self.messages, rust.messages, "messages, {what}");
         assert_eq!(self.positions, rust.positions, "positions, {what}");
         let first = |a: &[u8], b: &[u8]| a.iter().zip(b).position(|(a, b)| a != b);
         assert_eq!(first(&self.output, &rust.output), None, "output, {what}");
@@ -107,6 +115,13 @@ unsafe fn mix(
     // SAFETY: the caller guarantees this, and there is enough space.
     unsafe {
         READS.lock().unwrap().clear();
+        let sounds = std::slice::from_raw_parts(oracle_channels(CHANNELS as c_uint), CHANNELS);
+        for sfx in sounds.iter().map(|channel| channel.sfx) {
+            if !sfx.is_null() {
+                // Tries again to load it.
+                (*sfx).flags = 0;
+            }
+        }
         function(output.as_mut_ptr().cast(), frames as c_uint);
         assert_eq!(output[frames * size..], [0x55; 8]);
         let channels = std::slice::from_raw_parts(oracle_channels(CHANNELS as c_uint), CHANNELS);
@@ -124,6 +139,7 @@ unsafe fn mix(
                 .iter()
                 .map(|frame| frame.map(f32::to_bits))
                 .collect(),
+            messages: console(),
         }
     }
 }
@@ -137,6 +153,7 @@ struct Seen {
     captured: usize,
     skipped_end: usize,
     several_fetches: usize,
+    missing: usize,
 }
 
 /// A sound of any length, sometimes a very short one, that may be repeated.
@@ -282,6 +299,7 @@ fn mixing_matches() {
                 );
 
                 seen.ended += c.stopped.len();
+                seen.missing += usize::from(!c.messages.is_empty());
                 seen.captured += c.captured.len();
                 let mut last = [-1; 3];
                 for read in &c.reads {
@@ -313,6 +331,7 @@ fn mixing_matches() {
         captured,
         skipped_end,
         several_fetches,
+        missing,
     } = seen;
     println!("{seen:?}");
     assert!(
@@ -320,6 +339,7 @@ fn mixing_matches() {
         "{seen:?}"
     );
     assert!(captured > 1_000_000 && several_fetches > 5_000, "{seen:?}");
+    assert!(missing > 1_000, "{seen:?}");
     // Sounds that are over without being noticed, because of a bug.
     assert!(skipped_end > 100, "{seen:?}");
 }

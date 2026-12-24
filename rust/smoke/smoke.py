@@ -488,7 +488,7 @@ pausesound 0
 wait; wait
 stopsound
 wait
-play2 smoke/cut smoke/short smoke/empty smoke/head smoke/float smoke/many smoke/text smoke/missing
+play2 smoke/cut smoke/short smoke/empty smoke/head smoke/float smoke/many smoke/text smoke/missing smoke/outside
 wait; wait
 soundlist
 echo SOUND done
@@ -993,6 +993,9 @@ def write_data(root):
     (game / "sound" / "smoke").mkdir(parents=True)
     for name, data in build_sounds().items():
         (game / "sound" / "smoke" / f"{name}.wav").write_bytes(data)
+    # Found last, because it isn't in the folder for sounds.
+    (game / "smoke").mkdir()
+    (game / "smoke" / "outside.wav").write_bytes(build_wave(random.Random(8000), 8000, 1, 16, 8000))
     (game / "sound.cfg").write_text(SOUND_SCRIPT)
     (game / "thread.cfg").write_text(THREAD_SCRIPT)
     (game / "progs").mkdir()

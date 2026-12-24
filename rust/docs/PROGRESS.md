@@ -10,12 +10,12 @@ Last updated: 2026-12-23
 | 4. Files and formats | 4 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c` |
 | 5. Network | 10 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
-| 7. Server, client, sound | 3 files migrated: `snd_mix.c`, `sv_move.c`, `phys.c` |
+| 7. Server, client, sound | 4 files migrated: `snd_mem.c`, `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 2 files migrated: `meshqueue.c`, `r_modules.c` |
 
-40 of 118 C files have a Rust replacement: about 15,200 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+41 of 118 C files have a Rust replacement: about 15,300 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c` and `cl_ents_qw.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c` and `snd_mem.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -59,6 +59,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `cl_ents.c` | Same entities, same history and same messages on the console for 600 random clients that read up to 80 frames each, a fifth of them damaged, for 40,000 single updates, and for 360 frames with up to 65,536 entities | 4% slower | C |
 | `cl_ents4.c` | Same entities, same history and same messages on the console for 500 random clients that read up to 80 frames each, a sixth of them damaged and a sixth with frames that get lost | 4% slower | C |
 | `cl_ents_qw.c` | Same players and entities, same snapshots, view, errors and messages on the console for 3,000 random clients of QuakeWorld servers that read up to 20 messages each, a quarter of them with damaged ones | Entities 5% slower, a player 12% slower | C |
+| `snd_mem.c` | Same files tried in the same order, same results and messages for 200,000 random names and files, with and without support for music modules; same buffers for 20,000 formats | Sounds that are loaded already 27%, a missing one 9%, a buffer 6% faster | C |
 | `com_game.c` | Same variables, calls and messages for all 38 games with each directory of the table, for 200,000 random programs with up to three changes of directories, and for 30,000 that were built for one game | Changing directories 41% faster, starting 16% slower | C |
 | `r_modules.c` | Same calls and messages in the same order for 100,000 random sequences of up to 60 steps, in which the parts of the renderer also use the list themselves or stop the frame | Starting and stopping equal, a lost device 13% slower | C |
 

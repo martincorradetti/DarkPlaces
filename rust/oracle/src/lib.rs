@@ -1380,7 +1380,7 @@ pub mod r_modules {
 /// The sound files.
 pub mod sound {
     use super::*;
-    use dp_ffi::sound::{Fetcher, Sfx};
+    use dp_ffi::sound::{Fetcher, Format, RenderBuffer, Sfx};
     #[allow(missing_docs)]
     unsafe extern "C" {
         pub static c_wav_fetcher: Fetcher;
@@ -1394,6 +1394,22 @@ pub mod sound {
         pub fn oracle_set_loading_messages(value: c_int);
         /// How many blocks of memory this thread has.
         pub fn oracle_allocations() -> c_int;
+
+        pub fn c_S_LoadSound(sfx: *mut Sfx, complain: bool) -> bool;
+        pub fn c_Snd_CreateRingBuffer(
+            format: *const Format,
+            sampleframes: c_uint,
+            buffer: *mut c_void,
+        ) -> *mut RenderBuffer;
+        /// The same as `c_S_LoadSound`, but without support for modules.
+        pub fn plain_S_LoadSound(sfx: *mut Sfx, complain: bool) -> bool;
+        /// Whether there is a buffer for the sound, and whether the replacement
+        /// supports modules. For all threads.
+        pub fn oracle_set_sound(buffer: bool, with_modules: bool);
+        /// The size of the last block of memory that this thread got.
+        pub fn oracle_last_allocation() -> usize;
+        /// Frees memory.
+        pub fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
     }
 
     /// A sound that isn't loaded.

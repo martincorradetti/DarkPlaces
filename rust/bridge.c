@@ -4,11 +4,15 @@
 
 #include "quakedef.h"
 #include "snd_main.h"
+#ifdef USEXMP
+#include "snd_xmp.h"
+#endif
 
 qbool Bridge_ViewUnderwater(void);
 double Bridge_FrameTime(void);
 qbool Bridge_CapturingVideo(void);
 void Bridge_CaptureSound(const portable_sampleframe_t *frames, size_t length);
+qbool Bridge_LoadModule(const char *filename, sfx_t *sfx);
 
 // Whether the player's eyes are under water.
 qbool Bridge_ViewUnderwater(void)
@@ -36,5 +40,16 @@ void Bridge_CaptureSound(const portable_sampleframe_t *frames, size_t length)
 {
 #ifdef CONFIG_VIDEO_CAPTURE
 	SCR_CaptureVideo_SoundFrame(frames, length);
+#endif
+}
+
+// Loads a music module, unless the sound is already loaded. Returns whether it is. Never,
+// if the engine is built without support for modules.
+qbool Bridge_LoadModule(const char *filename, sfx_t *sfx)
+{
+#ifdef USEXMP
+	return XMP_LoadModFile(filename, sfx);
+#else
+	return false;
 #endif
 }

@@ -35,6 +35,7 @@ mod polygon;
 mod portals;
 mod protocol;
 mod r_modules;
+mod snd_mem;
 mod snd_mix;
 mod snd_wav;
 mod sv_ents4;
@@ -115,6 +116,7 @@ fn main() {
     portals::run(&bench);
     protocol::run(&bench);
     r_modules::run(&bench);
+    snd_mem::run(&bench);
     snd_mix::run(&bench);
     snd_wav::run(&bench);
     sv_ents4::run(&bench);

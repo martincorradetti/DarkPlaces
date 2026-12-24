@@ -19,7 +19,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 
 | Path | Contents |
 | --- | --- |
-| `crates/dp-audio` | Reading WAV files, mixing sounds. No `unsafe`, no dependencies. |
+| `crates/dp-audio` | Finding and reading sound files, mixing sounds. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
