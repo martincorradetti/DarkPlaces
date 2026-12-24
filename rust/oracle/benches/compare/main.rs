@@ -44,6 +44,7 @@ mod phys;
 mod polygon;
 mod portals;
 mod protocol;
+mod prvm_edict_strings;
 mod prvm_exec;
 mod r_explosion;
 mod r_lightning;
@@ -149,6 +150,7 @@ fn main() {
     polygon::run(&bench);
     portals::run(&bench);
     protocol::run(&bench);
+    prvm_edict_strings::run(&bench);
     prvm_exec::run(&bench);
     r_explosion::run(&bench);
     r_lightning::run(&bench);

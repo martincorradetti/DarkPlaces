@@ -161,6 +161,9 @@ def check_rust():
     for directory in (RUST, RUST / "oracle"):
         run("cargo", "fmt", "--check", cwd=directory)
         run("cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings", cwd=directory)
+    # Each file can be selected alone.
+    for name in [*migrated_for(CLIENT), *migrated_parts()]:
+        run("cargo", "check", "--locked", "-p", "dp-ffi", "--no-default-features", "--features", name, cwd=RUST)
     out = run("cargo", "test", "--locked", cwd=RUST)
     passed = sum(map(int, re.findall(r"(\d+) passed", out)))
     return f"no warnings, {passed} unit tests"

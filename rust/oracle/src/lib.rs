@@ -648,8 +648,6 @@ pub mod prvm_exec {
         pub fn oracle_program_layout(out: *mut usize) -> usize;
         /// Makes the program of the server, the client or the menu an empty one.
         pub fn oracle_fresh_program(number: c_int) -> *mut Program;
-        /// A number that depends on all texts that were asked for since the settings changed.
-        pub fn oracle_asked_texts() -> u32;
         /// Runs a function, and tells whether there was an error.
         pub fn oracle_run_program(
             execute: Execute,
@@ -1620,6 +1618,46 @@ pub mod files {
             unsafe { oracle_set_file(name.as_ptr(), std::ptr::null(), 0) };
         }
         result
+    }
+}
+
+/// The functions of `prvm_edict.c` for the texts of QuakeC programs.
+pub mod prvm_edict_strings {
+    use super::*;
+    use dp_ffi::program::Program;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_PRVM_GetString(prog: *mut Program, num: c_int) -> *const c_char;
+        pub fn c_PRVM_ChangeEngineString(
+            prog: *mut Program,
+            i: c_int,
+            s: *const c_char,
+        ) -> *const c_char;
+        pub fn c_PRVM_SetEngineString(prog: *mut Program, s: *const c_char) -> c_int;
+        pub fn c_PRVM_SetTempString(prog: *mut Program, s: *const c_char, slen: usize) -> c_int;
+        pub fn c_PRVM_AllocString(
+            prog: *mut Program,
+            bufferlength: usize,
+            pointer: *mut *mut c_char,
+        ) -> c_int;
+        pub fn c_PRVM_FreeString(prog: *mut Program, num: c_int);
+
+        /// Like `oracle_model_layout`.
+        pub fn oracle_text_layout(out: *mut usize) -> usize;
+        /// How many blocks of memory this thread has.
+        pub fn oracle_allocations() -> c_int;
+        /// The memory pool for programs.
+        pub fn oracle_pool() -> *mut c_void;
+        /// Calls a function that may leave with [`Host_Error`]. Returns whether it did.
+        pub fn oracle_catch_call(call: unsafe extern "C" fn()) -> bool;
+        /// What the last error said.
+        pub fn oracle_error() -> *const c_char;
+        /// Makes the program of the server, the client or the menu an empty one.
+        pub fn oracle_fresh_program(number: c_int) -> *mut Program;
+        /// Prints and leaves with an error.
+        pub fn Host_Error(format: *const c_char, ...) -> !;
+        /// Whether both versions print wrong numbers, and much more for developers.
+        pub fn oracle_text_settings(debug: bool, insane: bool);
     }
 }
 

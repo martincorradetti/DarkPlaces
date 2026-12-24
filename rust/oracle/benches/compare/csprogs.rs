@@ -1,13 +1,17 @@
 use std::ffi::c_int;
 use std::ptr::null;
 
-use dp_ffi::program::{Field, Global};
+use dp_ffi::program::{Field, Global, Program};
 use dp_oracle::cl_ents_nq::cl_message;
 use dp_oracle::csprogs::*;
 
 use crate::Bench;
 
 const ENTITIES: usize = 12;
+
+unsafe extern "C" {
+    static mut prvm_prog_list: [Program; 3];
+}
 
 pub fn run(bench: &Bench) {
     let mut layout = [0; 200];
@@ -126,7 +130,11 @@ pub fn run(bench: &Bench) {
             &mut || read(&RUST),
         );
         let origin = [1.0, 2.0, 3.0];
+        let program = (&raw mut prvm_prog_list).cast::<Program>().add(1);
+        let used = (*program).temporary_strings.size;
         let sound = |f: &Functions| {
+            // The name of each sound stays in the buffer.
+            (*program).temporary_strings.size = used;
             (f.CL_VM_Event_Sound)(2, 1.0, 1, 0.5, 3, &origin, 0, 1.0);
         };
         bench.compare(

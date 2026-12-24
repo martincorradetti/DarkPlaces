@@ -107,7 +107,9 @@ it after `#else // DP_RUST_MODEL_BRUSH_TRACE` without `static`, and export it un
 
 `oracle/build.rs` lists the exported functions in `MIGRATED_PARTS` and only compiles what is
 between these lines. What this needs from the rest of the file is in a header with the name of
-the module in `oracle/src`. `BSDmakefile` and `makefile.inc` don't change. Everything else is the
+the module in `oracle/src`. The tests of other files have their own versions of the exported
+functions, unless `USED_BY_ALL` names the part: then both versions of those files use the Rust one.
+`BSDmakefile` and `makefile.inc` don't change. Everything else is the
 same as for a whole file.
 
 If the Rust version of one file calls that of another directly, `DP_RUST` has to select both. For

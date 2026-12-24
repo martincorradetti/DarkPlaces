@@ -118,6 +118,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [165](#165) | Moving parts of a map without brushes | `model_brush.c` | May collide like the whole map | By reading | Not migrated |
 | [166](#166) | A message about broken triangles | `model_shared.c` | Counts the wrong list | By reading | Not migrated |
 | [167](#167) | Traces of a point against surfaces | `model_brush.c` | Use the brushes instead | By reading | Same as C |
+| [169](#169) | QuakeC programs with many texts | `prvm_edict.c` | Use more and more memory | Reproduced in a test | Same as C |
+| [174](#174) | Sounds in client programs | `csprogs.c` | The names of sounds fill the buffer for temporary texts | Compared with C | Same as C |
 
 ## 1
 
@@ -1096,6 +1098,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `model_brush.c`, `Mod_CollisionBIH_TraceLineShared`. If the start is the end, it calls `Mod_CollisionBIH_TracePoint`, which always uses the tree for collisions, and not the one for surfaces that `Mod_CollisionBIH_TraceLineAgainstSurfaces` asks for.
 - **Reproduce:** `traceline` against surfaces with the same start and end. Not tried in a game.
 - **Solution:** give `Mod_CollisionBIH_TracePoint` the tree, too.
+- **In Rust:** the same as in C.
+
+## 169
+
+**Lists of texts are never freed when they grow**
+
+- **Location:** `prvm_edict.c`, `PRVM_NewKnownString`. When the lists for texts are full, they are copied to new ones with space for 128 more. The old ones stay in the memory of the program until it ends.
+- **Reproduce:** a program that keeps many texts with `strzone`. With 10,000 texts, about 3.5 MB are lost, and with 100,000 about 350 MB.
+- **Solution:** free the old lists after copying them, and make the new ones twice as large.
+- **In Rust:** the same as in C.
+
+## 174
+
+**The names of sounds fill the buffer for temporary texts**
+
+- **Location:** `csprogs.c`, `CL_VM_Event_Sound`. It gives the program the name of the sound as a temporary text, but doesn't set the end of the buffer back afterwards, as the functions for other messages do. So each name stays there.
+- **Reproduce:** a game with `CSQC_Event_Sound`, such as Xonotic: `developer 1` shows that the buffer is enlarged after many sounds on the same level.
+- **Solution:** keep `prog->tempstringsbuf.cursize` before the call, and set it again after it.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

@@ -818,21 +818,39 @@ const FILES: &[(&str, &[&str])] = &[
 
 /// The parts of C files that are migrated, with the symbols they export. Each is between an
 /// `#ifndef` with its name and the `#endif` or `#else` for it.
-const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[(
-    "model_brush.c",
-    "model_brush_trace",
-    &[
-        "Mod_CollisionBIH_PointSuperContents",
-        "Mod_CollisionBIH_PointSuperContents_Mesh",
-        "Mod_CollisionBIH_TraceBox",
-        "Mod_CollisionBIH_TraceBrush",
-        "Mod_CollisionBIH_TraceLine",
-        "Mod_CollisionBIH_TraceLineAgainstSurfaces",
-        "Mod_CollisionBIH_TraceLineOfSight",
-        "Mod_CollisionBIH_TracePoint",
-        "Mod_CollisionBIH_TracePoint_Mesh",
-    ],
-)];
+const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
+    (
+        "model_brush.c",
+        "model_brush_trace",
+        &[
+            "Mod_CollisionBIH_PointSuperContents",
+            "Mod_CollisionBIH_PointSuperContents_Mesh",
+            "Mod_CollisionBIH_TraceBox",
+            "Mod_CollisionBIH_TraceBrush",
+            "Mod_CollisionBIH_TraceLine",
+            "Mod_CollisionBIH_TraceLineAgainstSurfaces",
+            "Mod_CollisionBIH_TraceLineOfSight",
+            "Mod_CollisionBIH_TracePoint",
+            "Mod_CollisionBIH_TracePoint_Mesh",
+        ],
+    ),
+    (
+        "prvm_edict.c",
+        "prvm_edict_strings",
+        &[
+            "PRVM_AllocString",
+            "PRVM_ChangeEngineString",
+            "PRVM_FreeString",
+            "PRVM_GetString",
+            "PRVM_SetEngineString",
+            "PRVM_SetTempString",
+        ],
+    ),
+];
+
+/// The part whose Rust version is also used by the C code of other files, so that both versions
+/// of those files give programs their texts in the same way.
+const USED_BY_ALL: &str = "prvm_edict_strings";
 
 /// Parts of files that the C code needs, when the rest of the file would need half
 /// of the engine: from the first text up to the next occurrence of the second.
@@ -1047,13 +1065,17 @@ fn main() {
         println!("cargo::rerun-if-changed={}", path.display());
         let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
         let mut code = String::new();
-        for line in text.lines().filter(|line| line.starts_with("#include")) {
+        // This one is a list for macros, in the middle of a function.
+        let is_header = |line: &&str| line.starts_with("#include") && !line.contains("offsets");
+        for line in text.lines().filter(is_header) {
             code += &[line, "\n"].concat();
         }
         // Tests of other files have their own versions of some of these functions. They, and
-        // the C files that call them, get other names.
+        // the C files that call them, get other names, except for one part.
         for symbol in *symbols {
-            build.define(symbol, format!("oracle_{symbol}").as_str());
+            if *part != USED_BY_ALL {
+                build.define(symbol, format!("oracle_{symbol}").as_str());
+            }
             code += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");
         }
         code += &format!("#include \"{part}.h\"\n");

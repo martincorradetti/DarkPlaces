@@ -610,23 +610,12 @@ size_t oracle_server_layout(size_t *out)
 	return sizeof(layout) / sizeof(layout[0]);
 }
 
-// For sv_ents_nq.c: the program of the server.
+// For sv_ents_nq.c: the program of the server. The texts of programs come from the Rust version
+// of prvm_edict.c.
+
+#include "prvm_edict_strings.h"
 
 prvm_prog_t prvm_prog_list[PRVM_PROG_MAX];
-
-static _Thread_local unsigned int asked_texts;
-
-// Not their order, because C doesn't say in which one arguments are calculated.
-unsigned int oracle_asked_texts(void)
-{
-	return asked_texts;
-}
-
-const char *PRVM_GetString(prvm_prog_t *prog, int num)
-{
-	asked_texts += num * 2654435761u + 1;
-	return num >= 0 && num < prog->stringssize ? prog->strings + num : "";
-}
 
 // Makes a program the one of the server. Its entities get a function, a class and a baseline.
 void oracle_use_program(const prvm_prog_t *prog)
@@ -5758,14 +5747,10 @@ void CL_SetInfo(const char *key, const char *value, qbool send, qbool allowstark
 	Con_Printf("info %s = %s, %i %i %i %i\n", key, value, send, allowstarkey, allowmodel, quiet);
 }
 
-const char *PRVM_ChangeEngineString(prvm_prog_t *prog, int i, const char *s)
-{
-	Con_Printf("%s gets text %i: %s\n", prog->name, i, s);
-	return s;
-}
-
 #define SETTING_GLOBALS 16
+#define SETTING_TEXTS 16
 static prvm_vec_t setting_globals[2][SETTING_GLOBALS]; // one for each version
+static const char *setting_texts[2][PRVM_PROG_MAX][SETTING_TEXTS];
 
 // Which programs are loaded, whether there is a server, and whether it is quiet.
 void oracle_setting_state(int version, unsigned int loaded, qbool active, int quiet, int verbose)
@@ -5776,10 +5761,15 @@ void oracle_setting_state(int version, unsigned int loaded, qbool active, int qu
 		{ev_void, 0}, {ev_float, 1}, {ev_vector, 2}, {ev_string, 5}, {ev_float | DEF_SAVEGLOBAL, 6},
 		{ev_vector | DEF_SAVEGLOBAL, 7}, {ev_string | DEF_SAVEGLOBAL, 10}, {ev_entity, 11},
 	};
+	static unsigned char flags[SETTING_TEXTS];
 	int i;
 
+	memset(flags, KNOWNSTRINGFLAG_ENGINE, sizeof(flags));
 	for (i = 0;i < PRVM_PROG_MAX;i++)
 	{
+		prvm_prog_list[i].knownstrings = setting_texts[version][i];
+		prvm_prog_list[i].knownstrings_flags = flags;
+		prvm_prog_list[i].numknownstrings = SETTING_TEXTS;
 		prvm_prog_list[i].loaded = loaded >> i & 1;
 		prvm_prog_list[i].name = names[i];
 		prvm_prog_list[i].globaldefs = defs;
@@ -5807,7 +5797,7 @@ cvar_t *oracle_new_setting(unsigned int flags, const char *name, const char *str
 void oracle_use_setting(cvar_t *setting, int program, int definition, int text)
 {
 	setting->globaldefindex[program] = definition;
-	setting->globaldefindex_stringno[program] = text;
+	setting->globaldefindex_stringno[program] = PRVM_KNOWNSTRINGBASE + text % SETTING_TEXTS;
 }
 
 // A source of commands with these words.
@@ -5846,9 +5836,15 @@ void oracle_print_settings(const cvar_state_t *cvars, int version, qbool links)
 		if (var->aliases && var->aliases[i])
 			Con_Printf(" no end");
 		for (i = 0;i < PRVM_PROG_MAX;i++)
-			Con_Printf(" %i:%i", var->globaldefindex[i], var->globaldefindex[i] < 0 ? 0 : var->globaldefindex_stringno[i]);
+		{
+			int text = var->globaldefindex[i] < 0 || !var->globaldefindex_stringno[i] ? -1 : var->globaldefindex_stringno[i] - PRVM_KNOWNSTRINGBASE;
+
+			Con_Printf(" %i:%i%s", var->globaldefindex[i], text, text >= 0 && setting_texts[version][i][text] == var->string ? " known" : "");
+		}
 		Con_Printf("%s\n", var->callback ? " calls" : "");
 	}
+	// Later, something else can have the address of a text that is gone.
+	memset(setting_texts[version], 0, sizeof(setting_texts[version]));
 	for (i = 0;i < SETTING_GLOBALS;i++)
 		Con_Printf("%x ", ((const unsigned int *)setting_globals[version])[i]);
 	for (i = 0;links && i < CVAR_HASHSIZE;i++)
@@ -5861,6 +5857,7 @@ void oracle_forget_settings(cvar_state_t *cvars, int version)
 {
 	memset(cvars, 0, sizeof(*cvars));
 	memset(setting_globals[version], 0, sizeof(setting_globals[version]));
+	memset(setting_texts[version], 0, sizeof(setting_texts[version]));
 }
 
 void oracle_print_setting(const cvar_t *setting)
@@ -5883,10 +5880,11 @@ size_t oracle_setting_layout(size_t *out)
 	return sizeof(layout) / sizeof(layout[0]);
 }
 
-// For prvm_exec.c
+// For prvm_exec.c and the functions for texts of prvm_edict.c
 
 cvar_t prvm_coverage, prvm_statementprofiling, prvm_timeprofiling, prvm_traceqc;
 cvar_t prvm_garbagecollection_enable, prvm_gameplayfix_div0is0, prvm_errordump;
+cvar_t prvm_stringdebug;
 qbool prvm_runawaycheck = true;
 static jmp_buf program_frame;
 
@@ -5971,7 +5969,40 @@ void oracle_program_settings(const int *values)
 	report.seed = 1;
 	report.now = 0;
 	clock_changes = values[2];
-	asked_texts = 0;
+}
+
+#include "prvm_cmds.h"
+
+size_t oracle_text_layout(size_t *out)
+{
+#define P(field) offsetof(prvm_prog_t, field)
+	size_t layout[] =
+	{
+		P(maxknownstrings), P(numknownstrings), P(firstfreeknownstring), P(knownstrings), P(knownstrings_flags),
+		P(knownstrings_origin), P(stringbuffersarray), P(tempstringsbuf), P(leaktest_active), P(progs_mempool),
+		PRVM_KNOWNSTRINGBASE, KNOWNSTRINGFLAG_ENGINE, KNOWNSTRINGFLAG_GCMARK, KNOWNSTRINGFLAG_GCPRUNE, VM_TEMPSTRING_MAXSIZE,
+	};
+#undef P
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+void oracle_text_settings(qbool debug, qbool insane)
+{
+	prvm_stringdebug.integer = debug;
+	developer_insane.integer = insane;
+}
+
+const char *PRVM_AllocationOrigin(prvm_prog_t *prog)
+{
+	char *origin;
+
+	if (!prog->depth)
+		return NULL;
+	origin = (char *)Mem_Alloc(prog->progs_mempool, 32);
+	dpsnprintf(origin, 32, "from %i", prog->xstatement);
+	return origin;
 }
 
 void VM_Warning(prvm_prog_t *prog, const char *format, ...)
@@ -6128,7 +6159,10 @@ static struct
 	model_t models[SHARED_MODELS];
 	mfunction_t functions[4];
 	char strings[256];
-	int texts;
+	const char *known[64]; // texts of the engine, more need an allocation
+	unsigned char knownflags[64];
+	int texts; // how many of them were printed
+	unsigned char temporarytexts[1 << 17];
 	sharedwatch_t watches[24];
 	int numwatches;
 }
@@ -6206,6 +6240,10 @@ static void shared_execute(prvm_prog_t *prog, func_t fnum, const char *errormess
 	static const int returned[] = {0, 1, 0, 3, 7, SHARED_ENTITIES - 1, 40000};
 	int i;
 
+	// The engine may only have a text during this call.
+	for (;shared.texts < prog->numknownstrings;shared.texts++)
+		if (!shared.info.quiet)
+			Con_Printf("text %s\n", prog->knownstrings[shared.texts]);
 	if (!shared_call("function %u, %s, time %a, self %x, %08x", fnum, errormessage, PRVM_clientglobalfloat(time), PRVM_clientglobaledict(self),
 		shared_hash(shared.globals, sizeof(shared.globals))))
 		return;
@@ -6214,6 +6252,13 @@ static void shared_execute(prvm_prog_t *prog, func_t fnum, const char *errormess
 	Con_Printf("| %i %i, %i lights %i, %i%i, %08x %08x %08x\n", cl_message.readcount, cl_message.badread, r_refdef.scene.numentities, r_refdef.scene.numlights,
 		prog->polygonbegin_guess2d, prog->tempstringsbuf.cursize, shared_hash(&r_refdef.view, sizeof(r_refdef.view)),
 		shared_hash(&csqc_original_r_refdef_view, sizeof(r_refdef_view_t)), shared_hash(&csqc_main_r_refdef_view, sizeof(r_refdef_view_t)));
+	for (i = 0;i < 8;i++)
+	{
+		int text = prog->globals.ip[OFS_PARM0 + i * 3], place = text - prog->stringssize, length = prog->tempstringsbuf.cursize - place - 1;
+
+		if (text >= prog->stringssize && length >= 0)
+			Con_Printf("temporary %i %08x%s\n", length, shared_hash(prog->tempstringsbuf.data + place, length), prog->tempstringsbuf.data[place + length] ? " without end" : "");
+	}
 	if (!fnum)
 		Host_Error("%s", errormessage);
 	if (shared_random(4))
@@ -6413,19 +6458,6 @@ prvm_edict_t *PRVM_ED_Alloc(prvm_prog_t *prog)
 	return prog->edicts + number;
 }
 
-int PRVM_SetEngineString(prvm_prog_t *prog, const char *s)
-{
-	shared_call("text %s", s);
-	return 1000 + shared.texts++;
-}
-
-int PRVM_SetTempString(prvm_prog_t *prog, const char *s, size_t slen)
-{
-	shared_call("temporary %i %08x%s, %i", (int)slen, shared_hash(s, slen), s[slen] ? " without end" : "", prog->tempstringsbuf.cursize);
-	prog->tempstringsbuf.cursize += slen + 1;
-	return 2000 + shared.texts++;
-}
-
 qbool PRVM_ConsoleCommand(prvm_prog_t *prog, const char *text, size_t textlen, int *func, qbool preserve_self, int curself, double ptime, const char *error_message)
 {
 	shared_call("command %s, %i, %i %i %i %a %s", text, (int)textlen, (int)(func - (int *)&prog->funcoffsets), preserve_self, curself, ptime, error_message);
@@ -6440,6 +6472,19 @@ void CLVM_init_cmd(prvm_prog_t *prog)
 void CLVM_reset_cmd(prvm_prog_t *prog)
 {
 	shared_call("stop");
+}
+
+// Space for texts.
+static void shared_space(prvm_prog_t *prog)
+{
+	prog->tempstringsbuf.data = shared.temporarytexts;
+	prog->tempstringsbuf.maxsize = sizeof(shared.temporarytexts);
+	prog->tempstringsbuf.cursize = 5;
+	memset(shared.temporarytexts, 0, sizeof(shared.temporarytexts));
+	prog->knownstrings = shared.known;
+	prog->knownstrings_flags = shared.knownflags;
+	prog->maxknownstrings = 64;
+	prog->progs_mempool = (mempool_t *)&pools[1];
 }
 
 // The offsets of the program: each field and global variable has space for a vector.
@@ -6471,6 +6516,8 @@ void PRVM_Prog_Init(prvm_prog_t *prog, cmd_state_t *cmd)
 {
 	shared_call("initialize, %i", cmd == cmd_local);
 	memset(prog, 0, sizeof(*prog));
+	shared_space(prog);
+	shared.texts = 0;
 }
 
 static void shared_required(const prvm_required_field_t *fields, int count)
@@ -6550,7 +6597,7 @@ void oracle_shared_client(const sharedinfo_t *info)
 	prog->ExecuteProgram = shared_execute;
 	prog->loaded = info->loaded;
 	prog->polygonbegin_guess2d = true;
-	prog->tempstringsbuf.cursize = 5;
+	shared_space(prog);
 	prog->flag = 8;
 	prog->entityfields = SHARED_FIELDS;
 	shared_offsets(prog);

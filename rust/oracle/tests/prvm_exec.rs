@@ -1,6 +1,7 @@
 //! `prvm_exec.c` against its Rust replacement: both run the same random programs, and
 //! everything that they print and change is compared.
 
+use dp_oracle::prvm_edict_strings::oracle_text_settings;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint};
 use std::mem::offset_of;
 use std::ptr;
@@ -107,8 +108,6 @@ struct Setup {
 #[derive(Debug, PartialEq)]
 struct Outcome {
     printed: String,
-    /// See `oracle_asked_texts`.
-    texts: u32,
     failed: bool,
     globals: Vec<u32>,
     fields: Vec<u32>,
@@ -216,7 +215,10 @@ unsafe extern "C" fn change_entities(program: *mut Program) {
 /// Uses some memory for texts.
 unsafe extern "C" fn make_text(program: *mut Program) {
     // SAFETY: as above.
-    unsafe { (*program).temporary_strings.size += 7 };
+    unsafe {
+        let texts = &raw mut (*program).temporary_strings;
+        (*texts).size = ((*texts).size + 7).min((*texts).capacity);
+    }
 }
 
 fn text<'a>(place: usize) -> &'a str {
@@ -264,6 +266,9 @@ impl Setup {
             Some(change_entities),
             None,
         ];
+        let mut temporary = vec![b'a'; 1 << 16];
+        temporary[1] = 0;
+        temporary[(1 << 16) - 1] = 0;
         console();
         // SAFETY: nothing else uses these, and they stay where they are until the end.
         unsafe {
@@ -327,8 +332,11 @@ impl Setup {
             } else {
                 ptr::null()
             };
+            p.temporary_strings.data = temporary.as_mut_ptr();
+            p.temporary_strings.capacity = temporary.len() as c_int;
             p.temporary_strings.size = 3;
             oracle_program_settings(self.settings.as_ptr());
+            oracle_text_settings(true, self.settings[6] != 0);
 
             let failed = act(program);
             let p = &*program;
@@ -367,10 +375,12 @@ impl Setup {
             // Messages of the copying functions name the C function and its line.
             let printed = String::from_utf8_lossy(&console()).replace("c_PRVM_", "PRVM_");
             let printed = printed.split_inclusive('\n');
-            let printed = printed.filter(|line| !line.contains("src string unterminated"));
+            let (mut wrong, printed): (Vec<&str>, Vec<&str>) = printed
+                .filter(|line| !line.contains("src string unterminated"))
+                .partition(|line| line.contains("PRVM_GetString: "));
+            wrong.sort_unstable();
             Outcome {
-                printed: printed.collect(),
-                texts: oracle_asked_texts(),
+                printed: printed.concat() + &wrong.concat(),
                 failed,
                 globals: globals[..GLOBALS].to_vec(),
                 fields: extra.fields[0].clone(),

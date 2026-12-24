@@ -87,6 +87,8 @@ float(string s, float index) str2chr = #222;
 string(float c, ...) chr2str = #223;
 string(float chars, string s) strpad = #225;
 string(string s, ...) strcat = #115;
+string(string s) strzone = #118;
+void(string s) strunzone = #119;
 float(string s) strlennocol = #476;
 string(string s) strtolower = #480;
 string(string s) strtoupper = #481;
@@ -167,6 +169,58 @@ void() texts =
 {
 	text("^1Größe ^x0F8大^7");
 	text(strcat("Жи ^z", substring("Ж", 0, 1), "zn"));
+};
+
+// Keeps texts, more than the first list has space for, and forgets some of them. Their places are
+// used again. The temporary texts need more space than there is at first, too.
+.string kept;
+.entity following;
+void() keep =
+{
+	local float i, round, sum;
+	local entity first, keeper;
+	first = world;
+	i = 0;
+	while (i < 200)
+	{
+		keeper = spawn();
+		keeper.following = first;
+		first = keeper;
+		i = i + 1;
+	}
+	round = i = 0;
+	while (round < 4)
+	{
+		keeper = first;
+		while (keeper != world)
+		{
+			if (keeper.kept != "" && i != 2 * floor(i / 2))
+			{
+				strunzone(keeper.kept);
+				keeper.kept = "";
+			}
+			else
+				keeper.kept = strzone(strcat(strpad(200 + i, ftos(i)), "|"));
+			i = i + 1;
+			keeper = keeper.following;
+		}
+		i = i + 1;
+		round = round + 1;
+	}
+	sum = i = 0;
+	while (first != world)
+	{
+		keeper = first;
+		first = first.following;
+		sum = sum + crc16(0, keeper.kept);
+		if (i < 12)
+			print("SMOKE kept ", ftos(strlen(keeper.kept)), " ", substring(keeper.kept, 0, 5), "\n");
+		if (keeper.kept != "")
+			strunzone(keeper.kept);
+		remove(keeper);
+		i = i + 1;
+	}
+	print("SMOKE kept ", ftos(sum), "\n");
 };
 
 void() vectors =
@@ -717,6 +771,7 @@ void() worldspawn =
 	infostrings();
 	files();
 	texts();
+	keep();
 	cvar_set("utf8_enable", "1");
 	texts();
 	cvar_set("utf8_enable", "0");

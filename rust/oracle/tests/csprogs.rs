@@ -848,6 +848,7 @@ fn games_are_the_same() {
             ("QC function CSQC_Parse_TempEntity", 100),
             ("QC function CSQC_Parse_StuffCmd", 100),
             ("QC function CSQC_Parse_Print", 100),
+            ("temporary ", 100),
             ("QC function CSQC_Parse_CenterPrint", 100),
             ("QC function CSQC_Event_Sound", 100),
             ("QC function CSQC_Ent_Spawn", 100),

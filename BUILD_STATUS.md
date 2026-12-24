@@ -36,19 +36,19 @@ The first two platforms are checked on every push, always from a fresh checkout 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
+Last full local run: 2026-12-25, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 64 migrated files and parts of 1 file |
+| lists | passed | 64 migrated files and parts of 2 files |
 | rust | passed | no warnings, 204 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 225 differential tests |
-| runtime | passed | server identical: 1658 lines, and 5 saved games; client identical: 2075 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
-| demos | passed | identical: 4 simulations and 5 playbacks; frames over 10% slower: arena/arena playback +12.3%, librequake/lq_e0m1 simulation +19.4%, librequake/lq_e1m2 playback +10.0% |
+| equivalence | passed | 230 differential tests |
+| runtime | passed | server identical: 1671 lines, and 5 saved games; client identical: 2088 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
+| demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 223 benchmarks, over 10% slower: AVI, 1000 sounds +16.7%, CL_TracePoint, 64 +26.1%, CL_TraceLine, near, 64 +12.8%, CL_TraceBox, near, 64 +14.6%, EntityStateQW_ReadPlayerUpdate +10.8%, COM_InitGameType +22.0%, MSG_Write, 32 entities, Quake +24.8%, CSQC_AddRenderEdict, a frame with 8 entities C +14.6%, CL_VM_Event_Sound, without the program C +16.5%, stringlist, 500 names +48.6%, AnglesFromVectors, 256 +20.6%, Matrix4x4_ToBonePose7s, 64 +48.8%, AnimateVertices_SSE, positions +21.6%, AnimateVertices_SSE, with normals +10.6%, SVVM_ExecuteProgram, numbers +46.9%, SVVM_ExecuteProgram, vectors +10.2%, SVVM_ExecuteProgram, calls of the engine C +17.1%, R_Modules_DeviceLost +10.4%, S_MixToBuffer, mono +15.4%, S_MixToBuffer, stereo +11.0%, S_MixToBuffer, mono, 8 speakers +13.2%, S_MixToBuffer, no sounds, 16 bits +39.1%, S_MixToBuffer, no sounds, 8 speakers C +45.9%, S_MixToBuffer, no sounds, effects +13.9%, getsamplesfloat, Ogg, 1000 +22.7%, 1024 frames for the device +26.0%, getsamplesfloat, 8 bits, 1000 +15.3%, getsamplesfloat, 16 bits, 1000 +16.7%, EntityFrame_WriteFrame +29.2%, EntityFrameCSQC_WriteFrame +11.6%, SV_movestep +10.4%, SVBSP 200 queries +37.0%, u8_strlen, mixed +11.6%, u8_tolower, 31 characters +59.6%, World_EntitiesInBox, small, 64 +21.8% |
+| bench | passed | 227 benchmarks, over 10% slower: AVI, 1000 sounds +16.6%, CL_TracePoint, 64 +12.7%, TraceLineBrush +10.2%, COM_InitGameType +14.1%, InfoString_GetValue last key +13.0%, MSG_Write, 32 entities, Quake +25.3%, CSQC_AddRenderEdict, a frame with 8 entities C +15.1%, CSQC_ReadEntities, 6 entities, without the program C +25.8%, CL_VM_Event_Sound, without the program C +10.2%, stringlist, 500 names +50.7%, AnglesFromVectors, 256 +20.9%, AnimateVertices_SSE, positions +22.4%, AnimateVertices_SSE, with normals +10.2%, Palette_Init +13.0%, PHYS_NudgeOutOfSolid, free +18.8%, PHYS_NudgeOutOfSolid, stuck +10.1%, PHYS_UnstickEntityReturnOffset +12.6%, PolygonF brush faces +21.0%, SVVM_ExecuteProgram, numbers +17.7%, S_MixToBuffer, stereo +16.7%, S_MixToBuffer, no sounds, 16 bits +37.2%, S_MixToBuffer, no sounds, 8 speakers C +27.0%, S_MixToBuffer, no sounds, effects +16.7%, getsamplesfloat, Ogg, 1000 +18.6%, getsamplesfloat, 8 bits, 1000 +23.2%, getsamplesfloat, 16 bits, 1000 +16.2%, EntityFrame_WriteFrame +14.7%, EntityFrameCSQC_WriteFrame +10.5%, SVBSP 200 queries +19.1%, u8_tolower, 31 characters +133.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -108,6 +108,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `snd_ogg.c` | 5 | 4 | Two Ogg files, one that is repeated and one that is streamed, client only. Clearing the wrong part at the end makes the test fail. Without libvorbisfile, it only says that this is missing |
 | `csprogs.c` | 7 | 4 | The client's program of the test: how it starts, what it knows about the map, and 50 things that the server shares with it. That program only draws on the screen, so programs that draw the world, as Xonotic's, aren't reached. Xonotic was played with C and with Rust instead |
 | `model_brush.c`, traces | 9 | 2 | Players, objects and shots in the map of the test, on the server and the client. A box that is too small makes the test fail |
+| `prvm_edict.c`, texts | 5 | 4 | All texts that the programs of the test use. The server's program also keeps up to 200 texts, forgets some and uses their places again. If a list loses one text when it grows, the test fails. Losing temporary texts when their buffer grows isn't noticed |
 | `prvm_exec.c` | 5 | 5 | All QuakeC programs of the test. One also calculates, divides by zero, changes the world, calls itself forever and never ends, on the server and the client. Its instructions, statistics, breakpoints and coverage are printed and compared |
 | `cvar.c` | 5 | 7 | About 60 commands that show, make, change, save, reset and delete settings, some of them also used by the QuakeC program, on the server and the client. The messages and the saved files are compared |
 | `thread_sdl.c` | 1 | 3 | Four threads that calculate light, only in the Rust version, and the locks of the engine, client only. If a lock isn't given back, the test doesn't end. Nothing in the engine uses condition variables, barriers and shared numbers |
@@ -126,7 +127,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 52 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 53 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -176,6 +177,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `cap_ogg.c` | The end of the pictures isn't marked | No, the demos don't record videos. The runtime test notices it |
 | `csprogs.c` | The view that the program chose isn't used | No, the game of the demos has no such program |
 | `model_brush.c`, traces | A box that is too small | Yes, in one of the simulations. The runtime test notices it, too |
+| `prvm_edict.c`, texts | The last character of temporary texts is missing | No, the games of the demos hardly use them |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

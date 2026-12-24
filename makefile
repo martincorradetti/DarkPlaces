@@ -93,7 +93,7 @@ MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav snd_xmp 
 # C files of which only a part has a Rust replacement, and a name for that part. DP_RUST has an
 # underscore in place of the slash. The file leaves the part out if DP_RUST_ and this name in upper
 # case is defined, for example DP_RUST_MODEL_BRUSH_TRACE.
-MIGRATED_PARTS=model_brush/trace
+MIGRATED_PARTS=model_brush/trace prvm_edict/strings
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT) $(subst /,_,$(MIGRATED_PARTS))
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=

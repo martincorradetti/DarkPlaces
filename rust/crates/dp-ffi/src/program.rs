@@ -148,8 +148,20 @@ pub struct Program {
     pub explicit_count: c_int,
     /// The global variables, with arguments and results of functions at the start.
     pub globals: *mut f32,
-    known_string_counts: [c_int; 3],
-    known_strings: [*mut c_void; 4],
+    /// How many texts of the engine and texts that the program asked for there is space
+    /// for.
+    pub known_capacity: c_int,
+    /// How many of these places were ever used.
+    pub known_count: c_int,
+    /// No place before this one is free.
+    pub first_free: c_int,
+    /// The texts, or null for free places.
+    pub known_strings: *mut *const c_char,
+    /// What each text is: 1 for one of the engine, 2 and 4 for the search for unused ones.
+    pub known_flags: *mut u8,
+    /// Where the program asked for each, if it tests for leaks.
+    pub known_origins: *mut *const c_char,
+    string_hash: *mut c_void,
     /// Lists of texts.
     pub string_buffers: ExpandableArray,
     garbage_collection: [c_int; 5],
@@ -224,7 +236,8 @@ pub struct Program {
     pub extensions: *const *const c_char,
     loads_into_world: bool,
     pub loaded: bool,
-    tests_leaks: bool,
+    /// Whether it remembers where memory was asked for.
+    pub tests_leaks: bool,
     translation: *mut c_void,
     /// What the engine is doing, for messages, or null.
     pub state: *const c_char,
