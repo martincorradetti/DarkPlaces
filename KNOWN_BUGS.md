@@ -13,7 +13,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [3](#3) | Dedicated server without a map | `sv_main.c` | Crash | Reproduced | Not migrated |
 | [4](#4) | `-sessionid` cut off | `host.c` | Sessions can share a lock by mistake | Reproduced | Not migrated |
 | [5](#5) | Large lights lose shadow culling | `gl_rsurf.c` | Slower | Reproduced | Not migrated |
-| [6](#6) | Explosion shells not clipped | `r_explosion.c` | Shell starts inside walls | By reading | Not migrated |
+| [6](#6) | Explosion shells not clipped | `r_explosion.c` | Shell starts inside walls | Reproduced | Same as C |
 | [7](#7) | Protocol DP3 | `sv_ents.c` | Nobody can join | Reproduced | Same effect, only one of two causes |
 | [8](#8) | Protocol DP4 | `sv_ents4.c` | Nobody can join | Reproduced | Same as C |
 | [10](#10) | Bones on dedicated servers | `model_alias.c` | Shots at models hit the wrong place | Reproduced | Same as C |
@@ -65,6 +65,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [76](#76) | Messages about sprites | `model_sprite.c` | A wrong number, missing characters | By reading | Same as C |
 | [77](#77) | Full history of the server | `sv_ents.c` | The numbers of frames start again, protocols DP1 to DP3 | Reproduced in a test | Same as C |
 | [78](#78) | `r_lightningbeam_qmbtexture` | `r_lightning.c` | Works the wrong way round | Reproduced in a test | Same as C |
+| [79](#79) | The end of an explosion | `r_explosion.c` | Other explosions disappear, too | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -105,8 +106,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 **Explosion shells aren't clipped where they start**
 
 - **Location:** `r_explosion.c:193`, `R_NewExplosion`. The result for corner `j` is stored in `e->vert[i]`, where `i` is the number of the explosion.
-- **Reproduce:** set `cl_particles_explosions_shell 1` and fire a rocket at a wall. Parts of the shell should start behind the wall. Not tried.
+- **Reproduce:** set `cl_particles_explosions_shell 1` and fire a rocket at a wall. Parts of the shell start behind the wall. The first corner always starts in the middle, also without a wall. The runtime test has such an explosion.
 - **Solution:** `VectorCopy(trace.endpos, e->vert[j]);`
+- **In Rust:** the same as in C.
 
 ## 7
 
@@ -565,6 +567,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `r_lightning.c`, `CL_Beams_SetupExternalTexture`. `Mod_LoadTextureFromQ3Shader` returns true if it finds the texture, but then the setting is changed back to 0. So with the file, the generated texture is used anyway, and without it, beams show the picture for missing textures.
 - **Reproduce:** a test with a made-up loader has both cases. In the game: set it to 1, with and without `textures/particles/lightning`. Not tried.
 - **Solution:** `if (!Mod_LoadTextureFromQ3Shader(...))`.
+- **In Rust:** the same as in C.
+
+## 79
+
+**Explosions disappear when the last one ends**
+
+- **Location:** the end of `R_DrawExplosions` in `r_explosion.c`. `while (numexplosions > 0 && explosion[i-1].alpha <= 0) numexplosions--;` never changes `i`. So when the last explosion of the list is over, the number becomes 0, and all others can't be seen any more until there is a new one.
+- **Reproduce:** a test has such explosions. In the game: set `cl_particles_explosions_shell 1`, make two explosions shortly after each other, and a third one when the first is over. It takes the first one's place, and disappears when the second one ends. Not tried.
+- **Solution:** use `explosion[numexplosions-1]`.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

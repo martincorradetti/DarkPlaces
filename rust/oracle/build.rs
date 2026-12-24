@@ -406,6 +406,16 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "r_explosion.c",
+        &[
+            "r_explosionclip",
+            "r_drawexplosions",
+            "R_Explosion_Init",
+            "R_NewExplosion",
+            "R_DrawExplosions",
+        ],
+    ),
+    (
         "r_lightning.c",
         &[
             "r_lightningbeam_thickness",

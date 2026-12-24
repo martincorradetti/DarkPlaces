@@ -11,11 +11,11 @@ Last updated: 2026-12-23
 | 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
 | 7. Server, client, sound | 4 files migrated: `snd_mem.c`, `snd_mix.c`, `sv_move.c`, `phys.c` |
-| 8. Renderer | 3 files migrated: `meshqueue.c`, `r_lightning.c`, `r_modules.c` |
+| 8. Renderer | 4 files migrated: `meshqueue.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c` |
 
-44 of 118 C files have a Rust replacement: about 16,200 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+45 of 118 C files have a Rust replacement: about 16,500 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c` and `r_lightning.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c` and `r_explosion.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -65,6 +65,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `model_sprite.c` | Same models, images, messages and errors for 60,000 random sprites of Quake and Half-Life and 40,000 of Quake 2, on client and server | Equal, with 32 bits 4% slower | C |
 | `r_modules.c` | Same calls and messages in the same order for 100,000 random sequences of up to 60 steps, in which the parts of the renderer also use the list themselves or stop the frame | Starting and stopping equal, a lost device 13% slower | C |
 | `r_lightning.c` | Same corners, triangles, textures and messages, bit for bit, for 40,000 random sequences of beams, settings, maps and restarts | Equal | C |
+| `r_explosion.c` | Same traces, shells, textures and calls for drawing, bit for bit, for 2,500 random sequences with over 25,000 shells drawn, also when a frame is abandoned | With collisions 22% faster, without 7% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 

@@ -833,8 +833,9 @@ def run(binary, gamedir, client):
                     "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0",
                     "+r_cullentities_trace", "0", "+sv_cullentities_trace_prediction", "0",
                     "+r_shadow_culllights_trace", "0",
-                    # An explosion whose shell stays as it is, and nothing else of it.
-                    "+cl_particles_explosions_shell", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_shadow_realtime_dlight", "0", "+r_explosionclip", "0",
+                    # An explosion whose shell stays as it is, and nothing else of it. One of its
+                    # corners is in the middle, see number 6 in KNOWN_BUGS.md.
+                    "+cl_particles_explosions_shell", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_shadow_realtime_dlight", "0",
                     "+cl_explosions_lifetime", "1000", "+cl_explosions_alpha_start", "1", "+cl_explosions_alpha_end", "1",
                     "+cl_explosions_size_start", "150", "+cl_explosions_size_end", "150",
                     # Beams of lightning that don't move.

@@ -263,8 +263,17 @@ const char *oracle_list_string(const stringlist_t *list, int index)
 	return list->strings[index];
 }
 
+static cvar_t *last_setting;
+
+// The setting that was registered last, for those that other files don't see.
+cvar_t *oracle_last_setting(void)
+{
+	return last_setting;
+}
+
 void Cvar_RegisterVariable(cvar_t *variable)
 {
+	last_setting = variable;
 	variable->integer = atoi(variable->string);
 	variable->value = atof(variable->string);
 	variable->defstring = variable->string;
@@ -2240,4 +2249,178 @@ void Mod_Mesh_AddTriangle(model_t *mod, msurface_t *surf, int e0, int e1, int e2
 	if (mod != &scene.model || surf != &scene.surface)
 		abort();
 	Con_Printf("triangle %i %i %i\n", e0, e1, e2);
+}
+
+// For r_explosion.c: a world of a few walls, and a renderer that prints what it draws.
+
+cvar_t cl_explosions_alpha_start;
+cvar_t cl_explosions_alpha_end;
+cvar_t cl_explosions_size_start;
+cvar_t cl_explosions_size_end;
+cvar_t cl_explosions_lifetime;
+static struct { plane_t walls[4]; int count; int patience; } blast;
+static struct { unsigned int hash; int count; } blast_traces; // since the last time they were printed
+static char texture_pool, explosion_texture;
+
+// The explosions to come: lifetime, alpha and size at the start and end.
+void oracle_set_explosions(const float *values)
+{
+	oracle_change_value(&cl_explosions_lifetime, values[0]);
+	oracle_change_value(&cl_explosions_alpha_start, values[1]);
+	oracle_change_value(&cl_explosions_alpha_end, values[2]);
+	oracle_change_value(&cl_explosions_size_start, values[3]);
+	oracle_change_value(&cl_explosions_size_end, values[4]);
+}
+
+// The walls, as normals and distances, and after how many traces the frame is abandoned,
+// or 0 for never.
+void oracle_set_walls(const float (*walls)[4], int count, int patience, float extend)
+{
+	int i;
+
+	for (i = 0;i < count;i++)
+	{
+		VectorCopy(walls[i], blast.walls[i].normal);
+		blast.walls[i].dist = walls[i][3];
+	}
+	blast.count = count;
+	blast.patience = patience;
+	collision_extendmovelength.value = replaced_extendmovelength.value = extend;
+}
+
+// What the renderer draws with: the time of the client, factor and offset for polygons,
+// brightness, and the side of triangles to leave out.
+void oracle_set_renderer(double time, float factor, float offset, float brightness, int back)
+{
+	cl.time = time;
+	r_refdef.polygonfactor = factor;
+	r_refdef.polygonoffset = offset;
+	r_refdef.view.colorscale = brightness;
+	r_refdef.view.cullface_back = back;
+}
+
+static unsigned int hash_floats(unsigned int hash, const float *values, int count)
+{
+	int i;
+
+	for (i = 0;i < count;i++)
+	{
+		float value = values[i] != values[i] ? NAN : values[i]; // see print_floats
+		hash = (hash * 31) ^ hash_bytes(&value, sizeof(value));
+	}
+	return hash;
+}
+
+void oracle_print_traces(void)
+{
+	if (blast_traces.count)
+		Con_Printf("%i traces: %x\n", blast_traces.count, blast_traces.hash);
+	blast_traces.count = blast_traces.hash = 0;
+}
+
+trace_t CL_TraceLine(const vec3_t start, const vec3_t end, int type, prvm_edict_t *passedict, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask, float extend, qbool hitnetworkbrushmodels, qbool hitnetworkplayers, int *hitnetworkentity, qbool hitcsqcentities, qbool hitsurfaces)
+{
+	trace_t trace;
+	int i, options[] = {type, passedict != NULL, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, hitnetworkbrushmodels, hitnetworkplayers, hitnetworkentity != NULL, hitcsqcentities, hitsurfaces};
+	double from, to;
+
+	blast_traces.count++;
+	blast_traces.hash = hash_floats(blast_traces.hash, start, 3);
+	blast_traces.hash = hash_floats(blast_traces.hash, end, 3);
+	blast_traces.hash = hash_floats(blast_traces.hash, &extend, 1);
+	blast_traces.hash = (blast_traces.hash * 31) ^ hash_bytes(options, sizeof(options));
+	if (blast.patience && !--blast.patience)
+		Host_Error("abandoned");
+	memset(&trace, 0, sizeof(trace));
+	trace.fraction = 1;
+	for (i = 0;i < blast.count;i++)
+	{
+		const plane_t *wall = blast.walls + i;
+		from = DotProduct(start, wall->normal) - wall->dist;
+		to = DotProduct(end, wall->normal) - wall->dist;
+		if (from >= 0 && to < 0 && from / (from - to) < trace.fraction)
+		{
+			trace.fraction = from / (from - to);
+			trace.plane = *wall;
+		}
+	}
+	for (i = 0;i < 3;i++)
+		trace.endpos[i] = start[i] + trace.fraction * ((double)end[i] - start[i]);
+	return trace;
+}
+
+rtexturepool_t *R_AllocTexturePool(void)
+{
+	Con_Printf("texture pool\n");
+	return (rtexturepool_t *)&texture_pool;
+}
+
+void R_FreeTexturePool(rtexturepool_t **rtexturepool)
+{
+	Con_Printf("free texture pool %i\n", *rtexturepool == (rtexturepool_t *)&texture_pool);
+	*rtexturepool = NULL;
+}
+
+rtexture_t *R_LoadTexture2D(rtexturepool_t *rtexturepool, const char *identifier, int width, int height, const unsigned char *data, textype_t textype, int flags, int miplevel, const unsigned int *palette)
+{
+	Con_Printf("texture %s in pool %i, %i x %i, %i %x %i %i: %x\n", identifier, rtexturepool == (rtexturepool_t *)&texture_pool, width, height, textype, flags, miplevel, palette != NULL, hash_bytes(data, (size_t)width * height * 4));
+	return (rtexture_t *)&explosion_texture;
+}
+
+void GL_BlendFunc(int blendfunc1, int blendfunc2)
+{
+	Con_Printf("blend %x %x\n", blendfunc1, blendfunc2);
+}
+
+void GL_DepthMask(int state)
+{
+	Con_Printf("depth mask %i\n", state);
+}
+
+void GL_DepthTest(int state)
+{
+	Con_Printf("depth test %i\n", state);
+}
+
+void GL_DepthRange(float nearfrac, float farfrac)
+{
+	Con_Printf("depth range %a %a\n", nearfrac, farfrac);
+}
+
+void GL_PolygonOffset(float planeoffset, float depthoffset)
+{
+	Con_Printf("polygon offset %a %a\n", planeoffset, depthoffset);
+}
+
+void GL_CullFace(int state)
+{
+	Con_Printf("cull %x\n", state);
+}
+
+void GL_Color(float cr, float cg, float cb, float ca)
+{
+	float color[] = {cr, cg, cb, ca};
+
+	print_floats("color", color, 4);
+}
+
+void R_EntityMatrix(const matrix4x4_t *matrix)
+{
+	Con_Printf("matrix %x\n", hash_bytes(matrix, sizeof(*matrix)));
+}
+
+void R_SetupShader_Generic(rtexture_t *t, qbool usegamma, qbool notrippy, qbool suppresstexalpha)
+{
+	Con_Printf("shader with texture %i, %i %i %i\n", t == (rtexture_t *)&explosion_texture, usegamma, notrippy, suppresstexalpha);
+}
+
+void R_Mesh_PrepareVertices_Generic_Arrays(int numvertices, const float *vertex3f, const float *color4f, const float *texcoord2f)
+{
+	print_floats("first corner", vertex3f, 3);
+	Con_Printf("%i vertices, %x %i %x\n", numvertices, hash_floats(0, vertex3f, numvertices * 3), color4f != NULL, hash_floats(0, texcoord2f, numvertices * 2));
+}
+
+void R_Mesh_Draw(int firstvertex, int numvertices, int firsttriangle, int numtriangles, const int *element3i, const r_meshbuffer_t *element3i_indexbuffer, int element3i_bufferoffset, const unsigned short *element3s, const r_meshbuffer_t *element3s_indexbuffer, int element3s_bufferoffset)
+{
+	Con_Printf("draw %i %i %i %i, %i %i %i, %x %i %i\n", firstvertex, numvertices, firsttriangle, numtriangles, element3i != NULL, element3i_indexbuffer != NULL, element3i_bufferoffset, hash_bytes(element3s, numtriangles * sizeof(unsigned short[3])), element3s_indexbuffer != NULL, element3s_bufferoffset);
 }

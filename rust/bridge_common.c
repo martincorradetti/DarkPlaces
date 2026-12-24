@@ -1,7 +1,7 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // com_game.c for how the engine is built, model_sprite.c for whether it is a server, and
-// r_lightning.c for the scene.
+// r_explosion.c and r_lightning.c for the scene.
 
 #include "quakedef.h"
 
@@ -96,6 +96,19 @@ typedef struct lightningview_s
 lightningview_t;
 
 lightningview_t Bridge_Lightning(void);
+
+// The time of the client, and how the renderer draws now. Described again in r_explosion.rs.
+typedef struct explosionview_s
+{
+	double time;
+	float polygonfactor;
+	float polygonoffset;
+	float colorscale;
+	int cullface_back;
+}
+explosionview_t;
+
+explosionview_t Bridge_Explosions(void);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -205,5 +218,16 @@ lightningview_t Bridge_Lightning(void)
 	view.mesh = CL_Mesh_Scene();
 	view.time = r_refdef.scene.time;
 	VectorCopy(r_refdef.view.origin, view.viewer);
+	return view;
+}
+
+explosionview_t Bridge_Explosions(void)
+{
+	explosionview_t view =
+	{
+		cl.time, r_refdef.polygonfactor, r_refdef.polygonoffset, r_refdef.view.colorscale,
+		r_refdef.view.cullface_back,
+	};
+
 	return view;
 }

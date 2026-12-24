@@ -1410,6 +1410,39 @@ pub mod palette {
     }
 }
 
+/// `r_explosion.c`
+pub mod r_explosion {
+    use super::*;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_Explosion_Init();
+        pub fn c_R_NewExplosion(org: *const Vec3);
+        pub fn c_R_DrawExplosions();
+        /// As `cvar_t`.
+        pub static mut c_r_explosionclip: u8;
+
+        /// Lifetime, alpha and size at the start and end of the next explosions.
+        pub fn oracle_set_explosions(values: *const [f32; 5]);
+        /// Up to 4 walls, as normals and distances, after how many traces the frame is
+        /// abandoned, or 0, and how much further traces look.
+        pub fn oracle_set_walls(walls: *const [f32; 4], count: c_int, patience: c_int, extend: f32);
+        /// The time of the client, factor and offset for polygons, brightness, and the side
+        /// of triangles to leave out.
+        pub fn oracle_set_renderer(
+            time: f64,
+            factor: f32,
+            offset: f32,
+            brightness: f32,
+            back: c_int,
+        );
+        /// The setting that was registered last, as `cvar_t`.
+        pub fn oracle_last_setting() -> *mut c_void;
+        /// Prints how many traces there were since the last time, and a hash of them.
+        pub fn oracle_print_traces();
+    }
+}
+
 /// `r_lightning.c`
 pub mod r_lightning {
     use super::*;

@@ -89,7 +89,7 @@ endif
 #   DP_RUST=enabled           use every Rust replacement
 #   DP_RUST="com_crc16 ..."   use only the ones listed
 DP_RUST?=disabled
-MIGRATED=bih cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol r_lightning r_modules sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move svbsp utf8lib wad world
+MIGRATED=bih cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg curves filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol r_explosion r_lightning r_modules sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move svbsp utf8lib wad world
 # The same for files that only the client has
 MIGRATED_CLIENT=snd_mem snd_mix snd_wav
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
@@ -110,7 +110,7 @@ endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
 OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))
 # These need some help from C
-ifneq ($(filter cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game model_sprite phys r_lightning sv_ents sv_ents_csqc,$(RUST_MODULES)),)
+ifneq ($(filter cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game model_sprite phys r_explosion r_lightning sv_ents sv_ents_csqc,$(RUST_MODULES)),)
 	OBJ_MIGRATED+=bridge_common.o
 endif
 ifneq ($(filter snd_mem snd_mix,$(RUST_MODULES)),)

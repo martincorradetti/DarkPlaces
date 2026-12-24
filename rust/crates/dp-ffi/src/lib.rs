@@ -122,6 +122,8 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
+#[cfg(feature = "r_explosion")]
+pub mod r_explosion;
 #[cfg(feature = "r_lightning")]
 pub mod r_lightning;
 #[cfg(feature = "r_modules")]

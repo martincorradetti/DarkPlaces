@@ -35,6 +35,7 @@ mod phys;
 mod polygon;
 mod portals;
 mod protocol;
+mod r_explosion;
 mod r_lightning;
 mod r_modules;
 mod snd_mem;
@@ -119,6 +120,7 @@ fn main() {
     polygon::run(&bench);
     portals::run(&bench);
     protocol::run(&bench);
+    r_explosion::run(&bench);
     r_lightning::run(&bench);
     r_modules::run(&bench);
     snd_mem::run(&bench);
