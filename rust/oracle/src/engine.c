@@ -3,6 +3,9 @@
 
 #include "quakedef.h"
 #include <malloc.h>
+#ifdef _WIN32
+#define malloc_usable_size _msize
+#endif
 #include "protocol.h"
 #include <setjmp.h>
 #include "utf8lib.h"
