@@ -61,6 +61,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [68](#68) | Errors about game directories | `fs.c` | The text is missing | By reading | Not migrated |
 | [73](#73) | A QuakeWorld snapshot that is built on itself | `cl_ents_qw.c` | Entities appear twice, then the connection ends | Reproduced in a test | Same as C |
 | [74](#74) | `r_draw2d 0` while loading | Not known | The client sometimes crashes | Reproduced | Same as C |
+| [75](#75) | Half-Life's sprites with mode 2 | `model_sprite.c` | Wrong colors | Reproduced | Same as C |
+| [76](#76) | Messages about sprites | `model_sprite.c` | A wrong number, missing characters | By reading | Same as C |
 
 ## 1
 
@@ -525,6 +527,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** start the client with `+r_draw2d 0` on a busy machine and join a server. With Mesa's software driver, it crashed in 14 of 92 attempts, and in none of 80 without the setting. The description of the setting warns: "dangerous to turn off".
 - **Solution:** don't draw the picture for loading either, or ignore the setting while loading.
 - **In Rust:** none of these files is migrated, so both builds have this.
+
+## 75
+
+**Half-Life's sprites with mode 2 have wrong colors**
+
+- **Location:** `model_sprite.c:339`, `Mod_IDSP_Load`, `SPRHL_INDEXALPHA`. All 256 colors should be the last one of the palette, each a bit more visible than the one before. But `in += 3` moves on, so only the first one is right.
+- **Reproduce:** show any sprite with this mode. The runtime test has one.
+- **Solution:** remove `in += 3`.
+- **In Rust:** the same as in C.
+
+## 76
+
+**Mistakes in the messages about sprites**
+
+- **Location:** `model_sprite.c`. For a mode that doesn't exist, "unknown texFormat" names the size of the palette instead of the mode (line 361). "failed to load" has no new line (line 462). The message about the version of Quake 2's sprites lacks the last parenthesis. Also, the mode isn't converted on big-endian machines (line 309).
+- **Reproduce:** by reading.
+- **Solution:** print `rendermode`, add the characters, and use `LittleLong`.
+- **In Rust:** the same as in C, except that the mode is right on all machines.
 
 ## Not a bug in the engine
 

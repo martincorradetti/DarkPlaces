@@ -317,6 +317,25 @@ const FILES: &[(&str, &[&str])] = &[
         &["Mod_Skeletal_AnimateVertices_SSE"],
     ),
     (
+        "model_sprite.c",
+        &[
+            "r_mipsprites",
+            "r_labelsprites_scale",
+            "r_labelsprites_roundtopixels",
+            "r_overheadsprites_perspective",
+            "r_overheadsprites_pushback",
+            "r_overheadsprites_scalex",
+            "r_overheadsprites_scaley",
+            "r_track_sprites",
+            "r_track_sprites_flags",
+            "r_track_sprites_scalew",
+            "r_track_sprites_scaleh",
+            "Mod_SpriteInit",
+            "Mod_IDSP_Load",
+            "Mod_IDS2_Load",
+        ],
+    ),
+    (
         "palette.c",
         &[
             "r_colormap_palette",
@@ -506,6 +525,12 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("sv_ents.c", "void EntityState_WriteFields(", "\n}\n"),
     ("sv_ents.c", "void EntityState_WriteUpdate(", "\n}\n"),
     ("image.c", "qbool LoadPCX_PaletteOnly(", "\n}\n"),
+    ("image.c", "void Image_Copy8bitBGRA(", "\n}\n"),
+    (
+        "model_shared.c",
+        "texture_shaderpass_t *Mod_CreateShaderPass(",
+        "\n}\n",
+    ),
     ("zone.c", "void Mem_ExpandableArray_NewArray(", "\n}\n"),
     ("zone.c", "void Mem_ExpandableArray_FreeArray(", "\n}\n"),
     ("zone.c", "void *Mem_ExpandableArray_AllocRecord(", "\n}\n"),

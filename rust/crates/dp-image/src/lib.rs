@@ -3,4 +3,5 @@
 #![forbid(unsafe_code)]
 
 pub mod palette;
+pub mod sprite;
 pub mod wad;

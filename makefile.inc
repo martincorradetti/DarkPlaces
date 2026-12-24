@@ -57,7 +57,6 @@ OBJ_COMMON= \
 	model_alias.o \
 	model_brush.o \
 	model_shared.o \
-	model_sprite.o \
 	netconn.o \
 	prvm_cmds.o \
 	prvm_edict.o \

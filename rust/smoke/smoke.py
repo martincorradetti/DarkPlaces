@@ -8,7 +8,7 @@ curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
-some in the colours of a player. Archives in two formats have more pictures, for a
+some in the colours of a player. There are sprites of each game. Archives in two formats have more pictures, for a
 sprite, for text, and for a map of Half-Life that is drawn as an object. Boards that
 one can see through have to be drawn in the right order. Then the client finds what
 the lights reach a second time, through the portals between the rooms. At last it
@@ -333,6 +333,29 @@ def build_sprite():
     return struct.pack("<4s2if3ifi5i", b"IDSP", 1, 2, 12, 16, 16, 1, 0, 0, 0, -8, 8, 16, 16) + EACH_COLOUR
 
 
+def build_half_life_sprite(mode):
+    """A sprite of Half-Life, with its own palette. The mode is 1 if it shines, 2 if some colours are more
+    visible than others, and 3 if one is invisible."""
+    colours = random.Random(mode).randbytes(768)
+    return (struct.pack("<4s3if3ifiH", b"IDSP", 2, 2, mode, 24, 32, 32, 1, 0, 0, 256) + colours
+            + struct.pack("<5i", 0, -8, 8, 32, 32) + 4 * EACH_COLOUR)
+
+
+def build_animated_sprite():
+    """A sprite with 32 bits for each pixel: first two pictures in turn, then a larger one."""
+    rng = random.Random(32)
+    pictures = [struct.pack("<4i", -size // 2, size // 2, size, size) + rng.randbytes(4 * size * size) for size in (8, 8, 16)]
+    return (struct.pack("<4s2if3ifi", b"IDSP", 32, 2, 12, 16, 16, 2, 0, 0)
+            + struct.pack("<2i2f", 1, 2, 0.5, 0.25) + pictures[0] + pictures[1] + struct.pack("<i", 0) + pictures[2])
+
+
+def build_quake2_sprite():
+    """A sprite with the names of two pictures. The first one doesn't exist."""
+    return struct.pack("<4s2i", b"IDS2", 2, 2) + b"".join(
+        struct.pack("<4i64s", size, size, size // 2, size // 2, name)
+        for size, name in ((8, b"sprites/missing.pcx"), (16, b"textures/smoke/sprite.spr_0.pcx")))
+
+
 def build_wal():
     """A Quake 2 texture with all colours, which replaces the picture of a sprite."""
     return struct.pack("<32s6I32s3I", b"smoke", 16, 16, 100, 0, 0, 0, b"", 0, 0, 0) + EACH_COLOUR
@@ -408,6 +431,10 @@ def write_images(game):
     (game / "pics" / "colormap.pcx").write_bytes(rng.randbytes(1000))
     (game / "progs" / "board.mdl").write_bytes(build_board())
     (game / "progs" / "sprite.spr").write_bytes(build_sprite())
+    for mode in 1, 2, 3:
+        (game / "progs" / f"mode{mode}.spr").write_bytes(build_half_life_sprite(mode))
+    (game / "progs" / "animated.spr").write_bytes(build_animated_sprite())
+    (game / "progs" / "quake2.sp2").write_bytes(build_quake2_sprite())
     (game / "textures" / "smoke").mkdir(parents=True)
     (game / "textures" / "smoke" / "sprite.spr").write_bytes(build_sprite())
     (game / "textures" / "smoke" / "sprite.spr_0.wal").write_bytes(build_wal())

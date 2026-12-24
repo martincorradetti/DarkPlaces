@@ -29,6 +29,7 @@ mod matrixlib;
 mod mdfour;
 mod meshqueue;
 mod mod_skeletal;
+mod model_sprite;
 mod palette;
 mod phys;
 mod polygon;
@@ -110,6 +111,7 @@ fn main() {
     mdfour::run(&bench);
     meshqueue::run(&bench);
     mod_skeletal::run(&bench);
+    model_sprite::run(&bench);
     palette::run(&bench);
     phys::run(&bench);
     polygon::run(&bench);

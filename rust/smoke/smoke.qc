@@ -446,6 +446,13 @@ void() pictures =
 	show("progs/sprite.spr", 60, -55, 0);
 	show("textures/smoke/sprite.spr", 80, -55, 0);
 	show("gfx/picture.spr", 100, -55, 0);
+	show("progs/mode1.spr", 0, -80, 0);
+	show("progs/mode2.spr", 20, -80, 0);
+	show("progs/mode3.spr", 40, -80, 0);
+	thing = show("progs/animated.spr", 60, -80, 0);
+	thing.frame = 1; // the first one changes all the time
+	thing = show("progs/quake2.sp2", 80, -80, 0);
+	thing.frame = 1;
 	show("maps/squares.bsp", -55, -55, 0);
 	thing = show("maps/squares.bsp", -45, -75, 0); // several surfaces to see through
 	thing.alpha = 0.5;

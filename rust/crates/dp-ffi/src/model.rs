@@ -120,7 +120,8 @@ pub struct Mesh {
     /// The combination for each vertex, counted from the number of bones. Lower
     /// numbers are bones.
     pub blends: *const u16,
-    animated: bool,
+    /// Whether the vertices move.
+    pub animated: bool,
     hash_size: c_int,
     hash: *const c_int,
     max_vertices: c_int,
@@ -178,9 +179,11 @@ pub struct Bone {
     pub parent: c_int,
 }
 
-// For all of these: the model, the mixture of frames, the skeleton, the trace, where
+// For all of these except the first: the model, the mixture of frames, the skeleton, the trace, where
 // it goes, and the contents that are solid, contents to skip, and materials to skip.
 
+/// Has the entity (`entity_render_t`).
+pub type Draw = unsafe extern "C" fn(*mut c_void);
 /// Has the start, the box as its lowest and highest corner, and the end.
 pub type TraceBox = unsafe extern "C" fn(
     *mut Model,
@@ -231,47 +234,117 @@ pub type TracePoint = unsafe extern "C" fn(
     c_int,
 );
 
-/// The start of `texture_t`.
+/// `texture_t`, a material and what is drawn with it now.
 #[repr(C)]
 #[derive(Debug)]
 pub struct Texture {
     name: [c_char; 64],
     size: [c_uint; 2],
-    base_material: c_int,
-    /// `MATERIALFLAG_` bits, which can change each time a model is drawn.
+    /// `MATERIALFLAG_` bits.
+    pub base_material: c_int,
+    /// The same, which can change each time a model is drawn.
     pub material: c_int,
+    pub base_alpha: f32,
+    polygon_offsets: [f32; 2],
+    pub skin: *const SkinFrame,
+    background_skin: *const SkinFrame,
+    animation_counts: [c_int; 2],
+    animation_frames: [[*const Texture; 10]; 2],
+    animated: c_int,
+    last_frame: c_int,
+    last_entity: *const c_void,
+    alpha: f32,
+    blend: [c_int; 2],
+    current: *const Texture,
+    matrices: [[f32; 16]; 2],
+    deforms: [[u32; 9]; 4],
+    /// `texture_shaderpass_t`, all of them, and the one that is for the material.
+    pub passes: [*const c_void; 8],
+    pub pass: *const c_void,
+    background_pass: *const c_void,
+    pass_ranges: [u8; 4],
+    color_mapped: bool,
+    textures: [*const c_void; 13],
+    specular_power: f32,
+    colors: [[f32; 3]; 13],
+    custom_blend: [c_int; 2],
+    pub surface_flags: c_int,
+    pub contents: c_int,
+    quake2: [c_int; 3],
+    sky: *const Texture,
+    reflection: [f32; 16],
+    camera: c_int,
+    /// `dpoffsetmapping_technique_t`
+    pub offset_mapping: c_int,
+    pub offset_scale: f32,
+    pub offset_bias: f32,
+    /// `dptransparentsortcategory_t`
+    pub transparent_sort: c_int,
+    pub specular_scale: f32,
+    pub specular_power_scale: f32,
+    ambient: f32,
+    hints: [c_int; 3],
+}
+
+/// The start of `skinframe_t`, the images for a material.
+#[repr(C)]
+#[derive(Debug)]
+pub struct SkinFrame {
+    textures: [*const c_void; 10],
+    next: *const SkinFrame,
+    name: [c_char; 128],
+    flags: c_int,
+    compared: [c_int; 3],
+    sequence: c_uint,
+    /// Whether parts of it are transparent.
+    pub has_alpha: bool,
 }
 
 /// `animscene_t`, an animation.
 #[repr(C)]
 #[derive(Debug)]
 pub struct Scene {
-    name: [c_char; 32],
-    first_frame: c_int,
+    pub name: [c_char; 32],
+    pub first_frame: c_int,
     pub frame_count: c_int,
-    loops: c_int,
+    pub loops: c_int,
     /// Frames per second.
     pub frame_rate: f32,
+}
+
+/// `mspriteframe_t`: how far a picture goes from the place of its sprite.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SpriteFrame {
+    pub up: f32,
+    /// Usually negative, and so is `left`.
+    pub down: f32,
+    pub left: f32,
+    pub right: f32,
 }
 
 /// The start of `model_t`.
 #[repr(C)]
 #[derive(Debug)]
 pub struct Model {
-    name: [c_char; 128],
+    pub name: [c_char; 128],
     loaded: bool,
     used: bool,
     crc: c_uint,
-    kind: c_int,
-    pool: *const c_void,
+    /// `modtype_t`
+    pub kind: c_int,
+    /// The memory pool for everything that belongs to it.
+    pub pool: *mut c_void,
     textures: *const c_void,
     effects: c_uint,
     pub frame_count: c_int,
     skin_count: c_int,
-    sync: c_int,
-    bounds: [Bounds; 3],
-    radius: f32,
-    radius_squared: f32,
+    /// `synctype_t`
+    pub sync: c_int,
+    /// Without a rotation, with one around the vertical axis, and with any.
+    pub bounds: [Bounds; 3],
+    pub radius: f32,
+    pub radius_squared: f32,
     skin_scenes: *const c_void,
     pub scenes: *const Scene,
     submodel_surfaces: [c_int; 2],
@@ -290,10 +363,10 @@ pub struct Model {
     pub pose_count: c_int,
     pub poses: *const [i16; 7],
     pub base_pose_inverse: *const [[f32; 4]; 3],
-    texture_count: c_int,
+    pub texture_count: c_int,
     max_textures: c_int,
-    textures_per_skin: c_int,
-    texture_list: *const c_void,
+    pub textures_per_skin: c_int,
+    pub texture_list: *const Texture,
     wants_normals: bool,
     wants_tangents: bool,
     pub surface_count: c_int,
@@ -301,9 +374,17 @@ pub struct Model {
     pub surfaces: *const Surface,
     lightmap_info: *const c_void,
     pub mesh: Mesh,
-    data_type: *const c_char,
-    /// All functions can be null.
-    draw_functions: [*const c_void; 11],
+    pub data_type: *const c_char,
+    // All functions can be null.
+    animate_function: *const c_void,
+    draw_background_functions: [*const c_void; 2],
+    /// Draws the model.
+    pub draw: Option<Draw>,
+    /// Draws only how far away it is.
+    pub draw_depth: Option<Draw>,
+    draw_functions: [*const c_void; 5],
+    /// Draws the light of a lamp on the model.
+    pub draw_light: *const c_void,
     /// Traces with a box.
     pub trace_box: Option<TraceBox>,
     /// Traces with a brush, for models that are rotated.
@@ -315,7 +396,8 @@ pub struct Model {
     point_contents: *const c_void,
     /// The same as `trace_line`, but against what is visible.
     pub trace_visible: Option<TraceLine>,
-    sprite_type: c_int,
-    sprite_frames: *const c_void,
+    /// `SPR_` in `spritegn.h`: how a sprite is turned to the viewer.
+    pub sprite_type: c_int,
+    pub sprite_frames: *const SpriteFrame,
     pub brush: Brush,
 }

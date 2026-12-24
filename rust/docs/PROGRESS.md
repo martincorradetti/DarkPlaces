@@ -7,15 +7,15 @@ Last updated: 2026-12-23
 | 1. Self-contained code | All 10 files migrated, C is still the default |
 | 2. Engine services | All 9 files migrated, C is still the default |
 | 3. Collision and world | 2 of 3 parts migrated: `collision.c` and `world.c`. Missing are the traces in `model_brush.c` |
-| 4. Files and formats | 4 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c` |
+| 4. Files and formats | 5 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c` |
 | 5. Network | 10 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
 | 7. Server, client, sound | 4 files migrated: `snd_mem.c`, `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 2 files migrated: `meshqueue.c`, `r_modules.c` |
 
-41 of 118 C files have a Rust replacement: about 15,300 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+42 of 118 C files have a Rust replacement: about 15,700 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c` and `snd_mem.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c` and `model_sprite.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -61,6 +61,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `cl_ents_qw.c` | Same players and entities, same snapshots, view, errors and messages on the console for 3,000 random clients of QuakeWorld servers that read up to 20 messages each, a quarter of them with damaged ones | Entities 5% slower, a player 12% slower | C |
 | `snd_mem.c` | Same files tried in the same order, same results and messages for 200,000 random names and files, with and without support for music modules; same buffers for 20,000 formats | Sounds that are loaded already 27%, a missing one 9%, a buffer 6% faster | C |
 | `com_game.c` | Same variables, calls and messages for all 38 games with each directory of the table, for 200,000 random programs with up to three changes of directories, and for 30,000 that were built for one game | Changing directories 41% faster, starting 16% slower | C |
+| `model_sprite.c` | Same models, images, messages and errors for 60,000 random sprites of Quake and Half-Life and 40,000 of Quake 2, on client and server | Equal, with 32 bits 4% slower | C |
 | `r_modules.c` | Same calls and messages in the same order for 100,000 random sequences of up to 60 steps, in which the parts of the renderer also use the list themselves or stop the frame | Starting and stopping equal, a lost device 13% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
@@ -79,7 +80,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 - WAD files: names with 16 characters are never found; valid ones have at most 15. Lists and `gfx.wad` are in Rust's memory, so `memlist` doesn't show them.
 - Dedicated servers can load WAD files ([bug 29](../../KNOWN_BUGS.md#29)).
 - `-texgamma`, `-texcontrast` and `-texbrightness` without a value are ignored ([bug 30](../../KNOWN_BUGS.md#30)). Brightness that doesn't fit in an `int` counts as 0, as in C on x86.
-- Damaged WAV files are refused with a message.
+- Damaged WAV files are refused with a message. So are damaged sprites, also those with impossible sizes or with a last scene that has no picture.
 - Sounds with a negative speed are silent. Samples that don't fit in an `int` become the loudest there are, and something that isn't a number becomes silence. In C both depend on the processor.
 - Errors about an entity or a field that a QuakeC program doesn't have name a line in `program.rs`, not the line of the caller.
 - `cl_ents_nq.c`: transparencies of the Nehahra movie that don't fit in an `int` count as the smallest one, as in C on x86.

@@ -92,10 +92,13 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "collision",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
+    feature = "model_sprite",
     feature = "portals",
     feature = "sv_ents5"
 ))]
 pub mod model;
+#[cfg(feature = "model_sprite")]
+pub mod model_sprite;
 #[cfg(feature = "palette")]
 pub mod palette;
 #[cfg(feature = "phys")]

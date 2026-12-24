@@ -77,6 +77,8 @@ size_t dp__strlcat(char *dst, const char *src, size_t dsize, const char *func, u
 	return length + dp__strlcpy(dst + length, src, dsize - length, func, line);
 }
 
+static _Thread_local qbool show_truncated; // only some tests look at it
+
 int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 {
 	va_list args;
@@ -85,7 +87,11 @@ int dpsnprintf(char *buffer, size_t buffersize, const char *format, ...)
 	va_start(args, format);
 	length = vsnprintf(buffer, buffersize, format, args);
 	va_end(args);
-	return length < 0 || (size_t)length >= buffersize ? -1 : length; // the engine also prints a warning
+	if (length >= 0 && (size_t)length < buffersize)
+		return length;
+	if (show_truncated)
+		Con_Printf("truncated to %s\n", buffer); // the engine prints a warning
+	return -1;
 }
 
 // The engine clears all memory. Fill what comes from the temporary pool, because
@@ -1822,4 +1828,146 @@ void SCR_PushLoadingScreen(const char *msg, float len_in_parent)
 void SCR_PopLoadingScreen(qbool redraw)
 {
 	Con_Printf("} redraw %i\n", redraw);
+}
+
+// For model_sprite.c.
+
+model_t *loadmodel;
+cvar_t gl_texturecompression;
+cvar_t gl_texturecompression_sprites;
+static skinframe_t skinframes[4]; // missing, made out of an image, and two that replace something
+static unsigned int replaced_images; // how many of 8
+
+void R_Model_Sprite_Draw(entity_render_t *ent)
+{
+	abort(); // only its address is used
+}
+
+static unsigned int hash_bytes(const void *data, size_t size)
+{
+	const unsigned char *bytes = data;
+	unsigned int hash = 2166136261u;
+	size_t i;
+
+	for (i = 0;i < size;i++)
+		hash = (hash ^ bytes[i]) * 16777619u;
+	return hash;
+}
+
+skinframe_t *R_SkinFrame_LoadExternal(const char *name, int textureflags, qbool complain, qbool fallbacknotexture)
+{
+	unsigned int hash = hash_bytes(name, strlen(name));
+
+	Con_Printf("external %s, %x %i %i\n", name, textureflags, complain, fallbacknotexture);
+	hash ^= hash >> 15;
+	return (hash & 7) < replaced_images ? &skinframes[2 + (hash >> 3 & 1)] : NULL;
+}
+
+skinframe_t *R_SkinFrame_LoadInternalBGRA(const char *name, int textureflags, const unsigned char *skindata, int width, int height, int comparewidth, int compareheight, int comparecrc, qbool sRGB)
+{
+	int i;
+
+	Con_Printf("internal %s, %x, %i x %i, %i %i %i %i: %x\n", name, textureflags, width, height, comparewidth, compareheight, comparecrc, sRGB, hash_bytes(skindata, (size_t)width * height * 4));
+	skinframes[1].hasalpha = false;
+	for (i = 0;i < width * height;i++)
+		skinframes[1].hasalpha |= skindata[i * 4 + 3] < 255;
+	return &skinframes[1];
+}
+
+skinframe_t *R_SkinFrame_LoadMissing(void)
+{
+	Con_Printf("missing\n");
+	return &skinframes[0];
+}
+
+// Settings, whether there is no client, and how many images are replaced.
+void oracle_set_sprites(int compression, int sprite_compression, qbool dedicated, unsigned int replaced)
+{
+	gl_texturecompression.integer = compression;
+	gl_texturecompression_sprites.integer = sprite_compression;
+	cls.state = dedicated ? ca_dedicated : ca_disconnected;
+	replaced_images = replaced;
+	skinframes[3].hasalpha = true;
+}
+
+// Loads a sprite into a cleared model. Returns whether that ended with an error.
+qbool oracle_load_sprite(void (*load)(model_t *, void *, void *), model_t *mod, const char *name, void *buffer, void *bufferend)
+{
+	memset(mod, 0, sizeof(*mod));
+	dp_strlcpy(mod->name, name, sizeof(mod->name));
+	mod->mempool = (mempool_t *)&pools[1];
+	mod->DrawDepth = R_Model_Sprite_Draw;
+	mod->DrawLight = (void *)R_Model_Sprite_Draw;
+	mod->radius = 16;
+	loadmodel = mod;
+	show_truncated = true;
+	if (setjmp(abortframe))
+	{
+		show_truncated = false;
+		return true;
+	}
+	load(mod, buffer, bufferend);
+	show_truncated = false;
+	return false;
+}
+
+// Prints everything about a sprite without the addresses of its parts, and frees it.
+void oracle_describe_sprite(model_t *mod)
+{
+	int i, j;
+
+	if (mod->modeldatatypestring)
+		Con_Printf("%s, type %i, %i frames, sync %i, sprite type %i, %i textures, radius %a, animated %i\n", mod->modeldatatypestring, mod->type, mod->numframes, mod->synctype, mod->sprite.sprnum_type, mod->num_textures, mod->radius, mod->surfmesh.isanimated);
+	for (i = 0;i < mod->numframes && mod->animscenes;i++)
+	{
+		const animscene_t *scene = mod->animscenes + i;
+		Con_Printf("scene %.32s: %i %i %i %a\n", scene->name, scene->firstframe, scene->framecount, scene->loop, scene->framerate);
+	}
+	for (i = 0;i < mod->num_textures;i++)
+	{
+		mspriteframe_t *frame = mod->sprite.sprdata_frames + i;
+		texture_t *texture = mod->data_textures + i;
+		Con_Printf("frame %a %a %a %a, flags %x, contents %x, ", frame->up, frame->down, frame->left, frame->right, texture->basematerialflags, texture->supercontents);
+		for (j = 0;j < Q3SHADER_MAXLAYERS;j++)
+			if (texture->shaderpasses[j])
+			{
+				Con_Printf("pass %i with image %i%s, ", j, (int)(texture->shaderpasses[j]->skinframes[0] - skinframes), texture->shaderpasses[j] == texture->materialshaderpass ? " for the material" : "");
+				Mem_Free(texture->shaderpasses[j]);
+				texture->shaderpasses[j] = NULL;
+			}
+		texture->materialshaderpass = NULL;
+		Con_Printf("rest %x\n", hash_bytes(texture, sizeof(*texture)));
+	}
+	Mem_Free(mod->animscenes);
+	Mem_Free(mod->sprite.sprdata_frames);
+	Mem_Free(mod->data_textures);
+	mod->animscenes = NULL;
+	mod->sprite.sprdata_frames = NULL;
+	mod->data_textures = NULL;
+	mod->modeldatatypestring = NULL;
+	Con_Printf("rest %x\n", hash_bytes(mod, sizeof(*mod)));
+}
+
+size_t oracle_sprite_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(texture_t), offsetof(texture_t, basematerialflags), offsetof(texture_t, currentmaterialflags),
+		offsetof(texture_t, basealpha), offsetof(texture_t, currentskinframe), offsetof(texture_t, shaderpasses),
+		offsetof(texture_t, materialshaderpass), offsetof(texture_t, surfaceflags), offsetof(texture_t, supercontents),
+		offsetof(texture_t, offsetmapping), offsetof(texture_t, offsetscale), offsetof(texture_t, offsetbias),
+		offsetof(texture_t, transparentsort), offsetof(texture_t, specularscalemod), offsetof(texture_t, specularpowermod),
+		offsetof(skinframe_t, hasalpha), sizeof(mspriteframe_t), offsetof(mspriteframe_t, up), offsetof(mspriteframe_t, down),
+		offsetof(mspriteframe_t, left), offsetof(mspriteframe_t, right), sizeof(animscene_t), offsetof(animscene_t, name),
+		offsetof(animscene_t, firstframe), offsetof(animscene_t, framecount), offsetof(animscene_t, loop), offsetof(animscene_t, framerate),
+		offsetof(model_t, name), offsetof(model_t, type), offsetof(model_t, mempool), offsetof(model_t, numframes),
+		offsetof(model_t, synctype), offsetof(model_t, normalmins), offsetof(model_t, yawmins), offsetof(model_t, rotatedmaxs),
+		offsetof(model_t, radius), offsetof(model_t, radius2), offsetof(model_t, animscenes), offsetof(model_t, num_textures),
+		offsetof(model_t, num_texturesperskin), offsetof(model_t, data_textures), offsetof(model_t, surfmesh.isanimated),
+		offsetof(model_t, modeldatatypestring), offsetof(model_t, Draw), offsetof(model_t, DrawDepth), offsetof(model_t, DrawLight),
+		offsetof(model_t, sprite.sprnum_type), offsetof(model_t, sprite.sprdata_frames),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

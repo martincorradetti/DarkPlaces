@@ -1,6 +1,6 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
-// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c and sv_ents_csqc.c use it, and
-// com_game.c for how the engine is built.
+// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c and sv_ents_csqc.c use it,
+// com_game.c for how the engine is built, and model_sprite.c for whether it is a server.
 
 #include "quakedef.h"
 
@@ -10,6 +10,7 @@ qbool Bridge_ServerHasClipNodes(void);
 client_t *Bridge_Receiver(int *entity);
 int Bridge_MaxClients(void);
 const char *Bridge_ForcedGame(void);
+qbool Bridge_IsDedicated(void);
 
 // Where the client keeps what it knows about entities. Described again in client.rs.
 typedef struct clientview_s
@@ -125,4 +126,10 @@ const char *Bridge_ForcedGame(void)
 #else
 	return NULL;
 #endif
+}
+
+// Whether this is a server without a player, which has no use for images.
+qbool Bridge_IsDedicated(void)
+{
+	return cls.state == ca_dedicated;
 }

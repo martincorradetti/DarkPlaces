@@ -1284,6 +1284,82 @@ pub mod files {
     }
 }
 
+/// `model_sprite.c`
+pub mod model_sprite {
+    use super::*;
+    use dp_ffi::model::Model;
+
+    /// `Mod_IDSP_Load` and `Mod_IDS2_Load`: the model, and the start and end of the file.
+    pub type Load = unsafe extern "C" fn(*mut Model, *mut c_void, *mut c_void);
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_SpriteInit();
+        pub fn c_Mod_IDSP_Load(r#mod: *mut Model, buffer: *mut c_void, bufferend: *mut c_void);
+        pub fn c_Mod_IDS2_Load(r#mod: *mut Model, buffer: *mut c_void, bufferend: *mut c_void);
+        // The settings, as `cvar_t`.
+        pub static mut c_r_mipsprites: u8;
+        pub static mut c_r_labelsprites_scale: u8;
+        pub static mut c_r_labelsprites_roundtopixels: u8;
+        pub static mut c_r_overheadsprites_perspective: u8;
+        pub static mut c_r_overheadsprites_pushback: u8;
+        pub static mut c_r_overheadsprites_scalex: u8;
+        pub static mut c_r_overheadsprites_scaley: u8;
+        pub static mut c_r_track_sprites: u8;
+        pub static mut c_r_track_sprites_flags: u8;
+        pub static mut c_r_track_sprites_scalew: u8;
+        pub static mut c_r_track_sprites_scaleh: u8;
+
+        /// Changes the value of a `cvar_t`.
+        pub fn oracle_change_setting(setting: *mut c_void, value: c_int);
+        /// Whether two of them are the same.
+        pub fn oracle_same_setting(a: *const c_void, b: *const c_void) -> bool;
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_sprite_layout(out: *mut usize) -> usize;
+        /// The size of `model_t`.
+        pub fn oracle_model_size() -> usize;
+        /// `gl_texturecompression` and `gl_texturecompression_sprites`, whether there is no
+        /// client, and how many of 8 images are replaced by a file.
+        pub fn oracle_set_sprites(
+            compression: c_int,
+            sprite_compression: c_int,
+            dedicated: bool,
+            replaced: c_uint,
+        );
+        /// Loads a sprite. Returns whether that ended with an error.
+        pub fn oracle_load_sprite(
+            load: Load,
+            r#mod: *mut Model,
+            name: *const c_char,
+            buffer: *mut c_void,
+            bufferend: *mut c_void,
+        ) -> bool;
+        /// What the last error of this thread said.
+        pub fn oracle_error() -> *const c_char;
+        /// Prints everything about a sprite, and frees what belongs to it.
+        pub fn oracle_describe_sprite(r#mod: *mut Model);
+        /// How many blocks of memory this thread has.
+        pub fn oracle_allocations() -> c_int;
+    }
+
+    /// Changes the last palette of both versions, with which sprites of Quake are drawn.
+    ///
+    /// # Safety
+    ///
+    /// Nothing else may use it at the same time.
+    pub unsafe fn set_palette(colors: &[u32; 256]) {
+        // SAFETY: the caller guarantees this. Both tables are writable.
+        unsafe {
+            for table in [
+                (&raw const palette::c_palette_bgra_transparent).cast::<[u32; 256]>(),
+                (&raw const dp_ffi::palette::palette_bgra_transparent).cast(),
+            ] {
+                table.cast_mut().write(*colors);
+            }
+        }
+    }
+}
+
 /// `palette.c`
 pub mod palette {
     use super::*;

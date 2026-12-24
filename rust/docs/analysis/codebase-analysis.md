@@ -89,6 +89,7 @@ What the first candidates own and touch:
 | `sv_ents_nq` | None; reads the server's program and what each client was told about an object at first | Migrated. Making room can leave the frame with `longjmp` |
 | `sv_ents4` | One block per client, which belongs to `com_ents4` | Migrated. Only for protocol DP4, which nobody can join |
 | `palette` | 20 tables that other C files read | Migrated. Registers a function that runs again when the renderer restarts |
+| `model_sprite` | Models in the memory pool of each one, which `gl_rmain.c` and `r_sprites.c` read | Migrated. Reads files that players download |
 | `wad` | `gfx.wad` and a list of open archives | Migrated. Reads files that players download. Textures are returned in memory that the caller frees |
 | `meshqueue` | A queue for each frame, now in Rust's memory | Migrated. Calls the functions that draw, which may leave with `longjmp` |
 | `snd_wav` | One block for each sound, which `snd_main.c` frees through a function pointer | Migrated. The first file that only the client has. Reads files that players download |
