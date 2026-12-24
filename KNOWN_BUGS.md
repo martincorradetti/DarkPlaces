@@ -66,6 +66,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [77](#77) | Full history of the server | `sv_ents.c` | The numbers of frames start again, protocols DP1 to DP3 | Reproduced in a test | Same as C |
 | [78](#78) | `r_lightningbeam_qmbtexture` | `r_lightning.c` | Works the wrong way round | Reproduced in a test | Same as C |
 | [79](#79) | The end of an explosion | `r_explosion.c` | Other explosions disappear, too | Reproduced in a test | Same as C |
+| [86](#86) | `r_showspriteedges 1` | `r_sprites.c` | Some pictures of a sprite are missing | By reading | Same as C |
+| [87](#87) | Labels at the edge of the screen | `r_sprites.c` | Some aren't turned | By reading | Same as C |
+| [88](#88) | Upright sprites from above | `r_sprites.c` | They disappear | By reading | Same as C |
 
 ## 1
 
@@ -576,6 +579,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** the end of `R_DrawExplosions` in `r_explosion.c`. `while (numexplosions > 0 && explosion[i-1].alpha <= 0) numexplosions--;` never changes `i`. So when the last explosion of the list is over, the number becomes 0, and all others can't be seen any more until there is a new one.
 - **Reproduce:** a test has such explosions. In the game: set `cl_particles_explosions_shell 1`, make two explosions shortly after each other, and a third one when the first is over. It takes the first one's place, and disappears when the second one ends. Not tried.
 - **Solution:** use `explosion[numexplosions-1]`.
+- **In Rust:** the same as in C.
+
+## 86
+
+**With `r_showspriteedges 1`, only one of the mixed pictures is shown**
+
+- **Location:** `r_sprites.c`, `R_Model_Sprite_Draw_TransparentCallback`. The loop that draws the lines uses `i`, like the loop around it, so the pictures up to number 5 are left out after the first one.
+- **Reproduce:** set `r_showspriteedges 1` and look at an animated sprite with `r_lerpsprites 1`. Not tried.
+- **Solution:** use another variable.
+- **In Rust:** the same for these pictures.
+
+## 87
+
+**Some labels aren't turned at the edge of the screen**
+
+- **Location:** `r_sprites.c`, `R_RotateSprite`. `dir[0] < MIN_EPSILON && dir[1] < MIN_EPSILON` should find pictures around their own center, but also finds those that are to the left of and below it.
+- **Reproduce:** a sprite of the kind "label" with such a picture, out of view. Not tried.
+- **Solution:** compare `fabs(dir[0])` and `fabs(dir[1])`.
+- **In Rust:** the same as in C.
+
+## 88
+
+**Upright sprites disappear when seen from exactly above or below**
+
+- **Location:** `r_sprites.c`, the kinds `SPR_VP_PARALLEL_UPRIGHT` and `SPR_FACING_UPRIGHT`. The direction to the viewer has no horizontal part then, and its length 0 is divided by.
+- **Reproduce:** look straight down with such a sprite in view. The test has such views; not tried in the game.
+- **Solution:** use another direction, such as the viewer's left side.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

@@ -63,7 +63,6 @@ OBJ_COMMON= \
 	prvm_exec.o \
 	r_shadow.o \
 	r_sky.o \
-	r_sprites.o \
 	r_stats.o \
 	sbar.o \
 	sv_ccmds.o \

@@ -109,6 +109,7 @@ What the first candidates own and touch:
 | `r_modules` | A list of the parts of the renderer, now in Rust's memory | Migrated. Calls functions of these parts, which may use the list or leave with `longjmp` |
 | `r_lightning` | One texture. Registers a part of the renderer | Migrated. Adds its triangles to a mesh of the scene, which `rust/bridge_common.c` tells it |
 | `r_explosion` | 64 shells and one texture, now in Rust's memory. Registers a part of the renderer | Migrated. The queue of transparent surfaces calls it back. `rust/bridge_common.c` tells it the time of the client |
+| `r_sprites` | Nothing of its own | Migrated. The queue of transparent surfaces calls it back. `rust/bridge_common.c` tells it the view and what it needs from the entity |
 
 ## How a frame runs
 

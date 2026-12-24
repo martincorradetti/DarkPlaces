@@ -427,6 +427,31 @@ entity(string file, float right, float up, float colors) show =
 	return thing;
 };
 
+// A label in front of everything. The client may not see its place.
+void(string file, float right, float up) turned_label =
+{
+	local entity thing;
+	thing = show(file, right, up, 0);
+	thing.effects = 8192; // EF_NODEPTHTEST
+};
+
+// Sprites that are turned in all ways. Those of kind 5 and 6 are labels, which stay at the
+// edges of the screen if they are out of view.
+void() turned_sprites =
+{
+	local entity thing;
+	local float i;
+	for (i = 0; i < 9; i = i + 1)
+	{
+		thing = show(sprintf("progs/turned%d.spr", i), -80 + 19 * i, 40, 0);
+		thing.angles = '20 70 30';
+	}
+	turned_label("progs/turned5.spr", -160, 20);
+	turned_label("progs/turned6.spr", 160, -20);
+	turned_label("progs/turned5.spr", 10, 75);
+	turned_label("progs/turned6.spr", -10, -130);
+};
+
 void() pictures =
 {
 	local entity thing;
@@ -454,6 +479,7 @@ void() pictures =
 	thing.frame = 1; // the first one changes all the time
 	thing = show("progs/quake2.sp2", 80, -80, 0);
 	thing.frame = 1;
+	turned_sprites();
 	show("maps/squares.bsp", -55, -55, 0);
 	thing = show("maps/squares.bsp", -45, -75, 0); // several surfaces to see through
 	thing.alpha = 0.5;

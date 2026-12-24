@@ -9,7 +9,8 @@ Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. Lightning strikes between some
 places. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
-some in the colours of a player. There are sprites of each game. Archives in two formats have more pictures, for a
+some in the colours of a player. There are sprites of each game. Others are turned in
+all ways, and some are labels that are out of view. Archives in two formats have more pictures, for a
 sprite, for text, and for a map of Half-Life that is drawn as an object. Boards that
 one can see through have to be drawn in the right order. Then the client finds what
 the lights reach a second time, through the portals between the rooms. At last it
@@ -334,6 +335,11 @@ def build_sprite():
     return struct.pack("<4s2if3ifi5i", b"IDSP", 1, 2, 12, 16, 16, 1, 0, 0, 0, -8, 8, 16, 16) + EACH_COLOUR
 
 
+def build_turned_sprite(kind):
+    """The same, but above its place, and turned in the way with this number."""
+    return struct.pack("<4s2if3ifi5i", b"IDSP", 1, kind, 24, 16, 16, 1, 0, 0, 0, -6, 20, 16, 16) + EACH_COLOUR
+
+
 def build_half_life_sprite(mode):
     """A sprite of Half-Life, with its own palette. The mode is 1 if it shines, 2 if some colours are more
     visible than others, and 3 if one is invisible."""
@@ -434,6 +440,8 @@ def write_images(game):
     (game / "progs" / "sprite.spr").write_bytes(build_sprite())
     for mode in 1, 2, 3:
         (game / "progs" / f"mode{mode}.spr").write_bytes(build_half_life_sprite(mode))
+    for kind in range(9):  # the last one doesn't exist
+        (game / "progs" / f"turned{kind}.spr").write_bytes(build_turned_sprite(kind))
     (game / "progs" / "animated.spr").write_bytes(build_animated_sprite())
     (game / "progs" / "quake2.sp2").write_bytes(build_quake2_sprite())
     (game / "textures" / "smoke").mkdir(parents=True)

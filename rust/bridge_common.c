@@ -1,7 +1,7 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // com_game.c for how the engine is built, model_sprite.c for whether it is a server, and
-// r_explosion.c and r_lightning.c for the scene.
+// r_explosion.c, r_lightning.c and r_sprites.c for the scene.
 
 #include "quakedef.h"
 
@@ -109,6 +109,34 @@ typedef struct explosionview_s
 explosionview_t;
 
 explosionview_t Bridge_Explosions(void);
+
+// From where the scene is seen. Described again in r_sprites.rs, like the next one.
+typedef struct spriteview_s
+{
+	const matrix4x4_t *inverse_matrix;
+	const mplane_t *frustum;
+	vec3_t origin, forward, left, up;
+	float frustum_x, frustum_y;
+	int width, height;
+	qbool reflection;
+}
+spriteview_t;
+
+typedef struct spriteentity_s
+{
+	const matrix4x4_t *matrix;
+	const frameblend_t *frameblend;
+	model_t *model;
+	const float *colormod;
+	float scale, alpha;
+	int flags;
+}
+spriteentity_t;
+
+spriteview_t Bridge_SpriteView(void);
+spriteentity_t Bridge_SpriteEntity(const entity_render_t *ent);
+const rtlight_t *Bridge_CurrentLight(void);
+void Bridge_ForgetEntity(void);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -230,4 +258,45 @@ explosionview_t Bridge_Explosions(void)
 	};
 
 	return view;
+}
+
+spriteview_t Bridge_SpriteView(void)
+{
+	const r_refdef_view_t *from = &r_refdef.view;
+	spriteview_t view;
+
+	view.inverse_matrix = &from->inverse_matrix;
+	view.frustum = from->frustum;
+	VectorCopy(from->origin, view.origin);
+	VectorCopy(from->forward, view.forward);
+	VectorCopy(from->left, view.left);
+	VectorCopy(from->up, view.up);
+	view.frustum_x = from->frustum_x;
+	view.frustum_y = from->frustum_y;
+	view.width = from->width;
+	view.height = from->height;
+	view.reflection = r_fb.water.renderingscene;
+	return view;
+}
+
+spriteentity_t Bridge_SpriteEntity(const entity_render_t *ent)
+{
+	spriteentity_t entity =
+	{
+		&ent->matrix, ent->frameblend, ent->model, ent->colormod, ent->scale, ent->alpha, ent->flags,
+	};
+
+	return entity;
+}
+
+// The light whose effect is drawn now, or null.
+const rtlight_t *Bridge_CurrentLight(void)
+{
+	return rsurface.rtlight;
+}
+
+// The next material is for something else, even if it is for the same entity.
+void Bridge_ForgetEntity(void)
+{
+	rsurface.entity = NULL;
 }

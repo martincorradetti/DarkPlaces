@@ -266,7 +266,14 @@ pub struct Texture {
     color_mapped: bool,
     textures: [*const c_void; 13],
     specular_power: f32,
-    colors: [[f32; 3]; 13],
+    glow_color: [f32; 3],
+    /// Light from everywhere, light from a direction, that direction in two ways, and what
+    /// is reflected of it.
+    pub ambient_light: [f32; 3],
+    pub diffuse_light: [f32; 3],
+    light_directions: [[f32; 3]; 2],
+    pub specular_light: [f32; 3],
+    colors: [[f32; 3]; 7],
     custom_blend: [c_int; 2],
     pub surface_flags: c_int,
     pub contents: c_int,

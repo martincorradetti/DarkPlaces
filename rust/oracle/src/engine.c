@@ -2009,10 +2009,7 @@ cvar_t gl_texturecompression_sprites;
 static skinframe_t skinframes[4]; // missing, made out of an image, and two that replace something
 static unsigned int replaced_images; // how many of 8
 
-void R_Model_Sprite_Draw(entity_render_t *ent)
-{
-	abort(); // only its address is used
-}
+void replaced_sprite_draw(entity_render_t *ent) __asm__("R_Model_Sprite_Draw"); // of the replacement
 
 static unsigned int hash_bytes(const void *data, size_t size)
 {
@@ -2109,6 +2106,11 @@ void oracle_describe_sprite(model_t *mod)
 		texture->materialshaderpass = NULL;
 		Con_Printf("rest %x\n", hash_bytes(texture, sizeof(*texture)));
 	}
+	if (mod->Draw == R_Model_Sprite_Draw || mod->Draw == replaced_sprite_draw)
+	{
+		Con_Printf("draws sprites\n");
+		mod->Draw = NULL;
+	}
 	Mem_Free(mod->animscenes);
 	Mem_Free(mod->sprite.sprdata_frames);
 	Mem_Free(mod->data_textures);
@@ -2128,6 +2130,8 @@ size_t oracle_sprite_layout(size_t *out)
 		offsetof(texture_t, materialshaderpass), offsetof(texture_t, surfaceflags), offsetof(texture_t, supercontents),
 		offsetof(texture_t, offsetmapping), offsetof(texture_t, offsetscale), offsetof(texture_t, offsetbias),
 		offsetof(texture_t, transparentsort), offsetof(texture_t, specularscalemod), offsetof(texture_t, specularpowermod),
+		offsetof(texture_t, render_modellight_ambient), offsetof(texture_t, render_modellight_diffuse),
+		offsetof(texture_t, render_modellight_specular),
 		offsetof(skinframe_t, hasalpha), sizeof(mspriteframe_t), offsetof(mspriteframe_t, up), offsetof(mspriteframe_t, down),
 		offsetof(mspriteframe_t, left), offsetof(mspriteframe_t, right), sizeof(animscene_t), offsetof(animscene_t, name),
 		offsetof(animscene_t, firstframe), offsetof(animscene_t, framecount), offsetof(animscene_t, loop), offsetof(animscene_t, framerate),
@@ -2423,4 +2427,184 @@ void R_Mesh_PrepareVertices_Generic_Arrays(int numvertices, const float *vertex3
 void R_Mesh_Draw(int firstvertex, int numvertices, int firsttriangle, int numtriangles, const int *element3i, const r_meshbuffer_t *element3i_indexbuffer, int element3i_bufferoffset, const unsigned short *element3s, const r_meshbuffer_t *element3s_indexbuffer, int element3s_bufferoffset)
 {
 	Con_Printf("draw %i %i %i %i, %i %i %i, %x %i %i\n", firstvertex, numvertices, firsttriangle, numtriangles, element3i != NULL, element3i_indexbuffer != NULL, element3i_bufferoffset, hash_bytes(element3s, numtriangles * sizeof(unsigned short[3])), element3s_indexbuffer != NULL, element3s_bufferoffset);
+}
+
+// For r_sprites.c: a renderer that prints the pictures that it draws, unless a benchmark wants
+// it to be quiet.
+
+cvar_t vid_conwidth;
+cvar_t vid_conheight;
+cvar_t r_showspriteedges;
+r_framebufferstate_t r_fb;
+rsurfacestate_t rsurface;
+int polygonelement3i[(POLYGONELEMENTS_MAXPOINTS-2)*3];
+unsigned short polygonelement3s[(POLYGONELEMENTS_MAXPOINTS-2)*3];
+
+#define SPRITES 4
+#define PICTURES 4
+
+// Also in lib.rs, like the next one.
+typedef struct spritescene_s
+{
+	vec3_t origin, forward, left, up;
+	float slope[2];
+	mplane_t frustum[4];
+	int pixels[2], units[2];
+	int reflection, edges, patience; // after how many pictures the frame is abandoned, or 0
+	int quiet;
+}
+spritescene_t;
+
+typedef struct spriteinfo_s
+{
+	int type, pictures;
+	float extents[PICTURES][4];
+	int materials[PICTURES];
+	int shown[PICTURES]; // the material that is shown instead, because it is animated
+	matrix4x4_t matrix;
+	float scale, alpha, color[3];
+	int flags;
+	frameblend_t blends[MAX_FRAMEBLENDS];
+}
+spriteinfo_t;
+
+static struct
+{
+	entity_render_t entities[SPRITES], world;
+	model_t models[SPRITES];
+	mspriteframe_t frames[SPRITES][PICTURES];
+	texture_t textures[SPRITES][PICTURES];
+	rtlight_t light;
+	const float *vertices;
+	int patience;
+	qbool quiet;
+}
+gallery;
+
+void oracle_set_sprite_scene(const spritescene_t *scene)
+{
+	r_refdef_view_t *view = &r_refdef.view;
+	int i;
+
+	VectorCopy(scene->origin, view->origin);
+	VectorCopy(scene->forward, view->forward);
+	VectorCopy(scene->left, view->left);
+	VectorCopy(scene->up, view->up);
+	Matrix4x4_FromVectors(&view->matrix, view->forward, view->left, view->up, view->origin);
+	Matrix4x4_Invert_Simple(&view->inverse_matrix, &view->matrix);
+	view->frustum_x = scene->slope[0];
+	view->frustum_y = scene->slope[1];
+	memcpy(view->frustum, scene->frustum, sizeof(scene->frustum));
+	view->width = scene->pixels[0];
+	view->height = scene->pixels[1];
+	oracle_change_value(&vid_conwidth, scene->units[0]);
+	oracle_change_value(&vid_conheight, scene->units[1]);
+	oracle_change_value(&r_showspriteedges, scene->edges);
+	r_fb.water.renderingscene = scene->reflection;
+	gallery.patience = scene->patience;
+	gallery.quiet = scene->quiet;
+	rsurface.rtlight = &gallery.light;
+	rsurface.entity = NULL;
+	for (i = 0;i < 6;i++)
+		polygonelement3i[i] = polygonelement3s[i] = i < 3 ? i : i == 3 ? 0 : i - 2;
+}
+
+entity_render_t *oracle_set_sprite(int number, const spriteinfo_t *info)
+{
+	entity_render_t *ent = gallery.entities + number;
+	model_t *model = gallery.models + number;
+	int i;
+
+	memset(model, 0, sizeof(*model));
+	model->type = mod_sprite;
+	model->sprite.sprnum_type = info->type;
+	model->sprite.sprdata_frames = gallery.frames[number];
+	model->num_textures = model->numframes = info->pictures;
+	model->data_textures = gallery.textures[number];
+	for (i = 0;i < info->pictures;i++)
+	{
+		mspriteframe_t *frame = gallery.frames[number] + i;
+		texture_t *texture = gallery.textures[number] + i;
+
+		frame->up = info->extents[i][0];
+		frame->down = info->extents[i][1];
+		frame->left = info->extents[i][2];
+		frame->right = info->extents[i][3];
+		texture->basematerialflags = info->materials[i];
+		texture->currentframe = gallery.textures[number] + info->shown[i];
+	}
+	memset(ent, 0, sizeof(*ent));
+	ent->model = model;
+	ent->matrix = info->matrix;
+	ent->scale = info->scale;
+	ent->alpha = info->alpha;
+	VectorCopy(info->color, ent->colormod);
+	ent->flags = info->flags;
+	memcpy(ent->frameblend, info->blends, sizeof(info->blends));
+	return ent;
+}
+
+// Whether drawing is over for the renderer.
+qbool oracle_entity_forgotten(void)
+{
+	return !rsurface.entity;
+}
+
+void RSurf_ActiveCustomEntity(const matrix4x4_t *matrix, const matrix4x4_t *inversematrix, int entflags, double shadertime, float r, float g, float b, float a, int numvertices, const float *vertex3f, const float *texcoord2f, const float *normal3f, const float *svector3f, const float *tvector3f, const float *color4f, int numtriangles, const int *element3i, const unsigned short *element3s, qbool wantnormals, qbool wanttangents)
+{
+	float color[] = {r, g, b, a};
+
+	rsurface.entity = &gallery.world;
+	gallery.vertices = vertex3f;
+	if (gallery.quiet)
+		return;
+	print_floats("custom entity", color, 4);
+	Con_Printf("matrices %x %x, flags %x, time %a, %i vertices, %x %i %i %i %i, %i triangles, %x %x, %i %i\n",
+		hash_bytes(matrix, sizeof(*matrix)), hash_bytes(inversematrix, sizeof(*matrix)), entflags, shadertime,
+		numvertices, hash_bytes(texcoord2f, sizeof(float[2]) * numvertices), normal3f != NULL, svector3f != NULL, tvector3f != NULL, color4f != NULL,
+		numtriangles, hash_bytes(element3i, sizeof(int[3]) * numtriangles), hash_bytes(element3s, sizeof(unsigned short[3]) * numtriangles), wantnormals, wanttangents);
+}
+
+static int picture_number(const texture_t *texture)
+{
+	return (int)(texture - gallery.textures[0]);
+}
+
+texture_t *R_GetCurrentTexture(texture_t *t)
+{
+	int i;
+
+	if (!gallery.quiet)
+		Con_Printf("picture %i, %i\n", picture_number(t), rsurface.entity == &gallery.world);
+	t = t->currentframe;
+	t->currentmaterialflags = t->basematerialflags;
+	for (i = 0;i < 3;i++)
+	{
+		t->render_modellight_ambient[i] = (picture_number(t) + 1) * 0.3f + i;
+		t->render_modellight_diffuse[i] = (picture_number(t) + 1) * 0.7f - i;
+		t->render_modellight_lightdir_world[i] = t->render_modellight_lightdir_local[i] = i;
+		t->render_modellight_specular[i] = i * 0.1f;
+		t->render_glowmod[i] = t->render_lightmap_ambient[i] = 5 + i;
+	}
+	return t;
+}
+
+void R_DebugLine(vec3_t start, vec3_t end)
+{
+	print_floats("line from", start, 3);
+	print_floats("line to", end, 3);
+}
+
+void R_DrawCustomSurface_Texture(texture_t *texture, const matrix4x4_t *texmatrix, int materialflags, int firstvertex, int numvertices, int firsttriangle, int numtriangles, qbool writedepth, qbool prepass, qbool ui)
+{
+	int i;
+
+	if (gallery.quiet)
+		return;
+	Con_Printf("draw picture %i, matrix %x, flags %x %x, %i %i %i %i, %i %i %i\n", picture_number(texture), hash_bytes(texmatrix, sizeof(*texmatrix)), materialflags, texture->currentmaterialflags, firstvertex, numvertices, firsttriangle, numtriangles, writedepth, prepass, ui);
+	print_floats("lights", texture->render_glowmod, 3 * 7);
+	for (i = 0;i < numvertices;i++)
+		print_floats("corner", gallery.vertices + i * 3, 3);
+	if (gallery.patience && !--gallery.patience)
+		Host_Error("abandoned");
 }

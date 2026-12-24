@@ -41,7 +41,7 @@ DP_VIDEO_CAPTURE?=enabled
 .endif
 
 # The Rust replacements for these can only be selected in the GNU makefile
-OBJ_MIGRATED=bih.o cl_ents.o cl_ents4.o cl_ents5.o cl_ents_nq.o cl_ents_qw.o collision.o com_crc16.o com_ents.o com_ents4.o com_game.o com_infostring.o com_msg.o curves.o filematch.o fractalnoise.o hmac.o mathlib.o matrixlib.o mdfour.o meshqueue.o mod_skeletal_animatevertices_generic.o mod_skeletal_animatevertices_sse.o model_sprite.o palette.o phys.o polygon.o portals.o protocol.o r_explosion.o r_lightning.o r_modules.o sv_ents.o sv_ents4.o sv_ents5.o sv_ents_csqc.o sv_ents_nq.o sv_move.o svbsp.o utf8lib.o wad.o world.o
+OBJ_MIGRATED=bih.o cl_ents.o cl_ents4.o cl_ents5.o cl_ents_nq.o cl_ents_qw.o collision.o com_crc16.o com_ents.o com_ents4.o com_game.o com_infostring.o com_msg.o curves.o filematch.o fractalnoise.o hmac.o mathlib.o matrixlib.o mdfour.o meshqueue.o mod_skeletal_animatevertices_generic.o mod_skeletal_animatevertices_sse.o model_sprite.o palette.o phys.o polygon.o portals.o protocol.o r_explosion.o r_lightning.o r_modules.o r_sprites.o sv_ents.o sv_ents4.o sv_ents5.o sv_ents_csqc.o sv_ents_nq.o sv_move.o svbsp.o utf8lib.o wad.o world.o
 # The same for those that only the client has
 OBJ_MIGRATED_CLIENT=snd_mem.o snd_mix.o snd_wav.o
 

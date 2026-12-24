@@ -38,6 +38,7 @@ mod protocol;
 mod r_explosion;
 mod r_lightning;
 mod r_modules;
+mod r_sprites;
 mod snd_mem;
 mod snd_mix;
 mod snd_wav;
@@ -123,6 +124,7 @@ fn main() {
     r_explosion::run(&bench);
     r_lightning::run(&bench);
     r_modules::run(&bench);
+    r_sprites::run(&bench);
     snd_mem::run(&bench);
     snd_mix::run(&bench);
     snd_wav::run(&bench);

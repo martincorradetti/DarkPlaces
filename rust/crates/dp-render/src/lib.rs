@@ -5,4 +5,5 @@
 pub mod explosion;
 pub mod lightning;
 pub mod modules;
+pub mod sprite;
 pub mod transparent;

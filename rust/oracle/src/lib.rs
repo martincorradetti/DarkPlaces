@@ -1519,6 +1519,71 @@ pub mod r_modules {
     }
 }
 
+/// `r_sprites.c`
+pub mod r_sprites {
+    use super::*;
+    use dp_ffi::r_sprites::MAX_BLENDS;
+    use dp_math::{matrix::Matrix, plane::Plane, vector::Vec3};
+
+    /// `frameblend_t`: the number of a picture, and how much of it is visible.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, Default)]
+    #[allow(missing_docs)]
+    pub struct Blend {
+        pub number: c_int,
+        pub part: f32,
+    }
+
+    /// From where the sprites are seen.
+    #[repr(C)]
+    #[derive(Clone, Debug, Default)]
+    #[allow(missing_docs)]
+    pub struct Scene {
+        pub origin: Vec3,
+        pub axes: [Vec3; 3],
+        pub slope: [f32; 2],
+        pub frustum: [Plane; 4],
+        pub pixels: [c_int; 2],
+        pub units: [c_int; 2],
+        pub reflection: c_int,
+        pub edges: c_int,
+        /// After how many pictures the frame is abandoned, or 0.
+        pub patience: c_int,
+        /// Not to print anything.
+        pub quiet: c_int,
+    }
+
+    /// A sprite and its entity.
+    #[repr(C)]
+    #[derive(Clone, Debug)]
+    #[allow(missing_docs)]
+    pub struct Sprite {
+        pub kind: c_int,
+        pub pictures: c_int,
+        /// Up, down, left and right.
+        pub extents: [[f32; 4]; 4],
+        pub materials: [c_int; 4],
+        /// The picture that is shown instead of each one.
+        pub shown: [c_int; 4],
+        pub matrix: Matrix,
+        pub scale: f32,
+        pub alpha: f32,
+        pub color: [f32; 3],
+        pub flags: c_int,
+        pub blends: [Blend; MAX_BLENDS],
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_Model_Sprite_Draw(ent: *mut c_void);
+        pub fn oracle_set_sprite_scene(scene: *const Scene);
+        /// Prepares one of 4 sprites. Returns its `entity_render_t`.
+        pub fn oracle_set_sprite(number: c_int, sprite: *const Sprite) -> *mut c_void;
+        /// Whether the renderer has no entity now.
+        pub fn oracle_entity_forgotten() -> bool;
+    }
+}
+
 /// The sound files.
 pub mod sound {
     use super::*;
