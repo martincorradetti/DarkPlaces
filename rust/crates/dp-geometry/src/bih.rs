@@ -69,6 +69,7 @@ impl Node {
     pub const LIST: i32 = 3;
 
     /// The children or leafs.
+    #[inline(always)]
     pub fn contents(&self) -> Contents<'_> {
         let [front, back, front_min, back_max, ..] = self.data;
         match self.kind {

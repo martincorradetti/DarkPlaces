@@ -114,6 +114,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [159](#159) | Settings | `cvar.c` | One that replaced another can't be changed by the engine | By reading | Same as C |
 | [160](#160) | Threads | `taskqueue.c` | Tasks can be lost while threads stop | Reproduced in a test | Same as C |
 | [161](#161) | Client programs | `csprogs.c` | The wrong entity is linked when memory for entities grows | By reading | Same as C |
+| [164](#164) | Lines of sight in Quake 3 maps | `model_brush.c` | The wrong point is compared with the box that is looked for | Reproduced in a test | Same as C |
+| [165](#165) | Moving parts of a map without brushes | `model_brush.c` | May collide like the whole map | By reading | Not migrated |
+| [166](#166) | A message about broken triangles | `model_shared.c` | Counts the wrong list | By reading | Not migrated |
+| [167](#167) | Traces of a point against surfaces | `model_brush.c` | Use the brushes instead | By reading | Same as C |
 
 ## 1
 
@@ -1056,6 +1060,42 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `csprogs.c`, `CLVM_end_increase_edicts`. The loop starts with number 1, but with the address of number 0, so it links the world, and not the last entity.
 - **Reproduce:** a client program with more entities than there was space for at first. Not tried.
 - **Solution:** start with `prog->edicts + 1`.
+- **In Rust:** the same as in C.
+
+## 164
+
+**Lines of sight compare the wrong point**
+
+- **Location:** `model_brush.c`, `Mod_CollisionBIH_TraceLineOfSight` and the first half of `Mod_Q3BSP_TraceLineOfSight`. If something is in the way, they check whether the trace ended in the box that is looked for. They use `trace.endpos`, but only the functions around the traces of a model set it, so it is always 0 0 0.
+- **Reproduce:** `mod_q3bsp_tracelineofsight_brushes 1` in a Quake 3 map, with `sv_cullentities_trace 1`: an object that is partly in a wall can disappear. The comparison test shows it for the first function, which nothing calls at the moment.
+- **Solution:** calculate the end, `start + fraction * (end - start)`, before the comparison.
+- **In Rust:** the first function is the same as in C. The second one isn't migrated.
+
+## 165
+
+**A part of a map without brushes may collide like the whole map**
+
+- **Location:** `model_brush.c`, `Mod_MakeCollisionBIH`. Without anything to put into the tree it returns early and leaves the tree as it is. The models for parts of a map begin as copies of the whole map, with its tree.
+- **Reproduce:** a map with a `func_` entity that has no solid brushes. Not tried.
+- **Solution:** clear `out` first.
+- **In Rust:** not migrated.
+
+## 166
+
+**A message about broken triangles counts the wrong list**
+
+- **Location:** `model_shared.c`, `Mod_ValidateElements`. Wrong numbers in `element3s` are counted in `invalidintcount`, so the message says that `element3i` has them.
+- **Reproduce:** only with a mistake in the engine or a broken model. Not tried.
+- **Solution:** use `invalidshortcount` and `invalidshortexample` in the second loop.
+- **In Rust:** not migrated.
+
+## 167
+
+**Traces of a point against surfaces use the brushes**
+
+- **Location:** `model_brush.c`, `Mod_CollisionBIH_TraceLineShared`. If the start is the end, it calls `Mod_CollisionBIH_TracePoint`, which always uses the tree for collisions, and not the one for surfaces that `Mod_CollisionBIH_TraceLineAgainstSurfaces` asks for.
+- **Reproduce:** `traceline` against surfaces with the same start and end. Not tried in a game.
+- **Solution:** give `Mod_CollisionBIH_TracePoint` the tree, too.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

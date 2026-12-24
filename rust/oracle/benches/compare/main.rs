@@ -37,6 +37,7 @@ mod matrixlib;
 mod mdfour;
 mod meshqueue;
 mod mod_skeletal;
+mod model_brush_trace;
 mod model_sprite;
 mod palette;
 mod phys;
@@ -141,6 +142,7 @@ fn main() {
     mdfour::run(&bench);
     meshqueue::run(&bench);
     mod_skeletal::run(&bench);
+    model_brush_trace::run(&bench);
     model_sprite::run(&bench);
     palette::run(&bench);
     phys::run(&bench);

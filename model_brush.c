@@ -6788,6 +6788,8 @@ static qbool Mod_Q3BSP_TraceLineOfSight(struct model_s *model, const vec3_t star
 	}
 }
 
+// replaced by rust/crates/dp-ffi/src/model_brush_trace.rs
+#ifndef DP_RUST_MODEL_BRUSH_TRACE
 void Mod_CollisionBIH_TracePoint(model_t *model, const frameblend_t *frameblend, const skeleton_t *skeleton, trace_t *trace, const vec3_t start, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask)
 {
 	const bih_t *bih;
@@ -7407,6 +7409,7 @@ void Mod_CollisionBIH_TraceLineAgainstSurfaces(model_t *model, const frameblend_
 {
 	Mod_CollisionBIH_TraceLineShared(model, frameblend, skeleton, trace, start, end, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, &model->render_bih);
 }
+#endif // DP_RUST_MODEL_BRUSH_TRACE
 
 
 bih_t *Mod_MakeCollisionBIH(model_t *model, qbool userendersurfaces, bih_t *out)

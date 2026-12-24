@@ -278,6 +278,7 @@ pub(crate) fn furthest(normal: Vec3, points: &[Vec3]) -> f32 {
 }
 
 /// Whether two boxes touch, each given as its lowest and highest corner.
+#[inline(always)]
 pub fn boxes_touch(a: (Vec3, Vec3), b: (Vec3, Vec3)) -> bool {
     (0..3).all(|i| a.0[i] <= b.1[i] && a.1[i] >= b.0[i])
 }

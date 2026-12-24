@@ -90,7 +90,11 @@ DP_RUST?=disabled
 MIGRATED=bih cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg csprogs curves cvar dpvsimpledecode filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol prvm_exec r_explosion r_lightning r_modules r_sky r_stats r_sprites sv_demo sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move sv_save svbsp taskqueue utf8lib wad world
 # The same for files that only the client has
 MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav snd_xmp thread_sdl
-MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
+# C files of which only a part has a Rust replacement, and a name for that part. DP_RUST has an
+# underscore in place of the slash. The file leaves the part out if DP_RUST_ and this name in upper
+# case is defined, for example DP_RUST_MODEL_BRUSH_TRACE.
+MIGRATED_PARTS=model_brush/trace
+MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT) $(subst /,_,$(MIGRATED_PARTS))
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
 else ifeq ($(DP_RUST), enabled)
@@ -109,6 +113,10 @@ endif
 # for Android and iOS, which this makefile has no targets for.
 ifneq ($(findstring LINK_TO_LIBVORBIS,$(CC) $(CFLAGS_EXTRA)),)
 	RUST_MODULES:=$(filter-out snd_ogg,$(RUST_MODULES))
+endif
+# The Rust version of this calls that of collision.c directly, so they come together.
+ifneq ($(filter model_brush_trace,$(RUST_MODULES)),)
+	RUST_MODULES:=$(filter-out collision,$(RUST_MODULES)) collision
 endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
 OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))
@@ -488,6 +496,16 @@ ifneq ($(file <rust-modules.stamp),$(RUST_MODULES))
 $(file >rust-modules.stamp,$(RUST_MODULES))
 endif
 $(EXES): $(wildcard rust-modules.stamp)
+
+# Files that are partly replaced depend on the selection, too
+OBJ_PARTS=$(sort $(patsubst %/,%.o,$(dir $(MIGRATED_PARTS))))
+RUST_PARTS=$(strip $(filter $(subst /,_,$(MIGRATED_PARTS)),$(RUST_MODULES)))
+CFLAGS_PARTS:=$(if $(RUST_PARTS),$(addprefix -DDP_RUST_,$(shell echo $(RUST_PARTS) | tr a-z A-Z)))
+$(OBJ_PARTS): override CFLAGS+=$(CFLAGS_PARTS)
+ifneq ($(strip $(file <parts.stamp)),$(CFLAGS_PARTS))
+$(file >parts.stamp,$(CFLAGS_PARTS))
+endif
+$(OBJ_PARTS): $(wildcard parts.stamp)
 
 # Recompile when the compiler or its flags change, because make only compares
 # file times and would link objects built with different flags

@@ -454,6 +454,33 @@ size_t oracle_collision_layout(size_t *out)
 	return sizeof(layout) / sizeof(layout[0]);
 }
 
+// For the traces of model_brush.c.
+
+cvar_t mod_q3bsp_curves_collisions;
+cvar_t mod_q3bsp_optimizedtraceline;
+
+void oracle_trace_settings(int curves, int optimized)
+{
+	mod_q3bsp_curves_collisions.integer = curves;
+	mod_q3bsp_optimizedtraceline.integer = optimized;
+}
+
+size_t oracle_trace_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(bih_t), offsetof(bih_t, numleafs), offsetof(bih_t, leafs), offsetof(bih_t, numnodes), offsetof(bih_t, nodes),
+		offsetof(bih_t, rootnode), offsetof(model_t, collision_bih), offsetof(model_t, render_bih),
+		sizeof(q3mbrush_t), offsetof(q3mbrush_t, colbrushf), offsetof(model_t, brush.num_brushes), offsetof(model_t, brush.data_brushes),
+		offsetof(model_t, brush.data_collisionvertex3f), offsetof(model_t, brush.data_collisionelement3i),
+		offsetof(model_t, num_textures), offsetof(model_t, data_textures),
+		sizeof(texture_t), offsetof(texture_t, supercontents), offsetof(texture_t, surfaceflags),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
 // For world.c: a program with entities and a world, which belong together.
 
 cvar_t sv_areagrid_mingridsize;

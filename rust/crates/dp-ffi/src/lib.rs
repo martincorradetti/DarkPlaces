@@ -140,6 +140,8 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "sv_ents5"
 ))]
 pub mod model;
+#[cfg(feature = "model_brush_trace")]
+pub mod model_brush_trace;
 #[cfg(feature = "model_sprite")]
 pub mod model_sprite;
 #[cfg(feature = "palette")]
@@ -429,6 +431,10 @@ mod engine {
         ) -> c_uint;
         /// Prepares `collision.c` or its replacement.
         pub fn Collision_Init();
+        /// Whether curved surfaces are solid.
+        pub static mut mod_q3bsp_curves_collisions: Setting;
+        /// Whether boxes without a size are traced as lines.
+        pub static mut mod_q3bsp_optimizedtraceline: Setting;
         /// The smallest size of a cell of the grid for finding entities.
         pub static mut sv_areagrid_mingridsize: Setting;
         /// The highest step that something can go up.

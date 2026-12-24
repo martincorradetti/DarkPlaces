@@ -115,12 +115,17 @@ def migrated_for(executable):
     return migrated() + (migrated("MIGRATED_CLIENT") if executable == CLIENT else [])
 
 
+def migrated_parts():
+    """The names of the parts of C files that are migrated, with the files that have them."""
+    return {part.replace("/", "_"): part.split("/")[0] for part in migrated("MIGRATED_PARTS")}
+
+
 def objects(tree, executable):
     return tree / "build-obj" / "release" / executable
 
 
 def check_lists():
-    names = set(migrated_for(CLIENT))
+    names, parts = set(migrated_for(CLIENT)), migrated_parts()
     bsd = lambda variable: {name.removesuffix(".o") for name in
                             re.search(rf"^{variable}=(.*)$", (ROOT / "BSDmakefile").read_text(), re.M)[1].split()}
     for variable in ("MIGRATED", "MIGRATED_CLIENT"):
@@ -128,20 +133,27 @@ def check_lists():
             raise Failed(f"OBJ_{variable} in BSDmakefile differs from the makefile: {', '.join(sorted(different))}")
     features = re.search(r"^\[features\]\n(.*?)\n\n", (RUST / "crates/dp-ffi/Cargo.toml").read_text(), re.M | re.S)[1]
     oracle = (RUST / "oracle/build.rs").read_text()
+    compared = re.findall(r'\(\s*"(\w+)\.c",\s*"(\w+)",\s*&\[', oracle)
     for place, found in {
         "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default", "oracle"},
         "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
-        "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)),
+        "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)) | {part for _, part in compared},
     }.items():
-        if found != names:
-            raise Failed(f"{place} differs from MIGRATED in the makefile: {', '.join(sorted(found ^ names))}")
+        if different := found ^ (names | set(parts)):
+            raise Failed(f"{place} differs from MIGRATED in the makefile: {', '.join(sorted(different))}")
     listed = set(re.findall(r"\b(\w+)\.o\b", (ROOT / "makefile.inc").read_text().split("OBJ_MENU=")[0]))
     if listed & names:
         raise Failed(f"still in OBJ_COMMON or OBJ_SND_COMMON in makefile.inc: {', '.join(sorted(listed & names))}")
+    for part, name in parts.items():
+        if name in names or (name, part) not in compared:
+            raise Failed(f"{part} isn't a part of {name}.c everywhere")
+        if f"#ifndef DP_RUST_{part.upper()}\n" not in (ROOT / f"{name}.c").read_text():
+            raise Failed(f"{name}.c doesn't leave {part} out")
     missing = [name for name in names if not (ROOT / f"{name}.c").exists()]
     if missing:
         raise Failed(f"no original C file for {', '.join(missing)}")
-    return f"{len(names)} migrated files"
+    files = len(set(parts.values()))
+    return f"{len(names)} migrated files and parts of {files} file{'s' * (files != 1)}"
 
 
 def check_rust():
@@ -163,8 +175,11 @@ def check_compile():
 
 
 def check_link():
+    whole = {}
     for config in CONFIGS:
         out = make(config)
+        if config == "disabled":
+            whole = {name: symbols(objects(ROOT, CLIENT) / f"{name}.o") for name in migrated_parts().values()}
         (OUT / config).mkdir(parents=True, exist_ok=True)
         for executable in (SERVER, CLIENT):
             link = [line for line in out.splitlines() if f"-o ../../../{executable} " in line and "builddate.c" in line]
@@ -184,6 +199,9 @@ def check_link():
         missing = symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported - NOT_REPLACED.get(name, set())
         if missing:
             raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but the Rust library doesn't")
+    for name, before in whole.items():
+        if missing := before - symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported:
+            raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but not without the parts that are replaced")
     return "server and client, both configurations"
 
 
@@ -237,7 +255,7 @@ def check_clean():
             if (ROOT / name).is_file():
                 (tree / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / name, tree / name)
-        # C objects don't depend on DP_RUST, so the second build only adds Rust.
+        # Only the files that are partly replaced are compiled again for the second one.
         for config in CONFIGS:
             make(config, cwd=tree)
         compared, stale = 0, []

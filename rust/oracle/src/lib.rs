@@ -7,6 +7,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 
 pub mod maps;
 pub mod skeletons;
+pub mod solids;
 pub mod updates;
 
 /// `bih.c`
@@ -1619,6 +1620,106 @@ pub mod files {
             unsafe { oracle_set_file(name.as_ptr(), std::ptr::null(), 0) };
         }
         result
+    }
+}
+
+/// The traces of `model_brush.c`.
+pub mod model_brush_trace {
+    use super::*;
+    use dp_ffi::collision::{ColBrush, Trace};
+    use dp_ffi::model::Model;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_CollisionBIH_TracePoint(
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Mod_CollisionBIH_TracePoint_Mesh(
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Mod_CollisionBIH_TraceLine(
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            end: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Mod_CollisionBIH_TraceLineAgainstSurfaces(
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            end: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Mod_CollisionBIH_TraceBrush(
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            thisbrush_start: *mut ColBrush,
+            thisbrush_end: *mut ColBrush,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Mod_CollisionBIH_TraceBox(
+            model: *mut Model,
+            frameblend: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            boxmins: *const Vec3,
+            boxmaxs: *const Vec3,
+            end: *const Vec3,
+            hitsupercontentsmask: c_int,
+            skipsupercontentsmask: c_int,
+            skipmaterialflagsmask: c_int,
+        );
+        pub fn c_Mod_CollisionBIH_PointSuperContents(
+            model: *mut Model,
+            frame: c_int,
+            point: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_CollisionBIH_PointSuperContents_Mesh(
+            model: *mut Model,
+            frame: c_int,
+            point: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_CollisionBIH_TraceLineOfSight(
+            model: *mut Model,
+            start: *const Vec3,
+            end: *const Vec3,
+            acceptmins: *const Vec3,
+            acceptmaxs: *const Vec3,
+        ) -> bool;
+
+        /// Like `oracle_model_layout`.
+        pub fn oracle_trace_layout(out: *mut usize) -> usize;
+        /// Whether curved surfaces are solid, and boxes without a size are traced as lines,
+        /// for both versions.
+        pub fn oracle_trace_settings(curves: c_int, optimized: c_int);
     }
 }
 

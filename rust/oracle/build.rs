@@ -816,6 +816,24 @@ const FILES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The parts of C files that are migrated, with the symbols they export. Each is between an
+/// `#ifndef` with its name and the `#endif` or `#else` for it.
+const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[(
+    "model_brush.c",
+    "model_brush_trace",
+    &[
+        "Mod_CollisionBIH_PointSuperContents",
+        "Mod_CollisionBIH_PointSuperContents_Mesh",
+        "Mod_CollisionBIH_TraceBox",
+        "Mod_CollisionBIH_TraceBrush",
+        "Mod_CollisionBIH_TraceLine",
+        "Mod_CollisionBIH_TraceLineAgainstSurfaces",
+        "Mod_CollisionBIH_TraceLineOfSight",
+        "Mod_CollisionBIH_TracePoint",
+        "Mod_CollisionBIH_TracePoint_Mesh",
+    ],
+)];
+
 /// Parts of files that the C code needs, when the rest of the file would need half
 /// of the engine: from the first text up to the next occurrence of the second.
 const PARTS: &[(&str, &str, &str)] = &[
@@ -933,6 +951,8 @@ fn main() {
         .include(&engine)
         // Another SDL.h, so that this doesn't need the real one.
         .include("src/sdl")
+        // What a part of a file needs from the rest of it.
+        .include("src")
         .no_default_flags(true)
         .flag("-O3")
         .flag("-fno-math-errno")
@@ -1021,6 +1041,35 @@ fn main() {
         for symbol in *symbols {
             build.define(symbol, format!("c_{symbol}").as_str());
         }
+    }
+    for (file, part, symbols) in MIGRATED_PARTS {
+        let path = engine.join(file);
+        println!("cargo::rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let mut code = String::new();
+        for line in text.lines().filter(|line| line.starts_with("#include")) {
+            code += &[line, "\n"].concat();
+        }
+        // Tests of other files have their own versions of some of these functions. They, and
+        // the C files that call them, get other names.
+        for symbol in *symbols {
+            build.define(symbol, format!("oracle_{symbol}").as_str());
+            code += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");
+        }
+        code += &format!("#include \"{part}.h\"\n");
+        let name = format!("DP_RUST_{}", part.to_uppercase());
+        for rest in text.split(&format!("#ifndef {name}\n")).skip(1) {
+            let (part, _) = rest
+                .split_once(&format!("#endif // {name}\n"))
+                .expect("the end of a part");
+            let part = part
+                .split_once(&format!("#else // {name}\n"))
+                .map_or(part, |(part, _)| part);
+            code += part;
+        }
+        let path = Path::new(&out).join(format!("{part}.c"));
+        std::fs::write(&path, code).unwrap();
+        build.file(path);
     }
     build.compile("dp_original_c");
 }

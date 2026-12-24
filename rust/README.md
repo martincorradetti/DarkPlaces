@@ -21,7 +21,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | --- | --- |
 | `crates/dp-audio` | Finding and reading sound files, mixing sounds, and what the audio device plays. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
-| `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects, which of them get in the way. No `unsafe`, needs `dp-geometry` and `dp-math`. |
+| `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, finding those in the tree of a model, a cache for traces, the grid for finding objects, which of them get in the way. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, the characters of Windows, the games that the engine knows by name, and how saved games are written. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, the updates of Quake's and DarkPlaces' protocols, the entities that games send to client programs, the messages in demos, and how fast demos are played. No `unsafe`. Needs `dp-math`, for bones. |
@@ -31,7 +31,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, the sky, how sprites are turned, and the statistics with their graph. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-tasks` | The queues that tasks wait in until a thread works on them, and how many threads there should be. No `unsafe`, no dependencies. |
-| `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
+| `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file or part of one. |
 | `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map with small programs for the server (`smoke.qc`) and the client (`client.qc`) in the dedicated server and the client, which also joins a small QuakeWorld server written in Python. Both load and save games, and the client records and plays demos. |
@@ -93,6 +93,25 @@ fix that first.
    Keep all defined behaviour that can be observed.
 8. Commit the file on its own, push, and wait until GitHub's checks pass before
    starting the next one.
+
+### Replacing a part of a file
+
+Some files are too large to replace at once. Name the part, for example `trace` in
+`model_brush.c`, and add it to `MIGRATED_PARTS` in `makefile` as `model_brush/trace`. The
+module, the feature and `DP_RUST` call it `model_brush_trace`. In the C file, put
+`#ifndef DP_RUST_MODEL_BRUSH_TRACE` and `#endif // DP_RUST_MODEL_BRUSH_TRACE` around each
+group of functions that is replaced. The makefile defines this name when it compiles
+`model_brush.c` for a build that has the Rust version, and compiles the file again when the
+selection changes. If the rest of the file uses a `static` function that Rust replaces, declare
+it after `#else // DP_RUST_MODEL_BRUSH_TRACE` without `static`, and export it under its name.
+
+`oracle/build.rs` lists the exported functions in `MIGRATED_PARTS` and only compiles what is
+between these lines. What this needs from the rest of the file is in a header with the name of
+the module in `oracle/src`. `BSDmakefile` and `makefile.inc` don't change. Everything else is the
+same as for a whole file.
+
+If the Rust version of one file calls that of another directly, `DP_RUST` has to select both. For
+`model_brush_trace` the makefile adds `collision`.
 
 GitHub's Linux machines come with the newest Rust, and its linter knows new rules.
 If only the "Equivalence / Linux" check fails there, compare `rustc --version`

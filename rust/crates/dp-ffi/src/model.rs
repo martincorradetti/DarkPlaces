@@ -7,6 +7,7 @@
 
 use core::ffi::{c_char, c_int, c_uint, c_void};
 
+use dp_geometry::bih;
 use dp_geometry::polygon::{Plane, Vec3};
 use dp_geometry::portals::Bounds;
 
@@ -160,13 +161,19 @@ pub struct Brush {
     pub visible_leaf_count: c_int,
     pub leaf_count: c_int,
     pub leafs: *const Leaf,
-    /// Numbers and arrays of what leafs refer to, portals and brushes.
-    parts: [List; 6],
+    /// Numbers and arrays of what leafs refer to, and portals.
+    parts: [List; 4],
+    pub brush_count: c_int,
+    pub brushes: *const MapBrush,
+    brush_sides: List,
     cluster_count: c_int,
     cluster_size: c_int,
     clusters: *const u8,
+    // Always 0.
     collision_counts: [c_int; 2],
-    collision_mesh: [*const c_void; 2],
+    /// A simpler version of curved surfaces, for collisions.
+    pub collision_vertices: *const Vec3<f32>,
+    pub collision_elements: *const [c_int; 3],
     meshes: [*const c_void; 2],
     // All functions can be null.
     contents_functions: [*const c_void; 2],
@@ -180,15 +187,25 @@ pub struct Brush {
     pub round_up_box: Option<RoundUpBox>,
 }
 
+/// `q3mbrush_t`
+#[repr(C)]
+#[derive(Debug)]
+pub struct MapBrush {
+    /// `colbrushf_t`
+    pub brush: *const c_void,
+    sides: List,
+    texture: *const Texture,
+}
+
 /// `bih_t`
 #[repr(C)]
 #[derive(Debug)]
-struct Bih {
-    leaf_count: c_int,
-    leafs: *const c_void,
-    node_count: c_int,
-    nodes: *const c_void,
-    root: c_int,
+pub struct Bih {
+    pub leaf_count: c_int,
+    pub leafs: *const bih::Leaf,
+    pub node_count: c_int,
+    pub nodes: *const bih::Node,
+    pub root: c_int,
     bounds: Bounds,
     max_nodes: c_int,
     error: c_int,
@@ -396,8 +413,8 @@ pub struct Model {
     sorted_surfaces: *const c_int,
     first_brush: c_int,
     brush_count: c_int,
-    collision_tree: Bih,
-    render_tree: Bih,
+    pub collision_tree: Bih,
+    pub render_tree: Bih,
     tag_count: c_int,
     tag_frames: c_int,
     tags: *const c_void,

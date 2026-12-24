@@ -15,3 +15,4 @@ pub mod grid;
 pub mod obstacle;
 pub mod sweep;
 pub mod trace;
+pub mod tree;

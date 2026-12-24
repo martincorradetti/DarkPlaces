@@ -6,16 +6,16 @@ Last updated: 2026-12-23
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
 | 2. Engine services | All 10 files migrated, C is still the default |
-| 3. Collision and world | 3 of 4 parts migrated: `collision.c`, `world.c` and `cl_collision.c`. Missing are the traces in `model_brush.c` |
+| 3. Collision and world | All 4 parts migrated: `collision.c`, `world.c`, `cl_collision.c` and the traces through trees of `model_brush.c`. The traces of Quake 1 maps are still in C |
 | 4. Files and formats | 7 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c`, `dpvsimpledecode.c`, `snd_ogg.c` |
 | 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | `prvm_exec.c`, which runs the programs, and `csprogs.c`, the client's program, are migrated |
 | 7. Server, client, sound | 13 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `sv_demo.c`, `cl_demo.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c` |
 | 8. Renderer | 7 files migrated: `meshqueue.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c` |
 
-64 of 118 C files have a Rust replacement: about 26,200 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+64 of 118 C files have a Rust replacement, and a part of `model_brush.c`: about 26,800 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c`, `snd_ogg.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c`, `thread_sdl.c`, `cvar.c` and `prvm_exec.c` (with `prvm_execprogram.h`) were reviewed later in the same way: no difference that the engine can reach, except for the bitrate of key frames in `cap_ogg.c` with extreme settings (corrected) and which statement `prvm_exec.c` names while debugging (corrected). New files without such a review are listed here, so that they can be looked at later: `csprogs.c`.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c`, `snd_ogg.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c`, `thread_sdl.c`, `cvar.c`, `prvm_exec.c` (with `prvm_execprogram.h`), `csprogs.c` and the traces of `model_brush.c` were reviewed later in the same way: no difference that the engine can reach, except for the bitrate of key frames in `cap_ogg.c` with extreme settings (corrected) and which statement `prvm_exec.c` names while debugging (corrected). New files without such a review will be listed here.
 
 ## Migrated files
 
@@ -85,6 +85,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `cvar.c` | Same settings, messages, saved files and values in QuakeC programs for 4,000 random sequences of calls, 20,000 vectors, long texts and large numbers | See the benchmarks | C |
 | `prvm_exec.c` | Same variables, fields, statistics and messages for each instruction with 600 random cases, 30,000 random programs with calls, jumps and errors, and 4,000 calls of the functions that print something | Calling functions of the program is about 22% faster and using fields of entities 8% faster. Loops that only calculate with numbers are about 25% slower, see below | C |
 | `csprogs.c` | Same calls of the program with the same variables, and the same entities, view, messages and demos, bit for bit, for 12,000 random sequences of what the engine asks for, 1,500 starts with programs from files, downloads and demos, 600 changes of the number of entities, and 4,000 parts of downloads. The program is made up by the test and changes what a real one can change. Xonotic does the same with C and Rust | Preparing a frame about 40% faster, reading entities 5% faster, adding an entity to the scene 12% slower (5 nanoseconds) | C |
+| `model_brush.c`, traces through trees (9 functions, 570 code lines) | Same results, bit for bit, for 1 million traces of points, lines, boxes and brushes through 2,000 random models, some with trees over 900 nodes deep, and models without a tree | Points 15%, lines 34 to 44% and boxes 31 to 48% faster | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -194,7 +195,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 
 ## Next
 
-The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 and 2 are complete. In stage 3, the traces in `model_brush.c` are missing. They need a part of that file to move to a file of its own first, so whole files with few dependencies come before them, see the [roadmap](ROADMAP.md#stages).
+The steps for each file are in the [Rust README](../README.md#replacing-a-c-file). Stages 1 to 3 are complete, except for the traces of Quake 1 maps. Files that are too large are replaced [in parts](../README.md#replacing-a-part-of-a-file). The order now follows what costs the most time in Xonotic.
 
 ## Reproducing the analysis
 
