@@ -922,7 +922,9 @@ def run(binary, gamedir, client):
     if client in ("sound", "thread"):
         lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
         lines = lines[lines.index("SOUND start"):lines.index("SOUND done")]
-        return [line for line in lines if "smoke/" in line or line.startswith(("Missing ", "Microsoft ", "Total resident"))]
+        # Also what the client wants from the audio library, and what it gets.
+        words = "Missing ", "Microsoft ", "Total resident", "Wanted audio ", "Obtained audio ", "Channels ", "Format ", "Frequency ", "Samples "
+        return [line for line in lines if "smoke/" in line or line.startswith(words)]
     lines = [line for line in text.splitlines()
              if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ", "DP8 ", "protocol: ",
                                  "Server protocol is ", "sent entity ", "client \"", "Game is ", "gamename for server ")) or "Collision_NewBrush" in line]

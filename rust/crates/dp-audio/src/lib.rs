@@ -1,6 +1,7 @@
-//! Finding and reading sound files, and mixing sounds.
+//! Finding and reading sound files, mixing sounds, and what an audio device plays.
 #![forbid(unsafe_code)]
 
 pub mod file;
 pub mod mix;
+pub mod output;
 pub mod wav;

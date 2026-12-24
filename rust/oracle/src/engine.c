@@ -2608,3 +2608,104 @@ void R_DrawCustomSurface_Texture(texture_t *texture, const matrix4x4_t *texmatri
 	if (gallery.patience && !--gallery.patience)
 		Host_Error("abandoned");
 }
+
+// For snd_sdl.c: an audio device that prints what it is told to do.
+
+#include "../../bridge_sdl.c"
+
+qbool snd_threaded;
+bool snd_blocked;
+cvar_t snd_bufferlength;
+cvar_t snd_channellayout = {.name = "snd_channellayout"};
+cvar_t developer_insane;
+qbool vid_activewindow;
+
+// Also in lib.rs.
+typedef struct audiodevice_s
+{
+	int fails; // 0 for never, 1 to initialize, 2 to open
+	int number, freq, channels, samples; // what it is, whatever is wanted
+	SDL_AudioCallback callback;
+}
+audiodevice_t;
+
+static audiodevice_t audiodevice;
+
+audiodevice_t *oracle_audio_device(void)
+{
+	return &audiodevice;
+}
+
+// Settings: the length of a block and the order of channels, whether to be silent and to
+// complain, and whether the player uses the window.
+void oracle_set_audio(float length, int layout, qbool blocked, qbool insane, qbool active)
+{
+	snd_bufferlength.value = length;
+	oracle_change_setting(&snd_channellayout, layout);
+	snd_blocked = blocked;
+	developer_insane.integer = insane;
+	vid_activewindow = active;
+}
+
+qbool oracle_audio_is_threaded(void)
+{
+	return snd_threaded;
+}
+
+snd_ringbuffer_t **oracle_render_buffer(void)
+{
+	return &snd_renderbuffer;
+}
+
+// Asks for sound as the device does. Returns whether that ended the engine.
+qbool oracle_ask_for_sound(unsigned char *stream, int len)
+{
+	if (setjmp(abortframe))
+		return true;
+	audiodevice.callback(NULL, stream, len);
+	return false;
+}
+
+int SDL_InitSubSystem(Uint32 flags)
+{
+	Con_Printf("initialize %x\n", flags);
+	return audiodevice.fails == 1 ? -1 : 0;
+}
+
+const char *SDL_GetError(void)
+{
+	return "no such device";
+}
+
+SDL_AudioDeviceID SDL_OpenAudioDevice(const char *device, int iscapture, const SDL_AudioSpec *desired, SDL_AudioSpec *obtained, int allowed_changes)
+{
+	Con_Printf("open %i %i, %i %x %i %i %i %i %u %i, changes %x\n", device != NULL, iscapture, desired->freq, desired->format, desired->channels, desired->silence, desired->samples, desired->padding, desired->size, desired->userdata != NULL, allowed_changes);
+	if (audiodevice.fails == 2)
+		return 0;
+	*obtained = *desired;
+	obtained->freq = audiodevice.freq;
+	obtained->channels = audiodevice.channels;
+	obtained->samples = audiodevice.samples;
+	audiodevice.callback = desired->callback;
+	return audiodevice.number;
+}
+
+void SDL_PauseAudioDevice(SDL_AudioDeviceID dev, int pause_on)
+{
+	Con_Printf("pause %u: %i, buffer %i\n", dev, pause_on, snd_renderbuffer != NULL);
+}
+
+void SDL_LockAudioDevice(SDL_AudioDeviceID dev)
+{
+	Con_Printf("lock %u\n", dev);
+}
+
+void SDL_UnlockAudioDevice(SDL_AudioDeviceID dev)
+{
+	Con_Printf("unlock %u\n", dev);
+}
+
+void SDL_CloseAudioDevice(SDL_AudioDeviceID dev)
+{
+	Con_Printf("close %u, buffer %i\n", dev, snd_renderbuffer != NULL);
+}

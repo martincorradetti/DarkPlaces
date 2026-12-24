@@ -446,6 +446,18 @@ const FILES: &[(&str, &[&str])] = &[
     ("r_sprites.c", &["R_Model_Sprite_Draw"]),
     ("snd_mem.c", &["Snd_CreateRingBuffer", "S_LoadSound"]),
     ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
+    (
+        "snd_sdl.c",
+        &[
+            "SndSys_Init",
+            "SndSys_Shutdown",
+            "SndSys_Submit",
+            "SndSys_GetSoundTime",
+            "SndSys_LockRenderBuffer",
+            "SndSys_UnlockRenderBuffer",
+            "SndSys_SendKeyEvents",
+        ],
+    ),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     (
         "sv_ents.c",
@@ -597,6 +609,8 @@ fn main() {
     // since they decide how floating point code behaves.
     build
         .include(&engine)
+        // Another SDL.h, so that this doesn't need the real one.
+        .include("src/sdl")
         .no_default_flags(true)
         .flag("-O3")
         .flag("-fno-math-errno")
@@ -618,6 +632,8 @@ fn main() {
     println!("cargo::rerun-if-changed={services}");
     println!("cargo::rerun-if-changed=../bridge.c");
     println!("cargo::rerun-if-changed=../bridge_common.c");
+    println!("cargo::rerun-if-changed=../bridge_sdl.c");
+    println!("cargo::rerun-if-changed=src/sdl/SDL.h");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
     for variant in ["src/forced_game.c", "src/no_modules.c"] {

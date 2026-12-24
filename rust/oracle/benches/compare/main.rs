@@ -41,6 +41,7 @@ mod r_modules;
 mod r_sprites;
 mod snd_mem;
 mod snd_mix;
+mod snd_sdl;
 mod snd_wav;
 mod sv_ents;
 mod sv_ents4;
@@ -127,6 +128,7 @@ fn main() {
     r_sprites::run(&bench);
     snd_mem::run(&bench);
     snd_mix::run(&bench);
+    snd_sdl::run(&bench);
     snd_wav::run(&bench);
     sv_ents::run(&bench);
     sv_ents4::run(&bench);

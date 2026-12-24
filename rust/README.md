@@ -19,7 +19,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 
 | Path | Contents |
 | --- | --- |
-| `crates/dp-audio` | Finding and reading sound files, mixing sounds. No `unsafe`, no dependencies. |
+| `crates/dp-audio` | Finding and reading sound files, mixing sounds, and what the audio device plays. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, a cache for traces, the grid for finding objects. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
@@ -31,7 +31,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, and how sprites are turned. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file. |
-| `bridge.c`, `bridge_common.c` | Functions for Rust code that needs something from large C structures: the client's, and the worlds of client and server. |
+| `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map with small programs for the server (`smoke.qc`) and the client (`client.qc`) in the dedicated server and the client, which also joins a small QuakeWorld server written in Python. |
 | `difftest` | Plays the same demos in both builds and compares every frame, see [its README](difftest/README.md). |

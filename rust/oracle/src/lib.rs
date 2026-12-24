@@ -1630,6 +1630,54 @@ pub mod sound {
     }
 }
 
+/// `snd_sdl.c`, with a made-up device.
+pub mod snd_sdl {
+    use super::*;
+    use dp_ffi::sound::{Format, RenderBuffer};
+
+    /// What the device is like, whatever is wanted.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    #[allow(missing_docs)]
+    pub struct Device {
+        /// 0 for never, 1 to initialize, and 2 to open.
+        pub fails: c_int,
+        pub number: c_int,
+        pub speed: c_int,
+        pub channels: c_int,
+        pub block: c_int,
+        pub callback: *const c_void,
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SndSys_Init(fmt: *mut Format) -> bool;
+        pub fn c_SndSys_Shutdown();
+        pub fn c_SndSys_Submit();
+        pub fn c_SndSys_GetSoundTime() -> c_uint;
+        pub fn c_SndSys_LockRenderBuffer() -> bool;
+        pub fn c_SndSys_UnlockRenderBuffer();
+        pub fn c_SndSys_SendKeyEvents();
+
+        pub fn oracle_audio_device() -> *mut Device;
+        /// Settings: the length of a block and the order of channels. Whether to be silent
+        /// and to complain, and whether the player uses the window.
+        pub fn oracle_set_audio(
+            length: f32,
+            layout: c_int,
+            blocked: bool,
+            insane: bool,
+            active: bool,
+        );
+        /// `snd_threaded`
+        pub fn oracle_audio_is_threaded() -> bool;
+        /// Where `snd_renderbuffer` is.
+        pub fn oracle_render_buffer() -> *mut *mut RenderBuffer;
+        /// Asks for sound as the device does. Returns whether that ended the engine.
+        pub fn oracle_ask_for_sound(stream: *mut u8, len: c_int) -> bool;
+    }
+}
+
 /// `snd_mix.c`. Its functions, and what they work on, are the same for all threads.
 pub mod mixer {
     use super::*;

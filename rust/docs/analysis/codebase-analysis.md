@@ -96,6 +96,7 @@ What the first candidates own and touch:
 | `snd_wav` | One block for each sound, which `snd_main.c` frees through a function pointer | Migrated. The first file that only the client has. Reads files that players download |
 | `snd_mem` | Buffers for mixed sound in the pool of the sounds | Migrated. `rust/bridge.c` loads music modules, if the engine is built with support for them |
 | `snd_mix` | Buffers and the state of two filters. Runs in the audio library's thread, or in the main one for videos | Migrated. `rust/bridge.c` tells it what it needs from `cl` and `cls` |
+| `snd_sdl` | The ring, which `snd_main.c` and `snd_mix.c` use, too | Migrated. The audio library's thread asks for sound while it holds the library's lock. `rust/bridge_sdl.c` opens the device |
 | `sv_move` | None; changes the entities of the server's program | Migrated. Telling the others that a monster moved can run code of the game, which changes anything or leaves with `longjmp` |
 | `phys` | None; changes the places of entities of the server's and the client's program | Migrated. `rust/bridge_common.c` tells it what it needs from `sv` and `cl` |
 | `sv_ents_csqc` | What each client was told, a part of `client_t` | Migrated. The game writes the updates itself, so its code runs in between. `rust/bridge_common.c` tells it the client and the number of players |

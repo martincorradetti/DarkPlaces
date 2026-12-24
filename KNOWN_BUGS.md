@@ -69,6 +69,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [86](#86) | `r_showspriteedges 1` | `r_sprites.c` | Some pictures of a sprite are missing | By reading | Same as C |
 | [87](#87) | Labels at the edge of the screen | `r_sprites.c` | Some aren't turned | By reading | Same as C |
 | [88](#88) | Upright sprites from above | `r_sprites.c` | They disappear | By reading | Same as C |
+| [89](#89) | Sound with a thread | `snd_main.c` | A block can be silent | By reading | Not migrated |
+| [90](#90) | Sound with 32 bits | `snd_sdl.c` | Noise on big-endian computers | By reading | Same as C |
+| [91](#91) | `snd_restart` | `snd_sdl.c` | The audio library is never closed | By reading | Same as C |
 
 ## 1
 
@@ -606,6 +609,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `r_sprites.c`, the kinds `SPR_VP_PARALLEL_UPRIGHT` and `SPR_FACING_UPRIGHT`. The direction to the viewer has no horizontal part then, and its length 0 is divided by.
 - **Reproduce:** look straight down with such a sprite in view. The test has such views; not tried in the game.
 - **Solution:** use another direction, such as the viewer's left side.
+- **In Rust:** the same as in C.
+
+## 89
+
+**A block of sound can be silent**
+
+- **Location:** `snd_main.c`, `S_Update`: `snd_usethreadedmixing` is set to false for a moment in each frame, and then to what it should be. If the audio thread asks for sound in between, it takes it from the ring, which is empty.
+- **Reproduce:** needs unlucky timing. Not seen.
+- **Solution:** calculate the new value first, and assign it once.
+- **In Rust:** not migrated.
+
+## 90
+
+**Samples with 32 bits are always little-endian**
+
+- **Location:** `snd_sdl.c`, `SndSys_Init`, which wants `AUDIO_F32`.
+- **Reproduce:** only on a computer that stores the highest byte first, with `snd_width 4`. Not tried.
+- **Solution:** `AUDIO_F32SYS`.
+- **In Rust:** the same as in C.
+
+## 91
+
+**The audio library is never closed**
+
+- **Location:** `snd_sdl.c`. `SndSys_Init` calls `SDL_InitSubSystem` each time, but neither `SndSys_Shutdown` nor a failure to open the device calls `SDL_QuitSubSystem`.
+- **Reproduce:** `snd_restart`. No effect is known, except that SDL counts one more user each time.
+- **Solution:** call `SDL_QuitSubSystem(SDL_INIT_AUDIO)` in both places.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine
