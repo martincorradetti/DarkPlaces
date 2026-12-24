@@ -779,7 +779,7 @@ def run_settings(binary, gamedir, data, client):
 
 
 PROGRAM_COMMANDS = [
-    "echo PROGRAMS start", "map flooded", "sv_cmd calculate", "sv_cmd something else", "prvm_gameplayfix_div0is0 0", "sv_cmd divide",
+    "map flooded", "echo PROGRAMS start", "sv_cmd calculate", "sv_cmd something else", "prvm_gameplayfix_div0is0 0", "sv_cmd divide",
     "prvm_gameplayfix_div0is0 1", "sv_cmd divide", "sv_cmd world", "prvm_printfunction server turn_vectors", "prvm_printfunction server vtos",
     "prvm_printfunction server missing", "prvm_printfunction server", "prvm_profile server", "prvm_childprofile server", "prvm_callprofile server",
     "prvm_profile", "prvm_statementprofiling 1", "sv_cmd calculate", "prvm_printfunction server fibonacci", "prvm_statementprofiling 0",
@@ -802,7 +802,9 @@ def run_programs(binary, gamedir, data, client):
         lists |= {error: ["map flooded", f"sv_cmd {error}"] for error in ("recursion", "loop")}
     messages = {}
     for index, (name, commands) in enumerate(lists.items()):
-        (gamedir / "id1" / "programs.cfg").write_text("\n".join([*(f"wait; {command}" for command in commands), "echo PROGRAMS done", "quit", ""]))
+        # Everything after the map is loaded happens in one frame, because the server also runs
+        # the program in each frame, and how many there are depends on the time.
+        (gamedir / "id1" / "programs.cfg").write_text("\n".join(["wait", commands[0], "wait", *commands[1:], "echo PROGRAMS done", "quit", ""]))
         command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(26133 + 2 * index + bool(client)), "+developer", "1"]
         if client:
             command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
@@ -817,8 +819,11 @@ def run_programs(binary, gamedir, data, client):
         if done.returncode != (0 if name == "calculate" else 1):
             raise SystemExit(f"{binary}: exit code {done.returncode} with programs, {name}\n" + text[-3000:])
         lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+        if name == "calculate":
+            # Not how the map is loaded and shown, which happens in other orders on slow computers.
+            lines = lines[lines.index("PROGRAMS start"):lines.index("PROGRAMS done")]
         # Not how long functions took, and what depends on the time, such as the number of frames.
-        messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|.*\d% StartFrame$|PROGRAMS start|execing programs|\"challenge |Draw_CachePic", line)]
+        messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|.*\d% StartFrame$", line)]
     return messages
 
 
