@@ -697,6 +697,7 @@ struct qfile_s
 	const unsigned char *data;
 	fs_offset_t size;
 	fs_offset_t position;
+	qbool recorded; // written by cap_avi.c
 };
 
 static _Thread_local int open_files;
@@ -717,6 +718,7 @@ qfile_t *FS_OpenVirtualFile(const char *filepath, qbool quiet)
 	file->data = files[i].data;
 	file->size = files[i].size;
 	file->position = 0;
+	file->recorded = false;
 	open_files++;
 	return file;
 }
@@ -733,8 +735,12 @@ fs_offset_t FS_FileSize(qfile_t *file)
 	return file->size;
 }
 
+static int seek_video(qfile_t *file, fs_offset_t offset, int whence);
+
 int FS_Seek(qfile_t *file, fs_offset_t offset, int whence)
 {
+	if (file->recorded)
+		return seek_video(file, offset, whence);
 	if (whence != SEEK_SET)
 		abort();
 	if (offset < 0 || offset > file->size)
@@ -3369,11 +3375,15 @@ size_t oracle_saved_layout(size_t *out)
 
 qfile_t *FS_OpenRealFile(const char *filepath, const char *mode, qbool quiet)
 {
+	qfile_t *file;
+
 	Con_Printf("create %s %s %i\n", filepath, mode, quiet);
 	if (!strncmp(filepath, "locked", 6))
 		return NULL;
 	open_files++;
-	return calloc(1, sizeof(qfile_t));
+	file = calloc(1, sizeof(qfile_t));
+	file->recorded = !strncmp(filepath, "video/", 6);
+	return file;
 }
 
 int FS_Printf(qfile_t *file, const char *format, ...)
@@ -3535,4 +3545,161 @@ model_t *Mod_ForName(const char *name, qbool crash, qbool checkdisk, const char 
 	Con_Printf("load \"%s\" %i %i %s\n", name, crash, checkdisk, parentname ? parentname : "(null)");
 	dp_strlcpy(com_token, "loaded", sizeof(com_token));
 	return SAVED_MODEL(name);
+}
+
+// For cap_avi.c: a file that remembers what was done with it, and a video.
+
+cvar_t vid_pixelheight;
+char engineversion[128];
+
+// What is done with the file, one after the other: writing (0) or going somewhere (1), where,
+// how many bytes, and their hash.
+typedef struct { fs_offset_t kind, place, size, hash; } operation_t;
+static struct { operation_t *done; size_t count, space; fs_offset_t left; qbool pipe, full; unsigned char *data; size_t data_space; } disk;
+
+static void note_operation(int kind, fs_offset_t place, fs_offset_t size, fs_offset_t hash)
+{
+	operation_t operation = {kind, place, size, hash};
+
+	if (disk.count == disk.space)
+		disk.done = realloc(disk.done, (disk.space = disk.space * 2 + 1024) * sizeof(operation));
+	disk.done[disk.count++] = operation;
+}
+
+static int seek_video(qfile_t *file, fs_offset_t offset, int whence)
+{
+	fs_offset_t place = whence == SEEK_SET ? offset : file->size + offset;
+
+	if (whence != SEEK_SET && whence != SEEK_END)
+		abort();
+	note_operation(1, place, 0, 0);
+	if (disk.pipe || place < 0 || place > file->size)
+		return -1;
+	file->position = place;
+	return 0;
+}
+
+fs_offset_t FS_Tell(qfile_t *file)
+{
+	return file->position;
+}
+
+// The disk can become full, so that only a part is written. If the space is negative, there is
+// enough, but the write with this number fails.
+fs_offset_t FS_Write(qfile_t *file, const void *data, size_t datasize)
+{
+	fs_offset_t size = disk.left < 0 ? (++disk.left ? (fs_offset_t)datasize : 0) : min((fs_offset_t)datasize, disk.left);
+	size_t i, step = datasize > 1 << 20 || !disk.data_space ? 65537 : 1; // some of a large picture is enough
+	uint64_t hash = 0;
+
+	for (i = 0;i < datasize;i += step)
+		hash = (hash ^ ((const unsigned char *)data)[i]) * 0x100000001b3ull;
+	note_operation(0, file->position, datasize, hash);
+	// The data of a small file is also kept.
+	if (file->position + size <= (fs_offset_t)disk.data_space)
+		memcpy(disk.data + file->position, data, size);
+	if (disk.left > 0)
+		disk.left -= size;
+	else if (!disk.left && !size && datasize)
+		disk.left = disk.full ? 0 : (fs_offset_t)1 << 50;
+	file->position += size;
+	file->size = max(file->size, file->position);
+	return size;
+}
+
+// Prepares a video with a file, which has space for so many bytes. Its first bytes are kept.
+// If that is none, this is a benchmark.
+void oracle_prepare_video(const char *name, int width, int height, double framerate, int framestep, int soundrate,
+	int screenwidth, int screenheight, float pixelheight, const char *version, qbool pipe, fs_offset_t left, size_t kept)
+{
+	capturevideostate_t *video = &cls.capturevideo;
+
+	clear_temporary = true; // places in the file that aren't known
+	memset(video, 0, sizeof(*video));
+	dp_strlcpy(video->basename, name, sizeof(video->basename));
+	video->width = width;
+	video->height = height;
+	video->framerate = framerate;
+	video->framestep = framestep;
+	video->soundrate = soundrate;
+	video->outbuffer = malloc((size_t)width * height * 4 + 18);
+	video->format = 9;
+	vid.mode.width = screenwidth;
+	vid.mode.height = screenheight;
+	vid_pixelheight.value = pixelheight;
+	dp_strlcpy(engineversion, version, sizeof(engineversion));
+	disk.count = 0;
+	disk.pipe = pipe;
+	disk.left = left;
+	disk.full = left >= 0;
+	free(disk.data);
+	disk.data = calloc(kept + 1, 1);
+	disk.data_space = kept;
+}
+
+// The tables for colors.
+void oracle_set_colors(const short *scale, const unsigned char *range)
+{
+	memcpy(cls.capturevideo.rgbtoyuvscaletable, scale, sizeof(cls.capturevideo.rgbtoyuvscaletable));
+	memcpy(cls.capturevideo.yuvnormalizetable, range, sizeof(cls.capturevideo.yuvnormalizetable));
+}
+
+void oracle_add_picture(int count, unsigned char *picture)
+{
+	cls.capturevideo.writeVideoFrame(count, picture);
+	cls.capturevideo.frame += count;
+}
+
+void oracle_add_sound(const portable_sampleframe_t *frames, size_t count)
+{
+	cls.capturevideo.soundsampleframe += count;
+	cls.capturevideo.writeSoundFrame(frames, count);
+}
+
+void oracle_end_video(void)
+{
+	cls.capturevideo.writeEndVideo();
+}
+
+void oracle_print_video(void)
+{
+	capturevideostate_t *video = &cls.capturevideo;
+
+	Con_Printf("error %i format %i extension %s functions %i%i%i file %i state %i\n", video->error, video->format, video->formatextension,
+		!!video->writeEndVideo, !!video->writeVideoFrame, !!video->writeSoundFrame, !!video->videofile, !!video->formatspecific);
+}
+
+void oracle_free_video(void)
+{
+	free(cls.capturevideo.outbuffer);
+	memset(&cls.capturevideo, 0, sizeof(cls.capturevideo));
+}
+
+const fs_offset_t *oracle_operations(size_t *count)
+{
+	*count = disk.count;
+	return &disk.done->kind;
+}
+
+const unsigned char *oracle_video_data(void)
+{
+	return disk.data;
+}
+
+size_t oracle_recording_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(recording_t), offsetof(recording_t, height), offsetof(recording_t, framerate), offsetof(recording_t, framestep),
+		offsetof(recording_t, soundrate), offsetof(recording_t, frame), offsetof(recording_t, soundsampleframe),
+		offsetof(recording_t, screenwidth), offsetof(recording_t, screenheight), offsetof(recording_t, basename),
+		offsetof(recording_t, outbuffer), offsetof(recording_t, rgbtoyuvscaletable), offsetof(recording_t, yuvnormalizetable),
+		offsetof(recording_t, error), offsetof(recording_t, format), offsetof(recording_t, formatextension),
+		offsetof(recording_t, videofile), offsetof(recording_t, writeendvideo), offsetof(recording_t, writevideoframe),
+		offsetof(recording_t, writesoundframe), offsetof(recording_t, formatspecific),
+		sizeof(capturevideoformat_t), sizeof(portable_sampleframe_t), PAINTBUFFER_SIZE, CAPTUREVIDEOFORMAT_AVI_I420,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }

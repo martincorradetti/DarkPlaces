@@ -6,6 +6,8 @@
 
 #[cfg(feature = "bih")]
 pub mod bih;
+#[cfg(feature = "cap_avi")]
+pub mod cap_avi;
 #[cfg(feature = "cl_ents")]
 pub mod cl_ents;
 #[cfg(feature = "cl_ents4")]

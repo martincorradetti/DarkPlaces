@@ -86,6 +86,12 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [110](#110) | Texts in saved games | `sv_save.c` | Backslashes double, quotes cut the text off | Reproduced | Same as C |
 | [111](#111) | The time in saved games | `sv_save.c` | Less exact | Reproduced in a test | Same as C |
 | [112](#112) | Styles of light in saved games | `sv_save.c` | Some are lost | By reading | Same as C |
+| [113](#113) | `cl_capturevideo_framestep` above 1 | `cap_avi.c` | The length in the file is too large | By reading | Same as C |
+| [114](#114) | Videos with an odd size | `cl_screen.c` | They stay odd | Reproduced | Not migrated |
+| [115](#115) | Videos with an odd size to a pipe | `cap_avi.c` | A warning for each picture | Reproduced in a test | Same as C |
+| [116](#116) | A full disk while recording | `cap_avi.c` | Noticed too late | Reproduced in a test | Same as C |
+| [117](#117) | An empty recorded video | `cap_avi.c` | It ends with an error | Reproduced in a test | Same as C |
+| [118](#118) | `DP_VIDEO_CAPTURE=disabled` | `snd_main.c` | It doesn't compile | Reproduced | Not migrated |
 
 ## 1
 
@@ -777,6 +783,60 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** only if a game's program sets such a style. Not tried.
 - **Solution:** count the styles.
 - **In Rust:** the same as in C.
+
+## 113
+
+**The length of a recorded video is wrong if frames are skipped**
+
+- **Location:** `cap_avi.c`. The header gets `cls.capturevideo.frame`, which counts the frames of the game, not those in the file.
+- **Reproduce:** record a video with `cl_capturevideo_framestep 2`. Not tried.
+- **Solution:** divide by `cls.capturevideo.framestep`.
+- **In Rust:** the same as in C.
+
+## 114
+
+**Odd sizes of recorded videos aren't corrected**
+
+- **Location:** `cl_screen.c`, `SCR_CaptureVideo_BeginVideo`. It uses `width % 1` and `height % 1`, which are always 0.
+- **Reproduce:** `cl_capturevideo_width 161; cl_capturevideo_height 121`. The runtime test records such a video.
+- **Solution:** `% 2`.
+- **In Rust:** not migrated. `cap_avi.c` can write such sizes.
+
+## 115
+
+**Pictures with an odd size give a wrong size for pipes**
+
+- **Location:** `cap_avi.c`. The size that is written before a picture doesn't count the byte that fills it up to an even number, so "invalid size hint" is printed for each picture.
+- **Reproduce:** record such a video into a pipe. Compared in a test.
+- **Solution:** count this byte.
+- **In Rust:** the same as in C.
+
+## 116
+
+**A write that is cut short isn't noticed**
+
+- **Location:** `cap_avi.c`. Only a result of 0 from `FS_Write` counts as an error, so a full disk is noticed one write later.
+- **Reproduce:** record a video on a disk that becomes full. Compared in a test.
+- **Solution:** compare the result with the size.
+- **In Rust:** the same as in C.
+
+## 117
+
+**An empty video ends with an error**
+
+- **Location:** `cap_avi.c`. The index has 0 bytes then, so `FS_Write` returns 0, which counts as an error. With `-capturedemo`, the engine quits because of that.
+- **Reproduce:** stop recording before the first picture. Compared in a test.
+- **Solution:** don't write an empty index.
+- **In Rust:** the same as in C.
+
+## 118
+
+**The engine can't be built without recording videos**
+
+- **Location:** `snd_main.c`, line 1958, uses `cls.capturevideo`, which doesn't exist then.
+- **Reproduce:** `make sdl-release DP_VIDEO_CAPTURE=disabled`.
+- **Solution:** put this line into `#ifdef CONFIG_VIDEO_CAPTURE`. With that, both configurations could be built.
+- **In Rust:** not migrated.
 
 ## Not a bug in the engine
 

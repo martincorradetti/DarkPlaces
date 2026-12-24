@@ -6,6 +6,7 @@ use std::path::Path;
 /// Each migrated C file with the symbols it exports.
 const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
+    ("cap_avi.c", &["SCR_CaptureVideo_Avi_BeginVideo"]),
     (
         "cl_ents.c",
         &[
@@ -660,6 +661,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ),
     ("sys_shared.c", "int Sys_CheckParm (", "\n}\n"),
     ("common.c", "size_t dp__strlcpy(", "\n}\n"),
+    ("common.c", "void FindFraction(", "\n}\n"),
     ("common.c", "size_t COM_ToLowerString(", "\n}\n"),
     ("fs.c", "const char *FS_FileWithoutPath (", "\n}\n"),
     ("fs.c", "void FS_StripExtension (", "\n}\n"),

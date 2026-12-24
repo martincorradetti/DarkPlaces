@@ -78,7 +78,7 @@ TARGETS_NEXUIZ=sv-nexuiz sdl-nexuiz
 DP_VIDEO_CAPTURE?=enabled
 ifeq ($(DP_VIDEO_CAPTURE), enabled)
 	CFLAGS_VIDEO_CAPTURE=-DCONFIG_VIDEO_CAPTURE
-	OBJ_VIDEO_CAPTURE=cap_avi.o cap_ogg.o
+	OBJ_VIDEO_CAPTURE=cap_ogg.o
 else
 	CFLAGS_VIDEO_CAPTURE=
 	OBJ_VIDEO_CAPTURE=
@@ -91,7 +91,7 @@ endif
 DP_RUST?=disabled
 MIGRATED=bih cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg curves dpvsimpledecode filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol r_explosion r_lightning r_modules r_sky r_stats r_sprites sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move sv_save svbsp taskqueue utf8lib wad world
 # The same for files that only the client has
-MIGRATED_CLIENT=snd_mem snd_mix snd_sdl snd_wav
+MIGRATED_CLIENT=cap_avi snd_mem snd_mix snd_sdl snd_wav
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
@@ -109,11 +109,16 @@ $(error DP_RUST: no Rust replacement for '$(filter-out $(MIGRATED_ALL),$(DP_RUST
 endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
 OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))
+# Neither version is needed without this.
+ifneq ($(DP_VIDEO_CAPTURE), enabled)
+	RUST_MODULES:=$(filter-out cap_avi,$(RUST_MODULES))
+	OBJ_MIGRATED_CLIENT:=$(filter-out cap_avi.o,$(OBJ_MIGRATED_CLIENT))
+endif
 # These need some help from C
 ifneq ($(filter cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game model_sprite phys r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save,$(RUST_MODULES)),)
 	OBJ_MIGRATED+=bridge_common.o
 endif
-ifneq ($(filter snd_mem snd_mix,$(RUST_MODULES)),)
+ifneq ($(filter cap_avi snd_mem snd_mix,$(RUST_MODULES)),)
 	OBJ_MIGRATED_CLIENT+=bridge.o
 endif
 ifneq ($(filter snd_sdl,$(RUST_MODULES)),)

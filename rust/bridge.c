@@ -14,6 +14,37 @@ qbool Bridge_CapturingVideo(void);
 void Bridge_CaptureSound(const portable_sampleframe_t *frames, size_t length);
 qbool Bridge_LoadModule(const char *filename, sfx_t *sfx);
 
+#ifdef CONFIG_VIDEO_CAPTURE
+// The video that is recorded. Described again in cap_avi.rs.
+typedef struct recording_s
+{
+	int width;
+	int height;
+	double framerate;
+	int framestep;
+	int soundrate;
+	int frame;
+	int soundsampleframe;
+	int screenwidth;
+	int screenheight;
+	const char *basename;
+	unsigned char *outbuffer;
+	const short (*rgbtoyuvscaletable)[3][256];
+	const unsigned char (*yuvnormalizetable)[256];
+	qbool *error;
+	capturevideoformat_t *format;
+	const char **formatextension;
+	qfile_t **videofile;
+	void (**writeendvideo)(void);
+	void (**writevideoframe)(int num, u8 *in);
+	void (**writesoundframe)(const portable_sampleframe_t *paintbuffer, size_t length);
+	void **formatspecific;
+}
+recording_t;
+
+recording_t Bridge_Recording(void);
+#endif
+
 // Whether the player's eyes are under water.
 qbool Bridge_ViewUnderwater(void)
 {
@@ -53,3 +84,20 @@ qbool Bridge_LoadModule(const char *filename, sfx_t *sfx)
 	return false;
 #endif
 }
+
+#ifdef CONFIG_VIDEO_CAPTURE
+recording_t Bridge_Recording(void)
+{
+	capturevideostate_t *video = &cls.capturevideo;
+	recording_t recording =
+	{
+		video->width, video->height, video->framerate, video->framestep, video->soundrate, video->frame,
+		video->soundsampleframe, vid.mode.width, vid.mode.height, video->basename, video->outbuffer,
+		(const short (*)[3][256])video->rgbtoyuvscaletable, (const unsigned char (*)[256])video->yuvnormalizetable,
+		&video->error, &video->format, &video->formatextension, &video->videofile, &video->writeEndVideo,
+		&video->writeVideoFrame, &video->writeSoundFrame, &video->formatspecific,
+	};
+
+	return recording;
+}
+#endif

@@ -10,12 +10,12 @@ Last updated: 2026-12-23
 | 4. Files and formats | 6 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c`, `dpvsimpledecode.c` |
 | 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
-| 7. Server, client, sound | 7 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c` |
+| 7. Server, client, sound | 8 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c` |
 | 8. Renderer | 7 files migrated: `meshqueue.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c` |
 
-52 of 118 C files have a Rust replacement: about 19,100 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+53 of 118 C files have a Rust replacement: about 19,700 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c` and `sv_save.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c` and `cap_avi.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -73,6 +73,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `dpvsimpledecode.c` | Same pictures, texts, sounds and errors for 6,000 random videos with blocks of all kinds and sizes, 20,000 files that are incomplete or changed, and 50,000 formats of pixels | 38 to 62% faster | C |
 | `taskqueue.c` | Same tasks in the same order, and the same threads and memory, for 6,000 random sequences, in which threads work when the test says so. Real threads are only tested in Rust | Without threads 36% faster, not measured with threads | C |
 | `sv_save.c` | Same files, byte by byte, for 3,000 random games, and the same state, messages and errors after loading 4,000 files, many of them damaged | Equal | C |
+| `cap_avi.c` | Same bytes, written to the same places in the same order, for 6,000 random videos of all sizes and speeds, also on full disks and to pipes. Long videos with up to 603 GiB are simulated | Pictures equal, start and end 41% faster, sound 17% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -89,6 +90,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 - `EntityFrameQW_AllocDatabase` and `EntityFrameQW_FreeDatabase` don't exist in the Rust build. Nothing else calls them.
 - Beams of lightning: if the place in the texture doesn't fit in an `int`, it is the nearest one that does. C leaves this undefined.
 - DPV videos: `dpvsimpledecode_error` doesn't exist in the Rust build. Nothing else uses it. The other functions can only be called through `clvideo_t`, as `cl_video.c` does.
+- Recorded videos: sound that doesn't fit in an `int` is cut off, and what isn't a number becomes silence. C leaves this undefined.
 - Saved games: numbers that don't fit in an `int` become the nearest one that does.
 - `r_stats.c`: seven variables that nothing else uses don't exist in the Rust build: `r_stat_name`, `r_speeds_timestring`, `speedstringcount`, `r_speeds_longestitem`, `r_timereport_temp`, `r_timereport_current` and `r_timereport_start`. Times that don't fit in an `int`, for a frame of over 35 minutes, become the largest number.
 - `r_modules.c`: `rendermodule` doesn't exist in the Rust build. Nothing else uses it.
@@ -146,6 +148,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 - `R_Modules_DeviceLost`: 3 nanoseconds more for 12 parts, when the graphics device is lost.
 - `EntityStateQW_ReadPlayerUpdate`: 6 nanoseconds more for each player that a QuakeWorld server tells about, because two functions in C have to say where everything is.
 - `EntityFrame_WriteFrame`: about 0.4 microseconds more for 60 entities, only with the protocols DP1 to DP3, which nobody can join.
+- `cap_avi.c`, sound: about 0.5 microseconds more for a block of 2,048 samples, which is 12 microseconds for a second of video. Probably because of numbers that don't fit.
 - `InfoString_GetValue`: about 0.05 microseconds more for the last key of a player's string. It runs when a player joins or changes a setting, and for each server in the server list.
 - `Q3PatchTesselationOnX`: 0.03 microseconds more for a surface of 9x9 control points. It runs twice for each curved surface when a map loads, so a map with 10,000 of them loads less than 1 millisecond slower.
 - `MSG_Write` with Quake's protocol: about 0.2 microseconds more for 32 entities, partly to check for numbers that don't fit. The C code takes between 0.65 and 0.9 microseconds, depending on where the linker puts it; the Rust code always takes 0.87. DP7, the default, is faster than C.

@@ -671,19 +671,27 @@ def read_thread_sounds(gamedir):
     return [b"".join(part) for sounding, part in itertools.groupby(blocks, bool) if sounding]
 
 
-def read_video_sound(gamedir):
-    """The sound of the video that the client recorded: 16 bits, stereo."""
+def read_video(gamedir):
+    """The video that the client recorded, as its sound, which has 16 bits and is stereo, its
+    pictures, and everything else. That has zeros instead of the version of the engine."""
     files = list(gamedir.rglob("*.avi"))
     if len(files) != 1:
         raise SystemExit(f"expected one video, found {files}")
     data = files[0].read_bytes()
-    sound, place = [], data.index(b"movi") + 4
-    while place + 8 <= len(data) and data[place:place + 4] in (b"01wb", b"00dc"):
-        size, = struct.unpack("<I", data[place + 4:place + 8])
-        if data[place:place + 4] == b"01wb":
-            sound.append(data[place + 8:place + 8 + size])
-        place += 8 + size + size % 2
-    return b"".join(sound)
+    size = lambda place: struct.unpack("<I", data[place + 4:place + 8])[0]
+    version, movie = data.index(b"ISFT"), data.index(b"movi") + 4
+    if size(0) + 8 != len(data):
+        raise SystemExit(f"{files[0]}: the size is wrong")
+    rest = [data[:version], b"ISFT", bytes(size(version)), data[movie - 12:movie]]
+    sound, pictures, place = [], [], movie
+    while data[place:place + 4] in (b"01wb", b"00dc"):
+        end = place + 8 + size(place)
+        (sound if data[place:place + 4] == b"01wb" else pictures).append(data[place + 8:end])
+        rest.append(data[place:place + 8] + data[end:end + size(place) % 2])
+        place = end + size(place) % 2
+    # This has places in the file. They are the same, because all versions are equally long.
+    rest.append(data[place:])
+    return b"".join(sound), pictures, b"".join(rest)
 
 
 # --- rcon --------------------------------------------------------------------
@@ -936,6 +944,9 @@ def run(binary, gamedir, client):
                     "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+viewsize", "120",
                     "+cl_startdemos", "0", "+cl_capturevideo_ogg", "0", "+cl_capturevideo_fps", "2",
                     "+cl_capturevideo_printfps", "0",
+                    # Pictures of an odd size, in which nothing depends on the time.
+                    "+cl_capturevideo_width", "161", "+cl_capturevideo_height", "121",
+                    "+con_notify", "0", "+r_waterscroll", "0", "+r_waterwarp", "0",
                     "+_snd_mixahead", "0.5", "+developer_loading", "2"]
     elif client == "thread":
         command += ["+snd_mutewhenidle", "0", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240",
@@ -1064,18 +1075,23 @@ def run(binary, gamedir, client):
 def run_sounds(binary, gamedir, data):
     """Runs a client twice for its sounds. Returns what it printed and the sounds."""
     outcomes = {}
-    for kind, read in ("sound", read_video_sound), ("thread", read_thread_sounds):
+    for kind, read in ("sound", read_video), ("thread", read_thread_sounds):
         for attempt in range(3):
             directory = gamedir / f"{kind}{attempt}"
             shutil.copytree(data, directory)
             outcomes[f"{kind}, messages"] = run(binary, directory, kind)
-            samples = outcomes[f"{kind}, samples"] = read(directory)
+            samples = read(directory)
+            if kind == "sound":
+                samples, outcomes["pictures of the video"], outcomes["rest of the video"] = samples
+            outcomes[f"{kind}, samples"] = samples
             if kind == "sound" or samples is None or len(samples) == 4:
                 break
     video, thread = outcomes["sound, samples"], outcomes["thread, samples"]
     if len(video) - video.count(0) < 500_000:
         raise SystemExit(f"{binary}: the video is nearly silent")
-    print(f"{binary}: a video with {len(video) // 4} samples of sound, "
+    if len(set(outcomes["pictures of the video"])) < 2:
+        raise SystemExit(f"{binary}: the video has no pictures")
+    print(f"{binary}: a video with {len(outcomes['pictures of the video'])} pictures and {len(video) // 4} samples of sound, "
           + ("no disk driver for the thread" if thread is None else f"{len(thread)} sounds from the thread"))
     if thread is not None and len(thread) != 4:
         raise SystemExit(f"{binary}: expected 4 sounds")

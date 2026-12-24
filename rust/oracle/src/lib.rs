@@ -36,6 +36,88 @@ pub mod bih {
     }
 }
 
+/// `cap_avi.c`, and a video that it writes.
+pub mod cap_avi {
+    use super::*;
+    use dp_ffi::cap_avi::SoundFrame;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SCR_CaptureVideo_Avi_BeginVideo();
+
+        /// Prepares a video. It is written to a file with space for `left` bytes, of which the
+        /// first `kept` can be read later.
+        pub fn oracle_prepare_video(
+            name: *const c_char,
+            width: c_int,
+            height: c_int,
+            framerate: f64,
+            framestep: c_int,
+            soundrate: c_int,
+            screenwidth: c_int,
+            screenheight: c_int,
+            pixelheight: f32,
+            version: *const c_char,
+            pipe: bool,
+            left: i64,
+            kept: usize,
+        );
+        pub fn oracle_set_colors(scale: *const Scale, range: *const Range);
+        pub fn oracle_add_picture(count: c_int, picture: *mut u8);
+        pub fn oracle_add_sound(frames: *const SoundFrame, count: usize);
+        pub fn oracle_end_video();
+        /// Prints what the version has changed.
+        pub fn oracle_print_video();
+        pub fn oracle_free_video();
+        fn oracle_operations(count: *mut usize) -> *const [i64; 4];
+        /// The start of the file.
+        pub fn oracle_video_data() -> *const u8;
+        pub fn oracle_recording_layout(out: *mut usize) -> usize;
+    }
+
+    /// All that was done with the file: writing (0) or going somewhere (1), where, how many
+    /// bytes, and their hash.
+    ///
+    /// # Safety
+    ///
+    /// Only one thread may use the video, and this until it does something else with it.
+    pub unsafe fn operations<'a>() -> &'a [[i64; 4]] {
+        let mut count = 0;
+        // SAFETY: there are so many.
+        unsafe {
+            let first = oracle_operations(&mut count);
+            std::slice::from_raw_parts(first, count)
+        }
+    }
+
+    /// See [`dp_image::avi::Conversion`].
+    pub type Scale = [[[i16; 256]; 3]; 3];
+    /// See [`dp_image::avi::Conversion`].
+    pub type Range = [[u8; 256]; 3];
+
+    /// Tables for colors as the engine makes them, for this `scr_screenshot_gammaboost`.
+    pub fn colors(gamma: f64) -> (Box<Scale>, Box<Range>) {
+        let mut scale = Box::new([[[0; 256]; 3]; 3]);
+        let mut range = Box::new([[0; 256]; 3]);
+        const FACTORS: [[f64; 3]; 3] = [
+            [0.299, 0.587, 0.114],
+            [-0.169, -0.332, 0.5],
+            [0.5, -0.419, -0.0813],
+        ];
+        for i in 0..256 {
+            let light = (i as f64 / 255.0).powf(1.0 / gamma) * 255.0;
+            for (scale, factors) in scale.iter_mut().zip(FACTORS) {
+                for (scale, factor) in scale.iter_mut().zip(factors) {
+                    scale[i] = (light * factor) as i16;
+                }
+            }
+            for (range, most) in range.iter_mut().zip([236, 240, 240]) {
+                range[i] = (16 + i * (most - 16) / 256) as u8;
+            }
+        }
+        (scale, range)
+    }
+}
+
 /// `collision.c`
 pub mod collision {
     use super::*;

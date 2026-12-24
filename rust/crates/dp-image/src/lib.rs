@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod avi;
 pub mod palette;
 pub mod sprite;
 pub mod video;
