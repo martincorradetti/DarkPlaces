@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cd_shared.c`, `cl_collision.c`, `cl_demo.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `cvar.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `cap_ogg.c`, `snd_mem.c`, `snd_mix.c`, `snd_ogg.c`, `snd_sdl.c`, `snd_wav.c`, `snd_xmp.c`, `thread_sdl.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cd_shared.c`, `cl_collision.c`, `cl_demo.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `cvar.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `prvm_exec.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `cap_ogg.c`, `snd_mem.c`, `snd_mix.c`, `snd_ogg.c`, `snd_sdl.c`, `snd_wav.c`, `snd_xmp.c`, `thread_sdl.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 62 migrated files |
+| lists | passed | 63 migrated files |
 | rust | passed | no warnings, 198 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 208 differential tests |
+| equivalence | passed | 214 differential tests |
 | runtime | passed | server identical: 1658 lines, and 5 saved games; client identical: 2074 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
-| demos | passed | identical: 4 simulations and 5 playbacks; frames over 10% slower: librequake/lq_e1m2 simulation +20.8%, librequake/lqdm1 simulation +15.1% |
+| demos | passed | identical: 4 simulations and 5 playbacks; frames over 10% slower: librequake/lq_e0m1 simulation +15.4%, librequake/lqdm1 playback +14.1% |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 207 benchmarks, over 10% slower: CL_TracePoint, 64 +16.8%, COM_InitGameType +16.5%, MSG_Write, 32 entities, Quake +17.2%, stringlist, 500 names +45.1%, AnglesFromVectors, 256 +21.4%, AnimateVertices_SSE, positions +26.2%, Palette_Init +17.4%, PHYS_NudgeOutOfSolid, free +10.7%, PHYS_NudgeOutOfSolid, stuck +15.0%, Protocol_WriteStatsReliable +13.8%, explosion in 20 frames +15.5%, S_MixToBuffer, mono +16.3%, S_MixToBuffer, mono, 8 speakers +10.6%, S_MixToBuffer, no sounds, 16 bits +40.2%, S_MixToBuffer, no sounds, 8 speakers C +45.5%, S_MixToBuffer, no sounds, effects +13.6%, getsamplesfloat, Ogg, 1000 +20.0%, getsamplesfloat, 16 bits, 1000 +17.2%, EntityFrame_WriteFrame +29.4%, EntityFrame4_WriteFrame and ack +11.1%, EntityFrameCSQC_WriteFrame +14.3%, SV_movestep +11.2%, SVBSP 200 queries +26.5%, AtomicLock and AtomicUnlock, 100 +10.7%, u8_strlen, ASCII +17.0%, u8_strlen, mixed +10.6%, u8_tolower, 31 characters +124.7%, World_EntitiesInBox, small, 64 +10.8%, World_EntitiesInBox, large, 64 +50.8% |
+| bench | passed | 212 benchmarks, over 10% slower: AVI, 1000 sounds +17.9%, CL_TracePoint, 64 +16.2%, CL_TraceBox, near, 64 +11.4%, COM_InitGameType +13.6%, InfoString_GetValue last key +29.9%, Cvar_WriteVariables +14.0%, stringlist, 500 names +62.9%, R_MeshQueue scene 2000 +13.7%, AnimateVertices_SSE, positions +38.1%, Palette_Init +22.0%, PHYS_NudgeOutOfSolid, stuck +17.3%, SVVM_ExecuteProgram, numbers +11.5%, SVVM_ExecuteProgram, calls of the engine C +21.0%, explosion in 20 frames +19.4%, R_Modules_DeviceLost +17.5%, R_Sky (clouds) +10.4%, R_TimeReport_EndFrame (text) +24.0%, S_MixToBuffer, mono, 8 speakers +20.5%, S_MixToBuffer, no sounds, 16 bits +35.7%, S_MixToBuffer, no sounds, 8 speakers C +36.5%, S_MixToBuffer, no sounds, effects +13.6%, getsamplesfloat, Ogg, 1000 +24.7%, getsamplesfloat, 8 bits, 1000 +14.9%, getsamplesfloat, 16 bits, 1000 +19.0%, EntityFrame_WriteFrame +28.1%, u8_tolower, 31 characters +86.5%, W_LoadTextureWadFile 200 +20.8% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -106,6 +106,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `sv_demo.c` | 2 | 2 | A demo that the server records for a player, with `sv_autodemo_perclient 2`, and that the client then plays, client only. A wrong size makes the test fail |
 | `cl_demo.c` | 4 | 3 | Records a demo, plays, pauses and repeats it, and measures its speed with a fixed time for each frame, client only. A picture is compared, too. Old view angles make the test fail |
 | `snd_ogg.c` | 5 | 4 | Two Ogg files, one that is repeated and one that is streamed, client only. Clearing the wrong part at the end makes the test fail. Without libvorbisfile, it only says that this is missing |
+| `prvm_exec.c` | 5 | 5 | All QuakeC programs of the test. One also calculates, divides by zero, changes the world, calls itself forever and never ends, on the server and the client. Its instructions, statistics, breakpoints and coverage are printed and compared |
 | `cvar.c` | 5 | 7 | About 60 commands that show, make, change, save, reset and delete settings, some of them also used by the QuakeC program, on the server and the client. The messages and the saved files are compared |
 | `thread_sdl.c` | 1 | 3 | Four threads that calculate light, only in the Rust version, and the locks of the engine, client only. If a lock isn't given back, the test doesn't end. Nothing in the engine uses condition variables, barriers and shared numbers |
 | `snd_xmp.c` | 5 | 2 | A small module in stereo, played twice at the same time and recorded in a video, client only. Rendering it without the smooth interpolation makes the test fail. Without libxmp, it only says that this is missing |
@@ -123,7 +124,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 49 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 50 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|

@@ -55,7 +55,6 @@ OBJ_COMMON= \
 	netconn.o \
 	prvm_cmds.o \
 	prvm_edict.o \
-	prvm_exec.o \
 	r_shadow.o \
 	sbar.o \
 	sv_ccmds.o \

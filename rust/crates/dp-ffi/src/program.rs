@@ -34,22 +34,79 @@ pub struct ExpandableArray {
     arrays: *mut c_void,
 }
 
-/// `prvm_stack_t`
+/// `mstatement_t`: an instruction and what it works on, which are global variables or places to
+/// go to.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Statement {
+    pub op: c_uint,
+    pub operands: [c_int; 3],
+}
+
+/// `mfunction_t`: a function of a program, or one of the engine that it can call.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Function {
+    /// Below 0 for a function of the engine.
+    pub first_statement: c_int,
+    /// The global variables that it uses for itself, starting with its arguments.
+    pub first_local: c_int,
+    pub locals: c_int,
+    /// How much time it took, without the functions that it called.
+    pub time: f64,
+    /// The time of the engine's functions that it called.
+    pub builtin_time: f64,
+    /// How many statements it ran.
+    pub statements: f64,
+    /// How often it called the engine.
+    pub builtins: f64,
+    /// How often it was called.
+    pub calls: f64,
+    /// The time of all calls that came from the engine.
+    pub engine_time: f64,
+    /// The same as above, with the functions that it called.
+    pub total_time: f64,
+    pub total_statements: f64,
+    pub total_builtins: f64,
+    /// How many calls of it aren't finished.
+    pub recursion: c_int,
+    pub name: c_int,
+    pub file: c_int,
+    pub parameter_count: c_int,
+    /// How many numbers each one has.
+    pub parameter_sizes: [u8; 8],
+}
+
+/// `prvm_eval_t`: a number, a vector, a text and so on.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Value(pub [f32; 3]);
+
+/// `prvm_builtin_t`: a function of the engine.
+pub type Builtin = unsafe extern "C" fn(*mut Program);
+
+/// `prvm_stack_t`: a function that waits for another one.
 #[repr(C)]
 #[derive(Debug)]
-struct StackFrame {
-    statement: c_int,
-    function: *mut c_void,
-    profile: [f64; 3],
+pub struct StackFrame {
+    /// The one that called the other function.
+    pub statement: c_int,
+    pub function: *mut Function,
+    // What the functions that it called have cost.
+    pub time: f64,
+    pub statements: f64,
+    pub builtins: f64,
 }
 
 /// `sizebuf_t`
 #[repr(C)]
 #[derive(Debug)]
-struct Buffer {
+pub struct Buffer {
     flags: [bool; 2],
-    data: *mut u8,
-    numbers: [c_int; 3],
+    pub data: *mut u8,
+    pub capacity: c_int,
+    pub size: c_int,
+    read: c_int,
     bad_read: bool,
 }
 
@@ -57,20 +114,36 @@ struct Buffer {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Program {
-    times: [f64; 3],
-    functions: *mut c_void,
-    functions_covered: c_int,
-    strings: *mut c_char,
-    strings_size: c_int,
-    definitions: [*mut c_void; 3],
+    times: [f64; 2],
+    /// When `prvm_callprofile` was used for the last time.
+    pub profile_time: f64,
+    pub functions: *mut Function,
+    /// How many of them were called, for `prvm_coverage`.
+    pub functions_covered: c_int,
+    pub strings: *mut c_char,
+    pub strings_size: c_int,
+    definitions: [*mut c_void; 2],
+    pub statements: *mut Statement,
     /// How many numbers the fields of an entity have.
     pub entity_size: c_int,
-    sizes: [c_int; 16],
-    statement_places: [*mut c_int; 2],
-    statement_profile: *mut f64,
-    statements_covered: c_int,
+    /// How many those of all entities have.
+    pub entity_area: c_int,
+    sizes_in_file: [c_int; 9],
+    pub statement_count: c_int,
+    definition_counts: [c_int; 2],
+    pub function_count: c_int,
+    string_count: c_int,
+    pub global_count: c_int,
+    /// Where each statement is in the source code, or null.
+    pub lines: *mut c_int,
+    pub columns: *mut c_int,
+    /// How often each statement was run, if a setting says so.
+    pub statement_counts: *mut f64,
+    pub statements_covered: c_int,
     explicit_profile: *mut f64,
-    explicit_covered: [c_int; 2],
+    pub explicit_covered: c_int,
+    /// How often the program calls `coverage()`.
+    pub explicit_count: c_int,
     /// The global variables, with arguments and results of functions at the start.
     pub globals: *mut f32,
     known_string_counts: [c_int; 3],
@@ -79,26 +152,40 @@ pub struct Program {
     pub string_buffers: ExpandableArray,
     garbage_collection: [c_int; 5],
     pool: *mut c_void,
-    builtins: *mut c_void,
-    builtin_count: c_int,
+    pub builtins: *mut Option<Builtin>,
+    pub builtin_count: c_int,
     /// How many arguments the program gave to a function of the engine.
     pub argument_count: c_int,
-    debugging: [c_int; 5],
-    watched_global: [f32; 3],
-    watched: [c_int; 3],
-    watched_field: [f32; 3],
-    function: *mut c_void,
-    statement: c_int,
-    stack: [StackFrame; STACK + 1],
-    depth: c_int,
-    locals: [c_int; LOCALS],
-    locals_used: c_int,
+    /// Whether to print each statement.
+    pub trace: c_int,
+    /// Where to print a message and go on, or -1.
+    pub break_statement: c_int,
+    pub break_level: c_int,
+    /// A global variable for messages when it changes. Its kind is 0 if there is none.
+    pub watched_global: c_int,
+    pub watched_global_kind: c_int,
+    pub watched_global_value: Value,
+    /// The same for a field of an entity.
+    pub watched_entity: c_int,
+    pub watched_field: c_int,
+    pub watched_field_kind: c_int,
+    pub watched_field_value: Value,
+    /// Where the program is.
+    pub function: *mut Function,
+    pub statement: c_int,
+    /// The functions that wait for others. The last one is only for messages.
+    pub stack: [StackFrame; STACK + 1],
+    pub depth: c_int,
+    /// Global variables of the functions that wait, if others use the same ones.
+    pub locals: [c_int; LOCALS],
+    pub locals_used: c_int,
     crc: c_ushort,
     files: [[*mut c_void; OPEN_FILES]; 2],
     searches: [[*mut c_void; OPEN_SEARCHES]; 2],
     skeletons: [*mut c_void; MAX_ENTITIES],
     console: *mut c_void,
-    temporary_strings: Buffer,
+    /// Texts that are only for the current call from the engine.
+    pub temporary_strings: Buffer,
     polygon_model: *mut c_void,
     polygon_is_flat: bool,
     polygon_texture: [c_char; MAX_PATH],
@@ -110,24 +197,28 @@ pub struct Program {
     pub max_entities: c_int,
     entity_limits: [c_int; 2],
     pub entities: *mut Entity,
-    entity_fields: *mut f32,
+    /// Those of all entities, one after the other.
+    pub entity_fields: *mut f32,
     entity_private: *mut c_void,
     entity_private_size: c_int,
     /// Where each field that the engine knows is in an entity, or -1.
     pub fields: [c_int; FIELDS],
     /// The same for the global variables.
     pub global_places: [c_int; GLOBALS],
-    functions_of_game: [c_int; FUNCTIONS],
-    allows_world_writes: bool,
+    /// The global variables with the functions that the engine knows, or -1.
+    pub function_places: [c_int; FUNCTIONS],
+    /// Whether it may change the first entity, which is the world.
+    pub allows_world_writes: bool,
     /// "server", "client" or "menu".
     pub name: *const c_char,
-    flag: c_uint,
+    pub flag: c_uint,
     extensions: *mut c_void,
     loads_into_world: bool,
-    loaded: bool,
+    pub loaded: bool,
     tests_leaks: bool,
     translation: *mut c_void,
-    state: *const c_char,
+    /// What the engine is doing, for messages, or null.
+    pub state: *const c_char,
     model_cache: *mut c_void,
     self_definition: *mut c_void,
     hooks: [*mut c_void; 8],
@@ -163,6 +254,8 @@ pub enum Field {
     Enemy = 78,
     /// Bits such as whether it stands on the ground.
     Flags = 82,
+    /// Which frame of its model it shows.
+    Frame = 84,
     /// The entity that it walks to.
     Goal = 97,
     /// The entity that it stands on.
@@ -177,11 +270,15 @@ pub enum Field {
     ModelIndex = 125,
     /// How it moves.
     MoveType = 128,
+    /// When the program does something with it again.
+    NextThink = 132,
     Origin = 139,
     /// The entity that it belongs to, and doesn't collide with.
     Owner = 140,
     /// How others collide with the entity.
     Solid = 162,
+    /// The function for that.
+    Think = 173,
     /// Where a player looks.
     ViewAngles = 181,
     Velocity = 182,
@@ -198,6 +295,8 @@ pub enum Global {
     KilledMonsters = 28,
     /// The entity that the program is working on.
     Current = 104,
+    /// The time of the game.
+    Time = 111,
     TotalMonsters = 112,
 }
 

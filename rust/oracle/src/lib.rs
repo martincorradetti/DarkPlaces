@@ -593,6 +593,76 @@ pub mod com_msg {
     }
 }
 
+/// Makes a table of the functions of each version.
+macro_rules! functions {
+    ($($c:ident $rust:ident($($name:ident: $type:ty),*) $(-> $result:ty)?;)*) => {
+        #[allow(missing_docs)]
+        unsafe extern "C" {
+            $(pub fn $c($($name: $type),*) $(-> $result)?;)*
+        }
+
+        /// All functions of one version.
+        #[allow(missing_docs, non_snake_case)]
+        #[derive(Debug)]
+        pub struct Functions {
+            $(pub $rust: unsafe extern "C" fn($($type),*) $(-> $result)?,)*
+        }
+
+        /// Those of the C file.
+        pub const C: Functions = Functions { $($rust: $c,)* };
+        /// Those of its replacement.
+        pub const RUST: Functions = Functions { $($rust,)* };
+    };
+}
+
+/// `prvm_exec.c`
+pub mod prvm_exec {
+    use super::*;
+    use dp_ffi::program::*;
+    use dp_ffi::prvm_exec::*;
+
+    /// Runs a function of a program.
+    pub type Execute = unsafe extern "C" fn(*mut Program, c_uint, *const c_char);
+
+    functions! {
+        c_PRVM_PrintFunctionStatements PRVM_PrintFunctionStatements(prog: *mut Program, name: *const c_char);
+        c_PRVM_PrintFunction_f PRVM_PrintFunction_f(cmd: *mut c_void);
+        c_PRVM_StackTrace PRVM_StackTrace(prog: *mut Program);
+        c_PRVM_ShortStackTrace PRVM_ShortStackTrace(prog: *mut Program, buf: *mut c_char, bufsize: usize);
+        c_PRVM_Profile PRVM_Profile(prog: *mut Program, maxfunctions: c_int, mintime: f64, sortby: c_int);
+        c_PRVM_CallProfile_f PRVM_CallProfile_f(cmd: *mut c_void);
+        c_PRVM_Profile_f PRVM_Profile_f(cmd: *mut c_void);
+        c_PRVM_ChildProfile_f PRVM_ChildProfile_f(cmd: *mut c_void);
+        c_PRVM_PrintState PRVM_PrintState(prog: *mut Program, stack_index: c_int);
+        c_PRVM_Crash PRVM_Crash();
+        c_PRVM_Init_Exec PRVM_Init_Exec(prog: *mut Program);
+        c_PRVM_ExplicitCoverageEvent PRVM_ExplicitCoverageEvent(prog: *mut Program, func: *mut Function, statement: c_int);
+        c_MVM_ExecuteProgram MVM_ExecuteProgram(prog: *mut Program, fnum: c_uint, errormessage: *const c_char);
+        c_CLVM_ExecuteProgram CLVM_ExecuteProgram(prog: *mut Program, fnum: c_uint, errormessage: *const c_char);
+        c_SVVM_ExecuteProgram SVVM_ExecuteProgram(prog: *mut Program, fnum: c_uint, errormessage: *const c_char);
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn oracle_program_layout(out: *mut usize) -> usize;
+        /// Makes the program of the server, the client or the menu an empty one.
+        pub fn oracle_fresh_program(number: c_int) -> *mut Program;
+        /// A number that depends on all texts that were asked for since the settings changed.
+        pub fn oracle_asked_texts() -> u32;
+        /// Runs a function, and tells whether there was an error.
+        pub fn oracle_run_program(
+            execute: Execute,
+            program: *mut Program,
+            function: c_uint,
+            message: *const c_char,
+        ) -> bool;
+        /// `prvm_coverage`, `prvm_statementprofiling`, `prvm_timeprofiling`, `prvm_traceqc`,
+        /// `prvm_garbagecollection_enable`, `prvm_gameplayfix_div0is0`, `developer_insane`
+        /// and `prvm_runawaycheck`. Also starts the clock again.
+        pub fn oracle_program_settings(values: *const c_int);
+    }
+}
+
 /// `cvar.c`
 pub mod cvar {
     use super::*;
@@ -600,27 +670,6 @@ pub mod cvar {
 
     /// What a setting calls after a change.
     pub type Callback = unsafe extern "C" fn(*mut Setting);
-
-    macro_rules! functions {
-        ($($c:ident $rust:ident($($name:ident: $type:ty),*) $(-> $result:ty)?;)*) => {
-            #[allow(missing_docs)]
-            unsafe extern "C" {
-                $(pub fn $c($($name: $type),*) $(-> $result)?;)*
-            }
-
-            /// All functions of one version.
-            #[allow(missing_docs, non_snake_case)]
-            #[derive(Debug)]
-            pub struct Functions {
-                $(pub $rust: unsafe extern "C" fn($($type),*) $(-> $result)?,)*
-            }
-
-            /// Those of the C file.
-            pub const C: Functions = Functions { $($rust: $c,)* };
-            /// Those of its replacement.
-            pub const RUST: Functions = Functions { $($rust,)* };
-        };
-    }
 
     functions! {
         c_Cvar_Callback Cvar_Callback(var: *mut Setting);

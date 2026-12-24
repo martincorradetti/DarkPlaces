@@ -145,6 +145,7 @@ pub mod portals;
 #[cfg(any(
     feature = "cl_collision",
     feature = "phys",
+    feature = "prvm_exec",
     feature = "sv_demo",
     feature = "sv_ents",
     feature = "sv_ents4",
@@ -158,6 +159,8 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
+#[cfg(feature = "prvm_exec")]
+pub mod prvm_exec;
 #[cfg(feature = "r_explosion")]
 pub mod r_explosion;
 #[cfg(feature = "r_lightning")]

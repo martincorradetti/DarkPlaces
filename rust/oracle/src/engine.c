@@ -464,8 +464,12 @@ void oracle_set_cell_size(float value)
 	sv_areagrid_mingridsize.value = value;
 }
 
+static void program_error(const char *format, ...);
+
 unsigned int PRVM_EDICT_NUM_ERROR(prvm_prog_t *prog, unsigned int n, const char *filename, int fileline)
 {
+	if (prog->error_cmd == program_error)
+		program_error("bad entity %u", n);
 	Con_Printf("bad entity %u\n", n); // the engine leaves with longjmp
 	return 0;
 }
@@ -580,8 +584,17 @@ size_t oracle_server_layout(size_t *out)
 
 prvm_prog_t prvm_prog_list[PRVM_PROG_MAX];
 
+static _Thread_local unsigned int asked_texts;
+
+// Not their order, because C doesn't say in which one arguments are calculated.
+unsigned int oracle_asked_texts(void)
+{
+	return asked_texts;
+}
+
 const char *PRVM_GetString(prvm_prog_t *prog, int num)
 {
+	asked_texts += num * 2654435761u + 1;
 	return num >= 0 && num < prog->stringssize ? prog->strings + num : "";
 }
 
@@ -3112,10 +3125,18 @@ cl_locnode_t *CL_Locs_FindNearest(const vec3_t point)
 	return report.location.name ? &report.location : NULL;
 }
 
+static qbool clock_changes; // see oracle_program_settings
+
 double Sys_DirtyTime(void)
 {
 	Con_Printf("clock\n");
 	report.seed = report.seed * 1664525 + 1013904223;
+	if (clock_changes && report.seed >> 28 == 1)
+		report.now += 3000; // as if it had been set by someone
+	else if (clock_changes && report.seed >> 28 == 2)
+		report.now -= 10;
+	else if (clock_changes && report.seed >> 28 == 3)
+		report.now += 1000;
 	return report.now += (report.seed >> 8) * 1e-9;
 }
 
@@ -5820,4 +5841,174 @@ size_t oracle_setting_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For prvm_exec.c
+
+cvar_t prvm_coverage, prvm_statementprofiling, prvm_timeprofiling, prvm_traceqc;
+cvar_t prvm_garbagecollection_enable, prvm_gameplayfix_div0is0, prvm_errordump;
+qbool prvm_runawaycheck = true;
+static jmp_buf program_frame;
+
+size_t oracle_program_layout(size_t *out)
+{
+#define P(field) offsetof(prvm_prog_t, field)
+	const size_t layout[] =
+	{
+		sizeof(prvm_prog_t), P(profiletime), P(functions), P(functions_covered), P(strings), P(stringssize),
+		P(statements), P(entityfields), P(entityfieldsarea), P(numstatements), P(numfunctions), P(numglobals),
+		P(statement_linenums), P(statement_columnnums), P(statement_profile), P(statements_covered),
+		P(explicit_covered), P(numexplicitcoveragestatements), P(globals), P(builtins), P(numbuiltins), P(argc),
+		P(trace), P(break_statement), P(break_stack_index), P(watch_global), P(watch_global_type),
+		P(watch_global_value), P(watch_edict), P(watch_field), P(watch_field_type), P(watch_edictfield_value),
+		P(xfunction), P(xstatement), P(stack), P(depth), P(localstack), P(localstack_used), P(tempstringsbuf),
+		P(max_edicts), P(edicts), P(edictsfields), P(fieldoffsets), P(globaloffsets), P(funcoffsets),
+		P(allowworldwrites), P(name), P(flag), P(loaded), P(statestring), P(error_cmd), P(ExecuteProgram),
+		sizeof(mstatement_t), offsetof(mstatement_t, operand),
+		sizeof(mfunction_t), offsetof(mfunction_t, parm_start), offsetof(mfunction_t, locals),
+		offsetof(mfunction_t, tprofile), offsetof(mfunction_t, tbprofile), offsetof(mfunction_t, profile),
+		offsetof(mfunction_t, builtinsprofile), offsetof(mfunction_t, callcount), offsetof(mfunction_t, totaltime),
+		offsetof(mfunction_t, tprofile_total), offsetof(mfunction_t, profile_total),
+		offsetof(mfunction_t, builtinsprofile_total), offsetof(mfunction_t, recursion), offsetof(mfunction_t, s_name),
+		offsetof(mfunction_t, s_file), offsetof(mfunction_t, numparms), offsetof(mfunction_t, parm_size),
+		sizeof(prvm_stack_t), offsetof(prvm_stack_t, f), offsetof(prvm_stack_t, tprofile_acc),
+		offsetof(prvm_stack_t, profile_acc), offsetof(prvm_stack_t, builtinsprofile_acc),
+		offsetof(sizebuf_t, maxsize), offsetof(sizebuf_t, cursize),
+		offsetof(prvm_prog_fieldoffsets_t, nextthink), offsetof(prvm_prog_fieldoffsets_t, frame),
+		offsetof(prvm_prog_fieldoffsets_t, think), offsetof(prvm_prog_globaloffsets_t, self),
+		offsetof(prvm_prog_globaloffsets_t, time), offsetof(prvm_prog_funcoffsets_t, SV_Shutdown),
+		offsetof(prvm_prog_funcoffsets_t, CSQC_Shutdown),
+	};
+#undef P
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+static void program_error(const char *format, ...)
+{
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(error_text, sizeof(error_text), format, args);
+	va_end(args);
+	Con_Printf("error: %s\n", error_text);
+	longjmp(program_frame, 1);
+}
+
+// An empty program with this name.
+prvm_prog_t *oracle_fresh_program(int number)
+{
+	static const char *names[PRVM_PROG_MAX] = {"server", "client", "menu"};
+	prvm_prog_t *prog = prvm_prog_list + number;
+
+	memset(prog, 0, sizeof(*prog));
+	prog->name = names[number];
+	prog->error_cmd = program_error;
+	prog->loaded = true;
+	return prog;
+}
+
+// Whether there was an error.
+qbool oracle_run_program(void (*execute)(prvm_prog_t *, func_t, const char *), prvm_prog_t *prog, func_t function, const char *message)
+{
+	if (setjmp(program_frame))
+		return true;
+	execute(prog, function, message);
+	return false;
+}
+
+void oracle_program_settings(const int *values)
+{
+	prvm_coverage.integer = values[0];
+	prvm_statementprofiling.integer = values[1];
+	prvm_timeprofiling.integer = values[2];
+	prvm_traceqc.integer = values[3];
+	prvm_garbagecollection_enable.integer = values[4];
+	prvm_gameplayfix_div0is0.integer = values[5];
+	developer_insane.integer = values[6];
+	prvm_runawaycheck = values[7];
+	report.seed = 1;
+	report.now = 0;
+	clock_changes = values[2];
+	asked_texts = 0;
+}
+
+void VM_Warning(prvm_prog_t *prog, const char *format, ...)
+{
+	char text[1024];
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(text, sizeof(text), format, args);
+	va_end(args);
+	Con_Printf("%s at %i: %s", prog->name, prog->xstatement, text);
+}
+
+mdef_t *PRVM_ED_FieldAtOfs(prvm_prog_t *prog, unsigned int ofs)
+{
+	static mdef_t field;
+
+	field.s_name = ofs % 5;
+	return &field;
+}
+
+void PRVM_ED_Print(prvm_prog_t *prog, prvm_edict_t *ed, const char *wildcard_fieldname)
+{
+	Con_Printf("entity %i %s\n", (int)(ed - prog->edicts), wildcard_fieldname ? wildcard_fieldname : "all");
+}
+
+mfunction_t *PRVM_ED_FindFunction(prvm_prog_t *prog, const char *name)
+{
+	int i;
+
+	for (i = 0;i < prog->numfunctions;i++)
+		if (!strcmp(PRVM_GetString(prog, prog->functions[i].s_name), name))
+			return prog->functions + i;
+	return NULL;
+}
+
+prvm_prog_t *PRVM_FriendlyProgFromString(const char *str)
+{
+	int i;
+
+	for (i = 0;i < PRVM_PROG_MAX;i++)
+		if (prvm_prog_list[i].name && !strcmp(prvm_prog_list[i].name, str))
+			return prvm_prog_list + i;
+	Con_Printf("no program %s\n", str);
+	return NULL;
+}
+
+char *PRVM_GlobalString(prvm_prog_t *prog, int ofs, char *line, size_t linelength)
+{
+	dpsnprintf(line, linelength, "%i(%x)", ofs, prog->globals.ip[ofs]);
+	return line;
+}
+
+void PRVM_Breakpoint(prvm_prog_t *prog, int stack_index, const char *text)
+{
+	Con_Printf("%s at %i, %i\n", text, prog->xstatement, stack_index);
+}
+
+void PRVM_Watchpoint(prvm_prog_t *prog, int stack_index, const char *text, etype_t type, prvm_eval_t *o, prvm_eval_t *n)
+{
+	size_t size = sizeof(prvm_vec_t) * (type == ev_vector ? 3 : 1);
+
+	if (memcmp(o, n, size))
+	{
+		Con_Printf("%x became %x: ", o->_int, n->_int);
+		PRVM_Breakpoint(prog, stack_index, text);
+		memcpy(o, n, size);
+	}
+}
+
+void PRVM_Prog_Reset(prvm_prog_t *prog)
+{
+	Con_Printf("reset %s\n", prog->name);
+	prog->loaded = false;
+}
+
+void SV_FlushBroadcastMessages(void)
+{
+	Con_Printf("flush\n");
 }

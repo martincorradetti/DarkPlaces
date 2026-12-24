@@ -778,6 +778,50 @@ def run_settings(binary, gamedir, data, client):
     return {"messages about settings": lines, **{f"settings in messages of {name}": file for name, file in files.items()}}
 
 
+PROGRAM_COMMANDS = [
+    "echo PROGRAMS start", "map flooded", "sv_cmd calculate", "sv_cmd something else", "prvm_gameplayfix_div0is0 0", "sv_cmd divide",
+    "prvm_gameplayfix_div0is0 1", "sv_cmd divide", "sv_cmd world", "prvm_printfunction server turn_vectors", "prvm_printfunction server vtos",
+    "prvm_printfunction server missing", "prvm_printfunction server", "prvm_profile server", "prvm_childprofile server", "prvm_callprofile server",
+    "prvm_profile", "prvm_statementprofiling 1", "sv_cmd calculate", "prvm_printfunction server fibonacci", "prvm_statementprofiling 0",
+    # Each statement that is run, and where a function starts.
+    "prvm_traceqc 1", "sv_cmd world", "prvm_traceqc 0", "prvm_breakpoint server write_to_world", "sv_cmd world", "prvm_breakpoint server -",
+    "prvm_edictwatchpoint server 0 frame", "prvm_edictset server 0 frame 1", "sv_cmd world", "prvm_edictwatchpoint server",
+    "prvm_globalwatchpoint server v_forward", "sv_cmd calculate", "prvm_globalwatchpoint server",
+    "prvm_coverage 7", "sv_cmd calculate", "prvm_coverage 0", "prvm_timeprofiling 1", "sv_cmd calculate", "prvm_timeprofiling 0",
+]
+
+
+def run_programs(binary, gamedir, data, client):
+    """What the engine says about a QuakeC program that calculates and makes mistakes."""
+    shutil.copytree(data, gamedir)
+    if not client:
+        (gamedir / "id1" / "smoke.wad").unlink()  # see run
+    lists = {"calculate": PROGRAM_COMMANDS}
+    if not client:
+        # A dedicated server ends with the error. A client would forget the other commands and go on.
+        lists |= {error: ["map flooded", f"sv_cmd {error}"] for error in ("recursion", "loop")}
+    messages = {}
+    for index, (name, commands) in enumerate(lists.items()):
+        (gamedir / "id1" / "programs.cfg").write_text("\n".join([*(f"wait; {command}" for command in commands), "echo PROGRAMS done", "quit", ""]))
+        command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(26133 + 2 * index + bool(client)), "+developer", "1"]
+        if client:
+            command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
+        command += ["+map", "flooded", "+defer", "1", "exec programs.cfg"]
+        log = gamedir / f"{name}.log"  # see run_settings
+        with log.open("wb") as out:
+            try:
+                done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=gamedir, timeout=TIMEOUT)
+            except subprocess.TimeoutExpired:
+                raise SystemExit(f"{binary}: timed out with programs, {name}\n" + log.read_text(errors="replace")[-3000:])
+        text = log.read_text(errors="replace")
+        if done.returncode != (0 if name == "calculate" else 1):
+            raise SystemExit(f"{binary}: exit code {done.returncode} with programs, {name}\n" + text[-3000:])
+        lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+        # Not how long functions took, and what depends on the time.
+        messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|PROGRAMS start|execing programs|\"challenge |Draw_CachePic", line)]
+    return messages
+
+
 def saved_messages(lines):
     """What the engine says about saved games."""
     words = ("Loading game ", "Loading extended ", "Saving game ", "Savegame ", "done.", "save <", "Relative ", "ERROR: couldn't open",
@@ -1519,6 +1563,7 @@ def main():
                 sounds.update(run_demos(binary, root / "demos", data))
             sounds.update(run_saved_games(binary, root / "saved", data, args.client))
             sounds.update(run_settings(binary, root / "settings", data, args.client))
+            sounds.update(run_programs(binary, root / "programs", data, args.client))
             results.append((lines, images, sounds))
         if args.client and len(results) == 2:
             threads = [sounds.pop("thread, samples") for _, _, sounds in results]

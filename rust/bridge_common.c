@@ -13,6 +13,7 @@ qbool Bridge_WorldHasHulls(qbool client);
 qbool Bridge_ServerHasClipNodes(void);
 client_t *Bridge_Receiver(int *entity);
 int Bridge_MaxClients(void);
+prvm_prog_t *Bridge_Programs(int *count);
 const char *Bridge_ForcedGame(void);
 qbool Bridge_IsDedicated(void);
 
@@ -505,6 +506,14 @@ skyview_t Bridge_Sky(void)
 	};
 
 	return view;
+}
+
+// The programs of the server, the client and the menu, if there is one.
+prvm_prog_t *Bridge_Programs(int *count)
+{
+	if (count)
+		*count = PRVM_PROG_MAX;
+	return prvm_prog_list;
 }
 
 // The words of a command. The first one is its name, and those that don't exist are empty.

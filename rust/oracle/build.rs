@@ -517,6 +517,26 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "prvm_exec.c",
+        &[
+            "PRVM_PrintFunctionStatements",
+            "PRVM_PrintFunction_f",
+            "PRVM_StackTrace",
+            "PRVM_ShortStackTrace",
+            "PRVM_Profile",
+            "PRVM_CallProfile_f",
+            "PRVM_Profile_f",
+            "PRVM_ChildProfile_f",
+            "PRVM_PrintState",
+            "PRVM_Crash",
+            "PRVM_Init_Exec",
+            "PRVM_ExplicitCoverageEvent",
+            "MVM_ExecuteProgram",
+            "CLVM_ExecuteProgram",
+            "SVVM_ExecuteProgram",
+        ],
+    ),
+    (
         "r_explosion.c",
         &[
             "r_explosionclip",
@@ -773,6 +793,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
     ("common.c", "void SZ_Write (", "\n}\n"),
     ("common.c", "size_t\nCOM_StringLengthNoColors(", "\n}\n"),
+    ("common.c", "char *dp_stpecpy(", "\n}\n"),
     ("common.c", "float Com_CalcRoll (", "\n}\n"),
     (
         "model_alias.c",
@@ -954,6 +975,14 @@ fn main() {
             let names = SETTINGS.map(|name| format!("#define {name} c_{name}\n"));
             let path = Path::new(&out).join(file);
             std::fs::write(&path, [before, include, &names.concat(), after].concat()).unwrap();
+            build.file(path);
+        } else if *file == "prvm_exec.c" {
+            // Tests also use vectors that partly overlap. Without this, GCC assumes that
+            // there are none, and the result depends on the optimization.
+            let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            let option = "#pragma GCC optimize(\"no-strict-aliasing\")\n";
+            let path = Path::new(&out).join(file);
+            std::fs::write(&path, [option, &text].concat()).unwrap();
             build.file(path);
         } else {
             build.file(path);

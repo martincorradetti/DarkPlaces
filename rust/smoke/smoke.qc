@@ -60,6 +60,7 @@ float(entity e) nudgeoutofsolid = #567;
 void(vector a, vector b, float nomonsters, entity ignore) traceline = #16;
 string(float f) ftos = #26;
 float(float f) floor = #37;
+float(vector v) vlen = #12;
 string(vector v) vtos = #27;
 void(string command, ...) localcmd = #46;
 vector(vector direction) vectoangles = #51;
@@ -880,4 +881,64 @@ void() PlayerPostThink =
 		localcmd("r_speeds_graph 0\n");
 	if (shot == 36)
 		begin_round(1);
+};
+
+// Commands of run_programs in smoke.py, with `sv_cmd`.
+float(float n) fibonacci =
+{
+	if (n < 2)
+		return n;
+	return fibonacci(n - 1) + fibonacci(n - 2);
+};
+
+vector(float rounds) turn_vectors =
+{
+	local vector a, b;
+	local float i;
+	a = '1 0.5 -2';
+	b = '0.25 3 1';
+	for (i = 0; i < rounds; i = i + 1)
+	{
+		a = a * 0.5 + b;
+		b_x = b * a;
+		b = (b - a * 0.25) * (1 / (1 + vlen(b)));
+		if (a_y > 2 && !(b_z < 0))
+			a_z = i & 7 | 16;
+	}
+	return a + b;
+};
+
+float(float n) recurse_forever =
+{
+	return recurse_forever(n + 1) + 1;
+};
+
+void() loop_forever =
+{
+	local float i;
+	while (i != -1)
+		i = i + 1;
+};
+
+void(entity e) write_to_world =
+{
+	e.frame = 5;
+	e.origin = '1 2 3';
+};
+
+void(string command) GameCommand =
+{
+	local float zero;
+	if (command == "calculate")
+		print("CALCULATED ", ftos(fibonacci(15)), " ", vtos(turn_vectors(9)), "\n");
+	else if (command == "divide")
+		print("CALCULATED ", ftos(5 / zero), " ", ftos(-1 / zero), "\n");
+	else if (command == "world")
+		write_to_world(world);
+	else if (command == "recursion")
+		recurse_forever(0);
+	else if (command == "loop")
+		loop_forever();
+	else
+		print("CALCULATED nothing: ", command, "\n");
 };
