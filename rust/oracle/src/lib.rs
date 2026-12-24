@@ -1678,6 +1678,46 @@ pub mod snd_sdl {
     }
 }
 
+/// `r_sky.c`
+pub mod r_sky {
+    use super::*;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_SkyStartFrame();
+        pub fn c_R_SetSkyBox(sky: *const c_char) -> c_int;
+        pub fn c_R_Sky();
+        pub fn c_R_ResetSkyBox();
+        pub fn c_R_Sky_Init();
+        pub static mut c_skyrenderlater: c_int;
+        pub static mut c_skyrendermasked: c_int;
+        pub static mut c_skyscissor: [c_int; 4];
+        // The settings, as `cvar_t`.
+        pub static mut c_r_sky: u8;
+        pub static mut c_r_skyscroll1: u8;
+        pub static mut c_r_skyscroll2: u8;
+        pub static mut c_r_sky_scissor: u8;
+
+        /// The files with images, whose names have a line break before and after them, and a
+        /// number for what they look like.
+        pub fn oracle_set_images(names: *const c_char, seed: c_uint);
+        /// The scene: time, place of the viewer, how far one can see, where to draw it, how
+        /// many layers of clouds there are or -1 if there is no world, whether the brightness
+        /// of images is converted, and whether they are compressed.
+        pub fn oracle_set_sky(
+            time: f64,
+            viewer: *const Vec3,
+            farclip: f32,
+            viewport: *const [c_int; 4],
+            clouds: c_int,
+            srgb: bool,
+            compression: c_int,
+        );
+        /// Runs the command that was added last, with these words.
+        pub fn oracle_run_words(count: c_int, words: *const *const c_char);
+    }
+}
+
 /// `snd_mix.c`. Its functions, and what they work on, are the same for all threads.
 pub mod mixer {
     use super::*;

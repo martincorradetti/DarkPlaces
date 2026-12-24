@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sprites.c`, `snd_sdl.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mem.c`, `snd_mix.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `snd_sdl.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mem.c`, `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 47 migrated files |
-| rust | passed | no warnings, 139 unit tests |
+| lists | passed | 48 migrated files |
+| rust | passed | no warnings, 145 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 176 differential tests |
+| equivalence | passed | 180 differential tests |
 | runtime | passed | server identical: 1658 lines; client identical: 1739 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 157 benchmarks, over 10% slower: EntityStateQW_ReadPlayerUpdate +14.5%, COM_InitGameType +21.0%, AnglesFromVectors, 256 +22.1%, Matrix4x4_ToBonePose7s, 64 +47.7%, AnimateVertices_SSE, positions +17.9%, S_MixToBuffer, mono +15.7%, S_MixToBuffer, mono, 8 speakers +10.6%, S_MixToBuffer, no sounds, 16 bits +40.7%, S_MixToBuffer, no sounds, 8 speakers C +46.9%, S_MixToBuffer, no sounds, effects +14.4%, getsamplesfloat, 8 bits, 1000 +15.3%, getsamplesfloat, 16 bits, 1000 +18.1%, EntityFrame_WriteFrame +30.4%, EntityFrame4_WriteFrame and ack +11.6%, EntityFrameCSQC_WriteFrame +18.9%, SV_movestep +12.4%, SVBSP 200 queries +29.0%, u8_tolower, 31 characters +79.9%, World_EntitiesInBox, small, 64 +22.4%, World_EntitiesInBox, large, 64 +42.4% |
+| bench | passed | 161 benchmarks, over 10% slower: EntityStateQW_ReadPlayerUpdate +11.6%, COM_InitGameType +15.8%, InfoString_GetValue last key +15.8%, MSG_Write, 32 entities, Quake +15.1%, AnglesFromVectors, 256 +22.3%, Matrix4x4_ToBonePose7s, 64 +48.9%, AnimateVertices_SSE, positions +18.4%, AnimateVertices_SSE, with normals +10.4%, S_MixToBuffer, mono +15.9%, S_MixToBuffer, mono, 8 speakers +10.4%, S_MixToBuffer, no sounds, 16 bits +40.3%, S_MixToBuffer, no sounds, 8 speakers C +46.7%, S_MixToBuffer, no sounds, effects +13.7%, getsamplesfloat, 8 bits, 1000 +16.4%, getsamplesfloat, 16 bits, 1000 +17.8%, EntityFrame_WriteFrame +35.7%, EntityFrame4_WriteFrame and ack +14.8%, EntityFrameCSQC_WriteFrame +12.4%, SV_movestep +12.0%, SVBSP 200 queries +32.8%, u8_tolower, 31 characters +79.7%, World_EntitiesInBox, small, 64 +22.3%, World_EntitiesInBox, large, 64 +46.5% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -95,6 +95,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `r_explosion.c` | 4 | 3 | One shell that stays as it is, client only: correcting [bug 6](KNOWN_BUGS.md#6) on purpose changes the screenshot. Shells that grow, fade or touch walls later aren't reached |
 | `r_lightning.c` | 2 | 2 | Two beams that don't move, client only. A texture with slightly different random numbers changes the screenshot. Beams that move their texture, and a texture from a file, aren't reached |
 | `r_modules.c` | 3 | 2 | Start, a new map, a restart and the end, client only. Parts that don't start, aren't told about the map or stop in the wrong order make the test fail. Losing the graphics device isn't reached |
+| `r_sky.c` | 3 | 3 | Two boxes with images, with two ways to name their files, client only. Sides that are turned wrongly change the screenshots if they are in view. The top and the clouds of Quake's maps aren't reached; the demos have clouds |
 | `r_sprites.c` | 1 | 1 | A sprite of each kind, and a label at each edge of the screen, client only. Slightly wrong transparency or angles change the screenshots |
 | `wad.c` | 3 | 3 | The characters for text, a sprite, and a small Half-Life map with one texture of its own and two from an archive, client only. Wrong sizes, places or transparency change the screenshots |
 | `model_sprite.c` | 5 | 4 | Sprites of Quake, of Half-Life in three modes, an animated one with 32 bits and one of Quake 2, seen in a screenshot. Wrong transparency or edges change it |
@@ -108,7 +109,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 34 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 35 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -141,6 +142,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `r_explosion.c` | Shells clipped correctly where they start | No. The runtime test notices it |
 | `r_sprites.c` | Sprites with half of their opacity | No. The runtime test notices it |
 | `snd_sdl.c` | Only half of each block is mixed | No, the demos run without sound. The runtime test notices it |
+| `r_sky.c` | No clouds | Yes, in three of the playbacks and simulations, by the number of things drawn |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

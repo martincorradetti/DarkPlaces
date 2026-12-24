@@ -2008,6 +2008,7 @@ cvar_t gl_texturecompression;
 cvar_t gl_texturecompression_sprites;
 static skinframe_t skinframes[4]; // missing, made out of an image, and two that replace something
 static unsigned int replaced_images; // how many of 8
+static skinframe_t sky_images[8]; // for r_sky.c: the sides, and two layers of clouds
 
 void replaced_sprite_draw(entity_render_t *ent) __asm__("R_Model_Sprite_Draw"); // of the replacement
 
@@ -2039,6 +2040,8 @@ skinframe_t *R_SkinFrame_LoadInternalBGRA(const char *name, int textureflags, co
 	skinframes[1].hasalpha = false;
 	for (i = 0;i < width * height;i++)
 		skinframes[1].hasalpha |= skindata[i * 4 + 3] < 255;
+	if (!strncmp(name, "skyboxside", 10))
+		return &sky_images[name[10] - '0'];
 	return &skinframes[1];
 }
 
@@ -2550,6 +2553,84 @@ qbool oracle_entity_forgotten(void)
 	return !rsurface.entity;
 }
 
+// For r_sky.c.
+
+viddef_t vid;
+cvar_t gl_texturecompression_sky;
+static struct { char names[4096]; unsigned int seed; } sky;
+
+char *va(char *buf, size_t buflen, const char *format, ...)
+{
+	va_list args;
+
+	va_start(args, format);
+	vsnprintf(buf, buflen, format, args);
+	va_end(args);
+	return buf;
+}
+
+// The files with images, whose names have a line break before and after them, and a number for
+// what they look like.
+void oracle_set_images(const char *names, unsigned int seed)
+{
+	dp_strlcpy(sky.names, names, sizeof(sky.names));
+	sky.seed = seed;
+}
+
+// The scene and what is drawn of it. The world has 0 to 2 layers of clouds, or -1 if there is none.
+void oracle_set_sky(double time, const float *viewer, float farclip, const int *viewport, int clouds, qbool srgb, int compression)
+{
+	static model_t world;
+
+	r_refdef.scene.time = time;
+	VectorCopy(viewer, r_refdef.view.origin);
+	r_refdef.farclip = farclip;
+	r_refdef.view.viewport.x = viewport[0];
+	r_refdef.view.viewport.y = viewport[1];
+	r_refdef.view.viewport.width = viewport[2];
+	r_refdef.view.viewport.height = viewport[3];
+	world.brush.solidskyskinframe = clouds > 0 ? &sky_images[6] : NULL;
+	world.brush.alphaskyskinframe = clouds > 1 ? &sky_images[7] : NULL;
+	r_refdef.scene.worldmodel = clouds < 0 ? NULL : &world;
+	vid.sRGB3D = srgb;
+	gl_texturecompression_sky.integer = compression;
+}
+
+// Runs the command that was added last, with these words.
+void oracle_run_words(int count, const char **words)
+{
+	static cmd_state_t cmd;
+
+	cmd.argc = count;
+	memcpy(cmd.argv, words, count * sizeof(*words));
+	cmd.null_string = "";
+	added_command(&cmd);
+}
+
+unsigned char *loadimagepixelsbgra(const char *filename, qbool complain, qbool allowFixtrans, qbool convertsRGB, int *miplevel)
+{
+	char name[1100];
+	unsigned int hash = hash_bytes(filename, strlen(filename)) ^ sky.seed;
+	unsigned char *data;
+	int i;
+
+	Con_Printf("image %s, %i %i %i %i\n", filename, complain, allowFixtrans, convertsRGB, miplevel != NULL);
+	dpsnprintf(name, sizeof(name), "\n%s\n", filename);
+	if (!strstr(sky.names, name))
+		return NULL;
+	image_width = 1 + (hash >> 8 & 7);
+	image_height = 1 + (hash >> 12 & 7);
+	data = (unsigned char *)Mem_Alloc(tempmempool, image_width * image_height * 4);
+	for (i = 0;i < image_width * image_height * 4;i++)
+		data[i] = hash = hash * 1664525 + 1013904223 + (hash >> 16);
+	return data;
+}
+
+void R_SkinFrame_PurgeSkinFrame(skinframe_t *skinframe)
+{
+	Con_Printf("purge image %i\n", skinframe ? (int)(skinframe - sky_images) : -1);
+}
+
 void RSurf_ActiveCustomEntity(const matrix4x4_t *matrix, const matrix4x4_t *inversematrix, int entflags, double shadertime, float r, float g, float b, float a, int numvertices, const float *vertex3f, const float *texcoord2f, const float *normal3f, const float *svector3f, const float *tvector3f, const float *color4f, int numtriangles, const int *element3i, const unsigned short *element3s, qbool wantnormals, qbool wanttangents)
 {
 	float color[] = {r, g, b, a};
@@ -2558,11 +2639,12 @@ void RSurf_ActiveCustomEntity(const matrix4x4_t *matrix, const matrix4x4_t *inve
 	gallery.vertices = vertex3f;
 	if (gallery.quiet)
 		return;
-	print_floats("custom entity", color, 4);
-	Con_Printf("matrices %x %x, flags %x, time %a, %i vertices, %x %i %i %i %i, %i triangles, %x %x, %i %i\n",
-		hash_bytes(matrix, sizeof(*matrix)), hash_bytes(inversematrix, sizeof(*matrix)), entflags, shadertime,
-		numvertices, hash_bytes(texcoord2f, sizeof(float[2]) * numvertices), normal3f != NULL, svector3f != NULL, tvector3f != NULL, color4f != NULL,
-		numtriangles, hash_bytes(element3i, sizeof(int[3]) * numtriangles), hash_bytes(element3s, sizeof(unsigned short[3]) * numtriangles), wantnormals, wanttangents);
+	print_floats("matrix", matrix->m[0], 16);
+	print_floats("inverse", inversematrix->m[0], 16);
+	print_floats("color", color, 4);
+	Con_Printf("flags %x, time %a, %i %i %i %i, %i %i\n", entflags, shadertime, normal3f != NULL, svector3f != NULL, tvector3f != NULL, color4f != NULL, wantnormals, wanttangents);
+	// Sprites only have corners later.
+	Con_Printf("%i corners: %x %x, %i triangles: %x %x\n", numvertices, rsurface.rtlight ? 0 : hash_bytes(vertex3f, numvertices * sizeof(vec3_t)), hash_bytes(texcoord2f, numvertices * sizeof(float[2])), numtriangles, hash_bytes(element3i, numtriangles * sizeof(int[3])), hash_bytes(element3s, numtriangles * sizeof(unsigned short[3])));
 }
 
 static int picture_number(const texture_t *texture)
@@ -2708,4 +2790,20 @@ void SDL_UnlockAudioDevice(SDL_AudioDeviceID dev)
 void SDL_CloseAudioDevice(SDL_AudioDeviceID dev)
 {
 	Con_Printf("close %u, buffer %i\n", dev, snd_renderbuffer != NULL);
+}
+
+void R_DrawCustomSurface(skinframe_t *skinframe, const matrix4x4_t *texmatrix, int materialflags, int firstvertex, int numvertices, int firsttriangle, int numtriangles, qbool writedepth, qbool prepass, qbool ui)
+{
+	Con_Printf("draw image %i, %x, %i %i, %i %i, %i %i %i\n", skinframe ? (int)(skinframe - sky_images) : -1, materialflags, firstvertex, numvertices, firsttriangle, numtriangles, writedepth, prepass, ui);
+	print_floats("moved", texmatrix->m[0], 16);
+}
+
+void GL_Scissor(int x, int y, int width, int height)
+{
+	Con_Printf("scissor %i %i %i %i\n", x, y, width, height);
+}
+
+void GL_ScissorTest(int state)
+{
+	Con_Printf("scissor test %i\n", state);
 }

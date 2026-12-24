@@ -1,7 +1,7 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // com_game.c for how the engine is built, model_sprite.c for whether it is a server, and
-// r_explosion.c, r_lightning.c and r_sprites.c for the scene.
+// r_explosion.c, r_lightning.c, r_sky.c and r_sprites.c for the scene.
 
 #include "quakedef.h"
 
@@ -137,6 +137,23 @@ spriteview_t Bridge_SpriteView(void);
 spriteentity_t Bridge_SpriteEntity(const entity_render_t *ent);
 const rtlight_t *Bridge_CurrentLight(void);
 void Bridge_ForgetEntity(void);
+
+// What the renderer knows about the sky. Described again in r_sky.rs.
+typedef struct skyview_s
+{
+	double time;
+	skinframe_t *solid;
+	skinframe_t *alpha;
+	vec3_t viewer;
+	float farclip;
+	int viewport[4];
+	qbool srgb;
+}
+skyview_t;
+
+skyview_t Bridge_Sky(void);
+int Bridge_ArgumentCount(cmd_state_t *cmd);
+const char *Bridge_Argument(cmd_state_t *cmd, int arg);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -299,4 +316,30 @@ const rtlight_t *Bridge_CurrentLight(void)
 void Bridge_ForgetEntity(void)
 {
 	rsurface.entity = NULL;
+}
+
+// Also says whether images are converted to linear brightness.
+skyview_t Bridge_Sky(void)
+{
+	const model_t *world = r_refdef.scene.worldmodel;
+	const r_viewport_t *viewport = &r_refdef.view.viewport;
+	skyview_t view =
+	{
+		r_refdef.scene.time, world ? world->brush.solidskyskinframe : NULL, world ? world->brush.alphaskyskinframe : NULL,
+		{r_refdef.view.origin[0], r_refdef.view.origin[1], r_refdef.view.origin[2]}, r_refdef.farclip,
+		{viewport->x, viewport->y, viewport->width, viewport->height}, vid.sRGB3D,
+	};
+
+	return view;
+}
+
+// The words of a command. The first one is its name, and those that don't exist are empty.
+int Bridge_ArgumentCount(cmd_state_t *cmd)
+{
+	return Cmd_Argc(cmd);
+}
+
+const char *Bridge_Argument(cmd_state_t *cmd, int arg)
+{
+	return Cmd_Argv(cmd, arg);
 }

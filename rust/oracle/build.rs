@@ -444,6 +444,23 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     ("r_sprites.c", &["R_Model_Sprite_Draw"]),
+    (
+        "r_sky.c",
+        &[
+            "r_sky",
+            "r_skyscroll1",
+            "r_skyscroll2",
+            "r_sky_scissor",
+            "skyrenderlater",
+            "skyrendermasked",
+            "skyscissor",
+            "R_SkyStartFrame",
+            "R_SetSkyBox",
+            "R_Sky",
+            "R_ResetSkyBox",
+            "R_Sky_Init",
+        ],
+    ),
     ("snd_mem.c", &["Snd_CreateRingBuffer", "S_LoadSound"]),
     ("snd_mix.c", &["S_SetUnderwaterIntensity", "S_MixToBuffer"]),
     (
@@ -571,6 +588,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("model_brush.c", "void Collision_ClipTrace_Point(", "\n}\n"),
     ("image.c", "qbool LoadPCX_PaletteOnly(", "\n}\n"),
     ("image.c", "void Image_Copy8bitBGRA(", "\n}\n"),
+    ("image.c", "void Image_CopyMux(", "\n}\n"),
     (
         "model_shared.c",
         "texture_shaderpass_t *Mod_CreateShaderPass(",

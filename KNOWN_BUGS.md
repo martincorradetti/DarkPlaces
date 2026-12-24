@@ -72,6 +72,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [89](#89) | Sound with a thread | `snd_main.c` | A block can be silent | By reading | Not migrated |
 | [90](#90) | Sound with 32 bits | `snd_sdl.c` | Noise on big-endian computers | By reading | Same as C |
 | [91](#91) | `snd_restart` | `snd_sdl.c` | The audio library is never closed | By reading | Same as C |
+| [92](#92) | Skies with images that aren't square | `r_sky.c` | Garbled | By reading | Same as C |
+| [93](#93) | `loadsky` with a wrong name | `r_sky.c` | It says that the sky is set | By reading | Same as C |
 
 ## 1
 
@@ -636,6 +638,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `snd_sdl.c`. `SndSys_Init` calls `SDL_InitSubSystem` each time, but neither `SndSys_Shutdown` nor a failure to open the device calls `SDL_QuitSubSystem`.
 - **Reproduce:** `snd_restart`. No effect is known, except that SDL counts one more user each time.
 - **Solution:** call `SDL_QuitSubSystem(SDL_INIT_AUDIO)` in both places.
+- **In Rust:** the same as in C.
+
+## 92
+
+**Skies with images that aren't square are garbled**
+
+- **Location:** `r_sky.c`, `R_LoadSkyBox`. For the names `rt`, `lf`, `up` and `dn`, rows and columns are swapped, but the texture still gets the width and height of the file.
+- **Reproduce:** a sky with such names, and images of 64x32. Not tried.
+- **Solution:** swap width and height if `flipdiagonal` is set.
+- **In Rust:** the same as in C.
+
+## 93
+
+**A sky that doesn't exist counts as set the second time**
+
+- **Location:** `r_sky.c`, `R_SetSkyBox`. It keeps the name even if no file was found, and returns true for the same name. Names over 127 characters are cut off before they are compared, so they are loaded again each time.
+- **Reproduce:** `loadsky missing` twice. First it fails, then it says that the sky is set.
+- **Solution:** forget the name after a failure.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

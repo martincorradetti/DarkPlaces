@@ -7,7 +7,7 @@ The map is a Quake 3 BSP made of brushes with random slanted planes and one
 curved surface, so loading it exercises the polygon clipper and the curve code.
 Two lights with shadows exercise the shadow volume tree in the client, an
 explosion and a reflecting surface the noise functions. Lightning strikes between some
-places. A worm with four bones
+places. The sky is where the ceiling would be. A worm with four bones
 exercises the skeletal animation. Boards and sprites show each colour of a palette,
 some in the colours of a player. There are sprites of each game. Others are turned in
 all ways, and some are labels that are out of view. Archives in two formats have more pictures, for a
@@ -115,17 +115,21 @@ def pack_vertex(point, normal):
     return struct.pack("<3f2f2f3f4B", *point, point[0] / 64 + point[2] / 64, point[1] / 64, 0, 0, *normal, *colour, 255)
 
 
+CEILING = 5, 5  # the brush and its side that show the sky
+
+
 def build_surfaces(brushes):
     """The vertex, triangle and face lumps: every brush side, and a curved sheet. Also
     the space that each face takes."""
     vertices, triangles, faces, bounds = [], [], [], []
-    for brush in brushes:
+    for number, brush in enumerate(brushes):
         for index, plane in enumerate(brush):
             points = brush_face(brush, index)
             if len(points) < 3:
                 continue
             fan = [corner for i in range(2, len(points)) for corner in (0, i - 1, i)]
-            faces.append(struct.pack("<12i14i", 0, -1, 1, len(vertices), len(points), len(triangles), len(fan),
+            texture = 2 if (number, index) == CEILING else 0
+            faces.append(struct.pack("<12i14i", texture, -1, 1, len(vertices), len(points), len(triangles), len(fan),
                                      -1, 0, 0, 0, 0, *[0] * 14))
             vertices += [pack_vertex(point, plane[:3]) for point in points]
             triangles += fan
@@ -184,7 +188,7 @@ def build_map(flooded=False):
     planes, sides, brush_lump = b"", b"", b""
     nplanes = 0
     for index, brush in enumerate(brushes):
-        brush_lump += struct.pack("<3i", nplanes, len(brush), 2 if index == 6 and flooded else 0)
+        brush_lump += struct.pack("<3i", nplanes, len(brush), 3 if index == 6 and flooded else 0)
         for plane in brush:
             planes += struct.pack("<4f", *plane)
             sides += struct.pack("<2i", nplanes, 0)
@@ -211,6 +215,7 @@ def build_map(flooded=False):
         b'{\n"classname" "worldspawn"\n}\n\0',
         struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
         + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1)
+        + struct.pack("<64s2i", b"textures/smoke/sky", 0, 1)
         + (struct.pack("<64s2i", b"textures/smoke/water", 0, 32) if flooded else b""),  # CONTENTS_WATER
         planes,
         b"".join(struct.pack("<9i", *node, *lo, *hi) for node in nodes),
@@ -366,6 +371,17 @@ def build_quake2_sprite():
 def build_wal():
     """A Quake 2 texture with all colours, which replaces the picture of a sprite."""
     return struct.pack("<32s6I32s3I", b"smoke", 16, 16, 100, 0, 0, 0, b"", 0, 0, 0) + EACH_COLOUR
+
+
+def write_skies(game):
+    """Two boxes with an image for each side. Their files are named in different ways."""
+    rng = random.Random(6)
+    skies = {"gfx/env/dusk_%s": ("rt", "lf", "bk", "ft", "up", "dn"), "dawn_%s": ("px", "nx", "py", "ny", "pz", "nz")}
+    (game / "gfx" / "env").mkdir()
+    for name, sides in skies.items():
+        for side in sides:
+            header = struct.pack("<3B9x2H2B", 0, 0, 2, 16, 16, 24, 0)
+            (game / (name % side + ".tga")).write_bytes(header + rng.randbytes(16 * 16 * 3))
 
 
 def build_wad(version, entries):
@@ -1042,6 +1058,7 @@ def write_data(root):
     (game / "progs").mkdir()
     (game / "progs" / "worm.iqm").write_bytes(build_model())
     write_images(game)
+    write_skies(game)
     # Larger lights would need more nodes than the engine first allocates. It then
     # tries again without any occluders, because of a bug in gl_rsurf.c.
     # x y z radius red green blue style
@@ -1051,7 +1068,8 @@ def write_data(root):
     (game / "scripts").mkdir()
     (game / "scripts" / "smoke.shader").write_text(
         "textures/smoke/curve\n{\n\tdeformVertexes normal 0.8 0\n"
-        "\t{\n\t\tmap textures/smoke/curve\n\t\ttcGen environment\n\t}\n}\n")
+        "\t{\n\t\tmap textures/smoke/curve\n\t\ttcGen environment\n\t}\n}\n"
+        "textures/smoke/sky\n{\n\tsurfaceparm sky\n\tskyparms dusk - -\n}\n")
     (game / "quake.rc").write_text("stuffcmds\n")
     for source, program in ("smoke.qc", "progs"), ("client.qc", "client"):
         shutil.copy(HERE / source, root / source)

@@ -129,6 +129,8 @@ pub mod r_explosion;
 pub mod r_lightning;
 #[cfg(feature = "r_modules")]
 pub mod r_modules;
+#[cfg(feature = "r_sky")]
+pub mod r_sky;
 #[cfg(feature = "r_sprites")]
 pub mod r_sprites;
 #[cfg(any(

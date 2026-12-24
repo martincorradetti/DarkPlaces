@@ -848,7 +848,7 @@ void() PlayerPostThink =
 	if (shot == 10)
 		localcmd("screenshot smoke.tga\n");
 	if (shot == 12)
-		localcmd("r_skeletal_use_sse 0; r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
+		localcmd("loadsky dawn; r_skeletal_use_sse 0; r_shadow_realtime_world_compileportalculling 1; r_editlights_reload\n");
 	if (shot == 24)
 		localcmd("screenshot portals.tga\n");
 	if (shot == 36)
