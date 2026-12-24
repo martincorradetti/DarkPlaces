@@ -3190,6 +3190,7 @@ int S_StartSound(int entnum, int entchannel, sfx_t *sfx, vec3_t origin, float fv
 
 typedef int (*threadfunction_t)(void *);
 
+static _Thread_local const char *thread_name;
 static struct { void *(*start)(threadfunction_t, void *); int (*wait)(void *); int locks; } threads;
 
 void oracle_set_threads(void *(*start)(threadfunction_t, void *), int (*wait)(void *))
@@ -3209,28 +3210,60 @@ size_t oracle_task_size(void)
 	return sizeof(taskqueue_task_t);
 }
 
-void _Thread_AtomicLock(Thread_SpinLock *lock, const char *filename, int fileline)
+// The parts of SDL for this and for thread_sdl.c. lib.rs has mutexes and condition variables.
+
+SDL_bool SDL_AtomicTryLock(SDL_SpinLock *lock)
 {
-	while (__atomic_exchange_n(lock, 1, __ATOMIC_ACQUIRE))
-		;
+	if (__atomic_exchange_n(lock, 1, __ATOMIC_ACQUIRE))
+		return SDL_FALSE;
 	threads.locks++; // only the thread with the lock does this
+	return SDL_TRUE;
 }
 
-void _Thread_AtomicUnlock(Thread_SpinLock *lock, const char *filename, int fileline)
+void SDL_AtomicLock(SDL_SpinLock *lock)
+{
+	while (!SDL_AtomicTryLock(lock))
+		;
+}
+
+void SDL_AtomicUnlock(SDL_SpinLock *lock)
 {
 	threads.locks--;
 	__atomic_store_n(lock, 0, __ATOMIC_RELEASE);
 }
 
-void *_Thread_CreateThread(threadfunction_t function, void *data, const char *filename, int fileline)
+int SDL_AtomicGet(SDL_atomic_t *a)
 {
+	return __atomic_load_n(&a->value, __ATOMIC_SEQ_CST);
+}
+
+int SDL_AtomicSet(SDL_atomic_t *a, int v)
+{
+	return __atomic_exchange_n(&a->value, v, __ATOMIC_SEQ_CST);
+}
+
+int SDL_AtomicAdd(SDL_atomic_t *a, int v)
+{
+	return __atomic_fetch_add(&a->value, v, __ATOMIC_SEQ_CST);
+}
+
+SDL_Thread *SDL_CreateThread(SDL_ThreadFunction function, const char *name, void *data)
+{
+	thread_name = name;
 	return threads.start(function, data);
 }
 
-int _Thread_WaitThread(void *thread, int result, const char *filename, int fileline)
+// The name of the last thread.
+const char *oracle_thread_name(void)
 {
-	Con_Printf("wait, or %i\n", result);
-	return threads.wait(thread);
+	return thread_name;
+}
+
+void SDL_WaitThread(SDL_Thread *thread, int *status)
+{
+	Con_Printf("wait, or %i\n", *status);
+	if (thread)
+		*status = threads.wait(thread);
 }
 
 double Sys_Sleep(double time)

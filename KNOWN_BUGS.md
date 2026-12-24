@@ -108,6 +108,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [147](#147) | A full disk while recording Ogg | `cap_ogg.c` | Not noticed | Reproduced in a test | Same as C |
 | [152](#152) | Music modules skip | `snd_xmp.c` | Clicks, a few times per second | Reproduced in a test | Same as C |
 | [153](#153) | Modules that can't start | `snd_xmp.c` | Uses more and more memory | Reproduced in a test | Corrected |
+| [154](#154) | Barriers | `thread_sdl.c` | Threads can wait forever | By reading | Same as C |
+| [155](#155) | Barriers | `thread_sdl.c` | Their memory isn't freed | By reading | Same as C |
 
 ## 1
 
@@ -997,6 +999,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** only seen with a made-up library. No file is known for which the real one does this.
 - **Solution:** free the player with `xmp_end_player`, `xmp_release_module` and `xmp_free_context`.
 - **In Rust:** the player is freed.
+
+## 154
+
+**Threads can wait forever if a barrier is used again at once**
+
+- **Location:** `thread_sdl.c`, `_Thread_WaitBarrier`. A thread goes on when it finds `called` to be 0. If another one that was already released waits at the same barrier again before that, `called` isn't 0 any more, and the first thread waits again. `thread_pthread.c` and `thread_win.c` have the same code.
+- **Reproduce:** needs unlucky timing. Nothing in the engine uses barriers.
+- **Solution:** count the rounds, and wait until the round changes.
+- **In Rust:** the same as in C.
+
+## 155
+
+**The memory of a barrier isn't freed**
+
+- **Location:** `thread_sdl.c`, `_Thread_DestroyBarrier`, which frees the mutex and the condition variable, but not the barrier itself.
+- **Reproduce:** destroy a barrier. Nothing in the engine uses them.
+- **Solution:** call `Z_Free(b)` at the end.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

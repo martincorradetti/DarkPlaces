@@ -2068,6 +2068,253 @@ pub mod r_stats {
     }
 }
 
+/// `thread_sdl.c`, and mutexes and condition variables that take the place of SDL's.
+#[allow(non_snake_case)]
+pub mod thread_sdl {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::sync::{Condvar, Mutex};
+    use std::thread::{self, ThreadId};
+
+    type Name = *const c_char;
+    type Pointer = *mut c_void;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Thread_Init() -> c_int;
+        pub fn c_Thread_Shutdown();
+        pub fn c_Thread_HasThreads() -> bool;
+        pub fn c__Thread_CreateMutex(file: Name, line: c_int) -> Pointer;
+        pub fn c__Thread_DestroyMutex(mutex: Pointer, file: Name, line: c_int);
+        pub fn c__Thread_LockMutex(mutex: Pointer, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_UnlockMutex(mutex: Pointer, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_CreateCond(file: Name, line: c_int) -> Pointer;
+        pub fn c__Thread_DestroyCond(cond: Pointer, file: Name, line: c_int);
+        pub fn c__Thread_CondSignal(cond: Pointer, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_CondBroadcast(cond: Pointer, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_CondWait(cond: Pointer, mutex: Pointer, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_CreateThread(
+            work: super::taskqueue::Work,
+            data: Pointer,
+            file: Name,
+            line: c_int,
+        ) -> Pointer;
+        pub fn c__Thread_WaitThread(
+            thread: Pointer,
+            result: c_int,
+            file: Name,
+            line: c_int,
+        ) -> c_int;
+        pub fn c__Thread_CreateBarrier(count: c_uint, file: Name, line: c_int) -> Pointer;
+        pub fn c__Thread_DestroyBarrier(barrier: Pointer, file: Name, line: c_int);
+        pub fn c__Thread_WaitBarrier(barrier: Pointer, file: Name, line: c_int);
+        pub fn c__Thread_AtomicGet(a: *mut c_int, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_AtomicSet(a: *mut c_int, v: c_int, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_AtomicAdd(a: *mut c_int, v: c_int, file: Name, line: c_int) -> c_int;
+        pub fn c__Thread_AtomicIncRef(a: *mut c_int, file: Name, line: c_int);
+        pub fn c__Thread_AtomicDecRef(a: *mut c_int, file: Name, line: c_int) -> bool;
+        pub fn c__Thread_AtomicTryLock(lock: *mut c_int, file: Name, line: c_int) -> bool;
+        pub fn c__Thread_AtomicLock(lock: *mut c_int, file: Name, line: c_int);
+        pub fn c__Thread_AtomicUnlock(lock: *mut c_int, file: Name, line: c_int);
+
+        /// The name of the last thread that this one has started.
+        pub fn oracle_thread_name() -> Name;
+    }
+
+    thread_local! {
+        /// What this thread did with mutexes and condition variables: the function and the
+        /// number of the object, or 0 for none.
+        static CALLS: RefCell<Vec<(&'static str, usize)>> = const { RefCell::new(Vec::new()) };
+        static MADE: Cell<usize> = const { Cell::new(0) };
+        static BROKEN: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// What this thread did since the last time. The numbers start again from 1.
+    pub fn take_calls() -> Vec<(&'static str, usize)> {
+        MADE.set(0);
+        CALLS.take()
+    }
+
+    /// Whether this thread can't make mutexes and condition variables.
+    pub fn set_broken(broken: bool) {
+        BROKEN.set(broken);
+    }
+
+    /// Whether the next thread that waits goes on although nobody has woken it. Changes each
+    /// time.
+    static EARLY: AtomicBool = AtomicBool::new(false);
+
+    /// A mutex or a condition variable.
+    struct Object {
+        number: usize,
+        state: Mutex<State>,
+        changed: Condvar,
+    }
+
+    #[derive(Default)]
+    struct State {
+        /// For a mutex: which thread has it, and how often.
+        owner: Option<(ThreadId, u32)>,
+        /// For a condition variable: how many threads wait, and how many of them may go on.
+        waiting: u32,
+        woken: u32,
+    }
+
+    fn create(call: &'static str) -> *mut Object {
+        if BROKEN.get() {
+            CALLS.with_borrow_mut(|calls| calls.push((call, 0)));
+            return std::ptr::null_mut();
+        }
+        MADE.set(MADE.get() + 1);
+        CALLS.with_borrow_mut(|calls| calls.push((call, MADE.get())));
+        Box::into_raw(Box::new(Object {
+            number: MADE.get(),
+            state: Mutex::default(),
+            changed: Condvar::new(),
+        }))
+    }
+
+    /// Notes the call, and returns the object if there is one.
+    unsafe fn note<'a>(call: &'static str, object: *mut Object) -> Option<&'a Object> {
+        // SAFETY: null or from `create`, and not destroyed yet.
+        let object = unsafe { object.as_ref() };
+        let number = object.map_or(0, |object| object.number);
+        CALLS.with_borrow_mut(|calls| calls.push((call, number)));
+        object
+    }
+
+    impl Object {
+        /// Waits for a mutex, and takes it so many times.
+        fn lock(&self, times: u32) {
+            let me = thread::current().id();
+            let is_taken = |state: &mut State| state.owner.is_some_and(|(owner, _)| owner != me);
+            let state = self.state.lock().unwrap();
+            let mut state = self.changed.wait_while(state, is_taken).unwrap();
+            let before = state.owner.map_or(0, |(_, count)| count);
+            state.owner = Some((me, before + times));
+        }
+
+        /// Gives a mutex back. Returns false if this thread doesn't have it.
+        fn unlock(&self) -> bool {
+            let me = thread::current().id();
+            let mut state = self.state.lock().unwrap();
+            match state.owner {
+                Some((owner, count)) if owner == me => {
+                    state.owner = (count > 1).then_some((me, count - 1));
+                    self.changed.notify_one();
+                    true
+                }
+                _ => false,
+            }
+        }
+
+        /// Lets that many of the waiting threads go on.
+        fn wake(&self, most: u32) {
+            let mut state = self.state.lock().unwrap();
+            state.woken = state.waiting.min(state.woken.saturating_add(most));
+            self.changed.notify_all();
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn SDL_CreateMutex() -> *mut Object {
+        create("create mutex")
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn SDL_CreateCond() -> *mut Object {
+        create("create cond")
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_DestroyMutex(mutex: *mut Object) {
+        // SAFETY: null or from `create`, and nothing uses it any more.
+        unsafe {
+            if note("destroy mutex", mutex).is_some() {
+                drop(Box::from_raw(mutex));
+            }
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_DestroyCond(cond: *mut Object) {
+        // SAFETY: as above.
+        unsafe {
+            if note("destroy cond", cond).is_some() {
+                drop(Box::from_raw(cond));
+            }
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_LockMutex(mutex: *mut Object) -> c_int {
+        // SAFETY: null or from `create`, here and below.
+        let Some(mutex) = (unsafe { note("lock", mutex) }) else {
+            return -1;
+        };
+        mutex.lock(1);
+        0
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_UnlockMutex(mutex: *mut Object) -> c_int {
+        // SAFETY: as above.
+        match unsafe { note("unlock", mutex) } {
+            Some(mutex) if mutex.unlock() => 0,
+            _ => -1,
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_CondSignal(cond: *mut Object) -> c_int {
+        // SAFETY: as above.
+        let Some(cond) = (unsafe { note("signal", cond) }) else {
+            return -1;
+        };
+        cond.wake(1);
+        0
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_CondBroadcast(cond: *mut Object) -> c_int {
+        // SAFETY: as above.
+        let Some(cond) = (unsafe { note("broadcast", cond) }) else {
+            return -1;
+        };
+        cond.wake(u32::MAX);
+        0
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn SDL_CondWait(cond: *mut Object, mutex: *mut Object) -> c_int {
+        // SAFETY: as above.
+        let (cond, mutex) = unsafe { (note("wait", cond), note("with", mutex)) };
+        let (Some(cond), Some(mutex)) = (cond, mutex) else {
+            return -1;
+        };
+        if EARLY.fetch_not(Relaxed) {
+            // As a real one can do it.
+            let worked = mutex.unlock();
+            thread::yield_now();
+            mutex.lock(1);
+            return if worked { 0 } else { -1 };
+        }
+        // Nobody can wake this one before it waits.
+        let mut state = cond.state.lock().unwrap();
+        if !mutex.unlock() {
+            return -1;
+        }
+        state.waiting += 1;
+        let mut state = (cond.changed.wait_while(state, |state| state.woken == 0)).unwrap();
+        state.waiting -= 1;
+        state.woken -= 1;
+        drop(state);
+        mutex.lock(1);
+        0
+    }
+}
+
 /// `taskqueue.c`
 pub mod taskqueue {
     use super::*;

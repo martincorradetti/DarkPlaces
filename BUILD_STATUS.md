@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cd_shared.c`, `cl_collision.c`, `cl_demo.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `cap_ogg.c`, `snd_mem.c`, `snd_mix.c`, `snd_ogg.c`, `snd_sdl.c`, `snd_wav.c`, `snd_xmp.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cd_shared.c`, `cl_collision.c`, `cl_demo.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `cap_ogg.c`, `snd_mem.c`, `snd_mix.c`, `snd_ogg.c`, `snd_sdl.c`, `snd_wav.c`, `snd_xmp.c`, `thread_sdl.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 60 migrated files |
+| lists | passed | 61 migrated files |
 | rust | passed | no warnings, 196 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 239 differential tests |
+| equivalence | passed | 240 differential tests |
 | runtime | passed | server identical: 1658 lines, and 5 saved games; client identical: 2074 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 197 benchmarks, over 10% slower: AVI, 1000 sounds +16.7%, CDAudio_Update +23.4%, CL_Cache_TraceLineSurfaces, 64 +25.2%, TraceLineBrush +18.7%, CRC_Block_CaseInsensitive 16 B +10.1%, COM_InitGameType +19.0%, InfoString_GetValue last key +11.6%, MSG_Write, 32 entities, Quake +11.7%, Matrix4x4_ToBonePose7s, 64 +17.8%, R_MeshQueue scene 2000 +23.7%, AnimateVertices_SSE, positions +15.7%, Palette_Init +27.4%, PHYS_NudgeOutOfSolid, free +11.7%, PHYS_NudgeOutOfSolid, stuck +37.1%, Protocol_WriteStatsReliable +12.6%, R_Modules_DeviceLost +12.4%, R_TimeReport_EndFrame (text) +24.2%, S_MixToBuffer, mono, 8 speakers +14.8%, S_MixToBuffer, no sounds, 16 bits +40.7%, S_MixToBuffer, no sounds, 8 speakers C +39.6%, S_MixToBuffer, no sounds, effects +14.4%, getsamplesfloat, Ogg, 1000 +21.6%, getsamplesfloat, 8 bits, 1000 +47.5%, getsamplesfloat, 16 bits, 1000 +14.8%, EntityFrame_WriteFrame +29.5%, SVBSP 200 queries +29.3%, u8_strlen, ASCII +10.4%, u8_tolower, 31 characters +118.5% |
+| bench | passed | 200 benchmarks, over 10% slower: AVI, 1000 sounds +15.8%, CL_Cache_TraceLineSurfaces, 64 +12.4%, EntityStateQW_ReadPlayerUpdate +11.7%, CRC_Block_CaseInsensitive 16 B +10.5%, COM_InitGameType +23.1%, InfoString_GetValue last key +11.4%, MSG_Write, 32 entities, Quake +15.5%, AnglesFromVectors, 256 +22.7%, Matrix4x4_ToBonePose7s, 64 +46.8%, AnimateVertices_SSE, positions +22.9%, AnimateVertices_SSE, with normals +10.9%, Protocol_WriteStatsReliable +13.0%, S_MixToBuffer, mono +17.6%, S_MixToBuffer, stereo +12.4%, S_MixToBuffer, mono, 8 speakers +20.3%, S_MixToBuffer, no sounds, 16 bits +44.2%, S_MixToBuffer, no sounds, 32 bits +31.1%, S_MixToBuffer, no sounds, 8 speakers C +65.5%, S_MixToBuffer, no sounds, effects +11.7%, getsamplesfloat, Ogg, 1000 +19.2%, 1024 frames, around the end +17.4%, getsamplesfloat, 8 bits, 1000 +11.9%, getsamplesfloat, 16 bits, 1000 +14.7%, EntityFrame_WriteFrame +26.1%, SV_WriteEntitiesToClient no entities C +17.4%, EntityFrame4_WriteFrame and ack +10.2%, SV_movestep +10.5%, SVBSP 200 queries +15.5%, u8_tolower, 31 characters +127.9%, World_EntitiesInBox, large, 64 +10.4% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -99,13 +99,14 @@ Written by `rust/tools/verify.py --write-status`.
 | `r_sprites.c` | 1 | 1 | A sprite of each kind, and a label at each edge of the screen, client only. Slightly wrong transparency or angles change the screenshots |
 | `r_stats.c` | 5 | 3 | The graph, client only. Lines with swapped ends change the screenshots. The text of `r_speeds` isn't compared, because it has times |
 | `dpvsimpledecode.c` | 5 | 8 | A video with sound, client only. Not noticing its end makes the test fail. Its picture isn't compared, because the engine never shows it ([bug 103](KNOWN_BUGS.md#103)) |
-| `taskqueue.c` | 6 | 2 | Light that bounces off walls, client only: tasks in each frame, without other threads. Ignoring the order of tasks makes the test fail. Threads aren't reached |
+| `taskqueue.c` | 6 | 2 | Light that bounces off walls, client only: tasks in each frame, with four other threads. Ignoring the order of tasks makes the test fail |
 | `sv_save.c` | 2 | 4 | The server and the client load a game, save it, load that and save it again. They also load files from Quake, with Windows line ends, of another version, cut off, and with a missing map. The saved files and messages are compared. Entities that aren't put into the world, or texts in the wrong place, make the test fail |
 | `cap_avi.c` | 9 | 9 | A whole recorded video with 24 pictures of an odd size and sound, client only. Wrong colors, padding or flags in the index make the test fail. Videos with several parts, without sound, on a full disk or to a pipe aren't reached |
 | `cl_collision.c` | 7 | 6 | 40 entities of the client's program and 300 traces between them. A wrong margin for missiles makes the test fail. Hits on other players and on moving parts of the map aren't reached |
 | `sv_demo.c` | 2 | 2 | A demo that the server records for a player, with `sv_autodemo_perclient 2`, and that the client then plays, client only. A wrong size makes the test fail |
 | `cl_demo.c` | 4 | 3 | Records a demo, plays, pauses and repeats it, and measures its speed with a fixed time for each frame, client only. A picture is compared, too. Old view angles make the test fail |
 | `snd_ogg.c` | 5 | 4 | Two Ogg files, one that is repeated and one that is streamed, client only. Clearing the wrong part at the end makes the test fail. Without libvorbisfile, it only says that this is missing |
+| `thread_sdl.c` | 1 | 3 | Four threads that calculate light, and the locks of the engine, client only. If a lock isn't given back, the test doesn't end. Nothing in the engine uses condition variables, barriers and shared numbers |
 | `snd_xmp.c` | 5 | 2 | A small module in stereo, played twice at the same time and recorded in a video, client only. Rendering it without the smooth interpolation makes the test fail. Without libxmp, it only says that this is missing |
 | `cap_ogg.c` | 5 | 3 | A short video with pictures of an odd size and sound for four speakers, client only. The random numbers of its two streams and the checksums aren't compared. If the end of the pictures isn't marked, the test fails. Without libtheora and libvorbisenc, the engine writes an AVI file instead |
 | `cd_shared.c` | 1 | 2 | Music from a list of two tracks, then a single one that starts in the middle, with pauses and other volumes, client only. Starting at the beginning instead makes the test fail. Maps that start music aren't reached |
@@ -121,7 +122,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 47 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 48 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -165,6 +166,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `cl_demo.c` | The view angles of the message before | Yes, in four of five playbacks. The runtime test notices it, too |
 | `snd_ogg.c` | No Ogg files are loaded | No, the demos run without sound. The runtime test notices it |
 | `cd_shared.c` | Music always starts at the beginning | No, the demos run without sound. The runtime test notices it |
+| `thread_sdl.c` | A lock isn't given back | Yes, the client hangs. So does the runtime test |
 | `snd_xmp.c` | No smooth interpolation | No, the demos run without sound. The runtime test notices it |
 | `cap_ogg.c` | The end of the pictures isn't marked | No, the demos don't record videos. The runtime test notices it |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |

@@ -1,5 +1,5 @@
 // Opening an audio device for snd_sdl.rs, so that it doesn't have to describe the structures
-// of SDL. See bridge.c.
+// of SDL, and starting threads for thread_sdl.rs. See bridge.c.
 
 #include <SDL.h>
 
@@ -15,6 +15,7 @@ audiospec_t;
 int Bridge_InitAudio(void);
 int Bridge_AudioFormat(int width);
 int Bridge_OpenAudioDevice(const audiospec_t *wanted, SDL_AudioCallback callback, audiospec_t *obtained);
+void *Bridge_CreateThread(SDL_ThreadFunction work, const char *name, void *data);
 
 // Returns 0 if it worked.
 int Bridge_InitAudio(void)
@@ -50,4 +51,11 @@ int Bridge_OpenAudioDevice(const audiospec_t *wanted, SDL_AudioCallback callback
 		obtained->samples = obtainspec.samples;
 	}
 	return device;
+}
+
+// This is a macro on Windows, which adds functions of the C library. Returns NULL if it
+// didn't work.
+void *Bridge_CreateThread(SDL_ThreadFunction work, const char *name, void *data)
+{
+	return SDL_CreateThread(work, name, data);
 }

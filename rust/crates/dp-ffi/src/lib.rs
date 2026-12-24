@@ -220,6 +220,8 @@ pub mod sv_save;
 pub mod svbsp;
 #[cfg(feature = "taskqueue")]
 pub mod taskqueue;
+#[cfg(feature = "thread_sdl")]
+pub mod thread_sdl;
 #[cfg(feature = "utf8lib")]
 pub mod utf8lib;
 #[cfg(any(feature = "cap_ogg", feature = "snd_ogg"))]

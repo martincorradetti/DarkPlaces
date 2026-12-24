@@ -1100,7 +1100,9 @@ def run(binary, gamedir, client):
     elif client != "thread":
         command += ["+map", "flooded" if client in ("sound", "module") else "smoke"]
     if client is True:
-        command += ["+r_restart"]  # makes the textures again, now that the random sequence is known
+        # Makes the textures again, now that the random sequence is known. Light that bounces is
+        # calculated by other threads.
+        command += ["+r_restart", "+taskqueue_minthreads", "4"]
     # Only for "thread": the audio library calls the mixer and writes what it gets to a
     # file, faster than it would be played.
     environment = {**os.environ, "SDL_AUDIODRIVER": "disk", "SDL_DISKAUDIOFILE": DISK, "SDL_DISKAUDIODELAY": "2"}

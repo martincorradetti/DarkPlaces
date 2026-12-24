@@ -1,4 +1,5 @@
-// The part of SDL 2 that snd_sdl.c and bridge_sdl.c use. engine.c has the functions.
+// The part of SDL 2 that snd_sdl.c, thread_sdl.c and bridge_sdl.c use. engine.c and lib.rs have
+// the functions.
 
 #ifndef ORACLE_SDL_H
 #define ORACLE_SDL_H
@@ -40,5 +41,33 @@ void SDL_PauseAudioDevice(SDL_AudioDeviceID dev, int pause_on);
 void SDL_LockAudioDevice(SDL_AudioDeviceID dev);
 void SDL_UnlockAudioDevice(SDL_AudioDeviceID dev);
 void SDL_CloseAudioDevice(SDL_AudioDeviceID dev);
+
+typedef enum { SDL_FALSE, SDL_TRUE } SDL_bool;
+typedef struct SDL_mutex SDL_mutex;
+typedef struct SDL_cond SDL_cond;
+typedef struct SDL_Thread SDL_Thread;
+typedef struct { int value; } SDL_atomic_t;
+typedef int SDL_SpinLock;
+typedef int (*SDL_ThreadFunction)(void *data);
+
+SDL_mutex *SDL_CreateMutex(void);
+void SDL_DestroyMutex(SDL_mutex *mutex);
+int SDL_LockMutex(SDL_mutex *mutex);
+int SDL_UnlockMutex(SDL_mutex *mutex);
+SDL_cond *SDL_CreateCond(void);
+void SDL_DestroyCond(SDL_cond *cond);
+int SDL_CondSignal(SDL_cond *cond);
+int SDL_CondBroadcast(SDL_cond *cond);
+int SDL_CondWait(SDL_cond *cond, SDL_mutex *mutex);
+SDL_Thread *SDL_CreateThread(SDL_ThreadFunction fn, const char *name, void *data);
+void SDL_WaitThread(SDL_Thread *thread, int *status);
+SDL_bool SDL_AtomicTryLock(SDL_SpinLock *lock);
+void SDL_AtomicLock(SDL_SpinLock *lock);
+void SDL_AtomicUnlock(SDL_SpinLock *lock);
+int SDL_AtomicGet(SDL_atomic_t *a);
+int SDL_AtomicSet(SDL_atomic_t *a, int v);
+int SDL_AtomicAdd(SDL_atomic_t *a, int v);
+#define SDL_AtomicIncRef(a) SDL_AtomicAdd(a, 1)
+#define SDL_AtomicDecRef(a) (SDL_AtomicAdd(a, -1) == 1)
 
 #endif

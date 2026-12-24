@@ -63,6 +63,7 @@ mod sv_move;
 mod sv_save;
 mod svbsp;
 mod taskqueue;
+mod thread_sdl;
 mod utf8lib;
 mod wad;
 mod world;
@@ -163,6 +164,7 @@ fn main() {
     sv_save::run(&bench);
     svbsp::run(&bench);
     taskqueue::run(&bench);
+    thread_sdl::run(&bench);
     utf8lib::run(&bench);
     wad::run(&bench);
     world::run(&bench);

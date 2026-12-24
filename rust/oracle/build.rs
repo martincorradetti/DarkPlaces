@@ -640,6 +640,36 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "thread_sdl.c",
+        &[
+            "Thread_Init",
+            "Thread_Shutdown",
+            "Thread_HasThreads",
+            "_Thread_CreateMutex",
+            "_Thread_DestroyMutex",
+            "_Thread_LockMutex",
+            "_Thread_UnlockMutex",
+            "_Thread_CreateCond",
+            "_Thread_DestroyCond",
+            "_Thread_CondSignal",
+            "_Thread_CondBroadcast",
+            "_Thread_CondWait",
+            "_Thread_CreateThread",
+            "_Thread_WaitThread",
+            "_Thread_CreateBarrier",
+            "_Thread_DestroyBarrier",
+            "_Thread_WaitBarrier",
+            "_Thread_AtomicGet",
+            "_Thread_AtomicSet",
+            "_Thread_AtomicAdd",
+            "_Thread_AtomicIncRef",
+            "_Thread_AtomicDecRef",
+            "_Thread_AtomicTryLock",
+            "_Thread_AtomicLock",
+            "_Thread_AtomicUnlock",
+        ],
+    ),
+    (
         "utf8lib.c",
         &[
             "utf8_enable",
@@ -825,6 +855,7 @@ fn main() {
     println!("cargo::rerun-if-changed=../bridge_common.c");
     println!("cargo::rerun-if-changed=../bridge_sdl.c");
     println!("cargo::rerun-if-changed=src/sdl/SDL.h");
+    println!("cargo::rerun-if-changed=src/sdl/SDL_thread.h");
     println!("cargo::rustc-link-arg=-Wl,-u,Con_Printf");
     build.file(services);
     for variant in ["src/forced_game.c", "src/no_modules.c"] {
