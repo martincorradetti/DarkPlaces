@@ -65,7 +65,7 @@ jobs:
           }
           build c disabled
           build rust enabled
-          git checkout -q HEAD~1 -- rust/crates/dp-ffi/src/taskqueue.rs
+          cp rust/smoke/taskqueue-before.rs rust/crates/dp-ffi/src/taskqueue.rs
           build rust-before enabled
       - name: Run
         run: |
