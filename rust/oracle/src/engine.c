@@ -276,6 +276,7 @@ const char *oracle_list_string(const stringlist_t *list, int index)
 }
 
 static cvar_t *last_setting;
+static _Thread_local struct { cvar_t *list[64]; unsigned int count; } settings; // the last ones
 
 // The setting that was registered last, for those that other files don't see.
 cvar_t *oracle_last_setting(void)
@@ -283,9 +284,21 @@ cvar_t *oracle_last_setting(void)
 	return last_setting;
 }
 
+// The same, with a name.
+cvar_t *oracle_find_setting(const char *name)
+{
+	int i;
+
+	for (i = 0;i < 64;i++)
+		if (settings.list[i] && !strcmp(settings.list[i]->name, name))
+			return settings.list[i];
+	return NULL;
+}
+
 void Cvar_RegisterVariable(cvar_t *variable)
 {
 	last_setting = variable;
+	settings.list[settings.count++ % 64] = variable;
 	variable->integer = atoi(variable->string);
 	variable->value = atof(variable->string);
 	variable->defstring = variable->string;
@@ -2070,8 +2083,11 @@ void oracle_run_command(void)
 	added_command(NULL);
 }
 
+static char asked_name[MAX_QPATH]; // for FS_FileExists
+
 void CL_StartVideo(void)
 {
+	asked_name[0] = 0;
 	Con_Printf("start video\n");
 }
 
@@ -4770,4 +4786,55 @@ void Sys_FreeLibrary(dllhandle_t *handle)
 	if (*handle)
 		open_libraries--;
 	*handle = NULL;
+}
+
+// For cd_shared.c: files that exist, and channels that print what happens to them.
+
+cvar_t bgmvolume;
+static struct { char names[4096]; float position; } music;
+
+// The names have a line break before and after them.
+void oracle_set_music(const char *names, float position, float volume)
+{
+	dp_strlcpy(music.names, names, sizeof(music.names));
+	music.position = position;
+	bgmvolume.value = volume;
+}
+
+// Only prints a name if it is another one than before, because the original asks twice.
+const char *FS_FileExists(const char *filename)
+{
+	char name[MAX_QPATH + 2];
+
+	if (strcmp(asked_name, filename))
+		Con_Printf("exists %s\n", filename);
+	dp_strlcpy(asked_name, filename, sizeof(asked_name));
+	dpsnprintf(name, sizeof(name), "\n%s\n", filename);
+	return strstr(music.names, name);
+}
+
+int S_StartSound_StartPosition_Flags(int entnum, int entchannel, sfx_t *sfx, vec3_t origin, float fvol, float attenuation, float startposition, int flags, float fspeed)
+{
+	float values[] = {origin[0], origin[1], origin[2], fvol, attenuation, startposition, fspeed};
+
+	Con_Printf("start %i %i, sound %i, flags %i, ", entnum, entchannel, sfx != NULL, flags);
+	print_floats("at", values, 7);
+	return video_channel;
+}
+
+qbool S_SetChannelFlag(unsigned int ch_ind, unsigned int flag, qbool value)
+{
+	Con_Printf("channel %u, flag %u to %i\n", ch_ind, flag, value);
+	return true;
+}
+
+void S_SetChannelVolume(unsigned int ch_ind, float fvol)
+{
+	Con_Printf("channel %u, volume to %a\n", ch_ind, fvol);
+}
+
+float S_GetChannelPosition(unsigned int ch_ind)
+{
+	Con_Printf("place of channel %u\n", ch_ind);
+	return music.position;
 }

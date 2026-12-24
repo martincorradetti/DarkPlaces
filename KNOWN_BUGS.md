@@ -100,6 +100,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [127](#127) | Median of `timedemo` | `cl_demo.c` | Wrong with negative numbers | By reading | Same as C |
 | [128](#128) | `timedemo` with a missing file | `cl_demo.c` | The console closes anyway | By reading | Same as C |
 | [135](#135) | The end of streamed Ogg files | `snd_ogg.c` | A short silence | Reproduced in a test | Same as C |
+| [140](#140) | The same music again | `cd_shared.c` | It starts from the beginning | By reading | Same as C |
+| [141](#141) | Music that has ended | `cd_shared.c`, `snd_main.c` | Another sound can be stopped or changed | By reading | Same as C |
+| [142](#142) | `cd info` | `cd_shared.c` | Wrong numbers | Reproduced in a test | Same as C |
+| [143](#143) | `cd eject` | `cd_shared.c` | Music goes on | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -916,6 +920,42 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `snd_ogg.c`, `OGG_GetSamplesFloat`. If the file ends early, `memset(per_ch->buffer + done, 0, newlength - done)` should clear what couldn't be decompressed, but it doesn't count the samples from before that are still at the start of the buffer. So the last samples that were decompressed are cleared, too, and old ones stay at the end of the buffer.
 - **Reproduce:** play a streamed Ogg file to its end. With this corrected, the test and the runtime test get other samples than C.
 - **Solution:** start at `per_ch->buffer + per_ch->buffer_numframes * f + done`.
+- **In Rust:** the same as in C.
+
+## 140
+
+**Music that is already playing starts again**
+
+- **Location:** `cd_shared.c`, `CDAudio_Play_byName`. A track that is already played shouldn't start again, but the condition also wants `faketrack == -1`, which is never the case then.
+- **Reproduce:** a map or a server that asks for the same track twice, or `cd loop 2` twice. The test compares it.
+- **Solution:** compare `faketrack != -1` instead, and the names of tracks without a number.
+- **In Rust:** the same as in C.
+
+## 141
+
+**After a track has ended, its channel can belong to another sound**
+
+- **Location:** `cd_shared.c`. `faketrack` keeps the number of the channel after a track that isn't repeated has ended. If another sound gets this channel, a pause, the volume for music and `cd stop` change that sound, and a list of tracks waits for its end.
+- **Reproduce:** `cd play` with a short track, then many other sounds, then `cd stop`. Not tried.
+- **Solution:** forget the channel when the track has ended, and compare the sound of the channel.
+- **In Rust:** the same as in C.
+
+## 142
+
+**`cd info` shows wrong numbers for some tracks**
+
+- **Location:** `cd_shared.c`. `cdPlayTrack` only has 8 bits, so track 300 is shown as 44. A track with a name is shown as 0.
+- **Reproduce:** `cd loop 300; cd info`, with a file for this track.
+- **Solution:** an `int`, and the name.
+- **In Rust:** the same as in C.
+
+## 143
+
+**`cd eject` doesn't stop music**
+
+- **Location:** `cd_shared.c`, `CD_f`. It only stops music if `faketrack == -1`, so if there is none. The help says that it stops playing.
+- **Reproduce:** `cd loop 2; cd eject`.
+- **Solution:** call `CDAudio_Stop` always.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

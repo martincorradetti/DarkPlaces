@@ -8,6 +8,21 @@ const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
     ("cap_avi.c", &["SCR_CaptureVideo_Avi_BeginVideo"]),
     (
+        "cd_shared.c",
+        &[
+            "CDAudio_GetPosition",
+            "CDAudio_Init",
+            "CDAudio_Pause",
+            "CDAudio_Play",
+            "CDAudio_Resume",
+            "CDAudio_Shutdown",
+            "CDAudio_Startup",
+            "CDAudio_Stop",
+            "CDAudio_Update",
+            "cdaudioinitialized",
+        ],
+    ),
+    (
         "cl_collision.c",
         &[
             "CL_SelectTraceLine",
@@ -712,6 +727,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("fs.c", "void FS_StripExtension (", "\n}\n"),
     ("fs.c", "void FS_DefaultExtension (", "\n}\n"),
     ("common.c", "qbool COM_ParseToken_Simple(", "\n}\n"),
+    ("common.c", "qbool COM_ParseToken_Console(", "\n}\n"),
     ("zone.c", "void Mem_ExpandableArray_FreeRecord(", "\n}\n"),
     ("prvm_cmds.c", "static void BufStr_Expand(", "\n}\n"),
     ("prvm_cmds.c", "static void BufStr_Shrink(", "\n}\n"),

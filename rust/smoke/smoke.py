@@ -574,6 +574,22 @@ play2 smoke/tone
 wait; wait
 stopsound
 wait
+music_playlist_list0 "smoke/low smoke/tone"; music_playlist_sampleposition0 0; music_playlist_index 0
+wait; wait; wait; wait; wait; wait
+cd info; bgmvolume 0
+wait; wait
+cd info; bgmvolume 0.5
+wait
+music_playlist_index -1
+wait
+cd remap smoke/circle; cd loop 1 0.1
+wait; wait
+cd pause
+wait
+cd resume; cd info
+wait; wait
+cd stop; bgmvolume 1
+wait
 play2 smoke/cut smoke/short smoke/empty smoke/head smoke/float smoke/many smoke/text smoke/missing smoke/outside
 wait; wait
 soundlist

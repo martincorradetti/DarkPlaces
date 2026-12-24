@@ -2920,6 +2920,32 @@ pub mod cl_ents_qw {
     }
 }
 
+/// `cd_shared.c`
+pub mod cd_shared {
+    use super::*;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_CDAudio_GetPosition() -> f32;
+        pub fn c_CDAudio_Init() -> c_int;
+        pub fn c_CDAudio_Pause();
+        pub fn c_CDAudio_Play(track: c_int, looping: bool);
+        pub fn c_CDAudio_Resume();
+        pub fn c_CDAudio_Shutdown();
+        pub fn c_CDAudio_Startup() -> c_int;
+        pub fn c_CDAudio_Stop();
+        pub fn c_CDAudio_Update();
+
+        /// The setting with this name that this thread has registered last, or null.
+        pub fn oracle_find_setting(name: *const c_char) -> *mut c_void;
+        /// The names of the files that exist, with line breaks around them, the place where a
+        /// channel is, and the volume for music.
+        pub fn oracle_set_music(names: *const c_char, position: f32, volume: f32);
+        /// Starts the random sequence of the C library.
+        pub fn srand(seed: c_uint);
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

@@ -121,6 +121,7 @@ What the first candidates own and touch:
 | `sv_demo` | Nothing of its own. The file and its state belong to each player on the server | Migrated |
 | `cl_demo` | The results of `timedemo`. Everything else is in `cls` and `cl` | Migrated. `rust/bridge_common.c` tells it where the state is |
 | `snd_ogg` | The library's functions, and the state of each sound and channel that uses it | Migrated. The library calls back to read the file in memory |
+| `cd_shared` | Which track or list is played, other names for tracks, and 42 settings | Migrated. The sounds belong to `snd_main.c`, which it only knows by the number of their channel |
 
 ## How a frame runs
 

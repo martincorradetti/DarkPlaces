@@ -44,6 +44,8 @@ SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
 TARGETS = ("sv-release", "sdl-release")
 # Exported by the C file, deliberately absent from Rust, and used by nothing.
 NOT_REPLACED = {
+    "cd_shared": {"music_playlist_active", "music_playlist_current", "music_playlist_index", "music_playlist_list",
+                  "music_playlist_playing", "music_playlist_random", "music_playlist_sampleposition"},
     "cl_demo": {"CL_PlayDemo", "CL_PlayDemo_f", "CL_Record_f", "CL_TimeDemo_f"},
     "cl_ents_qw": {"EntityFrameQW_AllocDatabase", "EntityFrameQW_FreeDatabase"},
     "collision": {"Collision_BoundingBoxOfBrushTraceSegment", "Collision_CalcPlanesForTriangleBrushFloat",

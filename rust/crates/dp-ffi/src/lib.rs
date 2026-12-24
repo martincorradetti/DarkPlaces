@@ -8,6 +8,8 @@
 pub mod bih;
 #[cfg(feature = "cap_avi")]
 pub mod cap_avi;
+#[cfg(feature = "cd_shared")]
+pub mod cd_shared;
 #[cfg(feature = "cl_collision")]
 pub mod cl_collision;
 #[cfg(feature = "cl_demo")]

@@ -10,12 +10,12 @@ Last updated: 2026-12-23
 | 4. Files and formats | 7 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c`, `dpvsimpledecode.c`, `snd_ogg.c` |
 | 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
-| 7. Server, client, sound | 10 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `sv_demo.c`, `cl_demo.c` |
+| 7. Server, client, sound | 11 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `sv_demo.c`, `cl_demo.c`, `cd_shared.c` |
 | 8. Renderer | 7 files migrated: `meshqueue.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c` |
 
-57 of 118 C files have a Rust replacement: about 21,500 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+58 of 118 C files have a Rust replacement: about 22,000 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c` and `snd_ogg.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c` and `snd_ogg.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: `cd_shared.c`.
 
 ## Migrated files
 
@@ -78,6 +78,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `sv_demo.c` | Same files, byte by byte, and same messages, for 14,000 random games, in which three players record demos at the same time | Messages 42% faster, a whole demo with a name 16% faster | C |
 | `cl_demo.c` | Same files, messages, commands and state for 30,000 random clients, which record and play demos, and same results for 300 measurements with up to 11 runs | Recording a message 35% faster, playing a whole demo 3% slower, `timedemo` equal | C |
 | `snd_ogg.c` | Same samples, messages and calls to the library for 12,000 random files of a made-up library and 600 files with the real libvorbis 1.3.7, and the same steps when it is missing | Loading and streaming equal, samples that are decompressed already 19 to 22% slower | C |
+| `cd_shared.c` | Same files looked for, sounds, settings and messages for 40,000 random games with commands, lists of tracks, volumes and frames | Equal | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -94,6 +95,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 - `EntityFrameQW_AllocDatabase` and `EntityFrameQW_FreeDatabase` don't exist in the Rust build. Nothing else calls them.
 - Beams of lightning: if the place in the texture doesn't fit in an `int`, it is the nearest one that does. C leaves this undefined.
 - DPV videos: `dpvsimpledecode_error` doesn't exist in the Rust build. Nothing else uses it. The other functions can only be called through `clvideo_t`, as `cl_video.c` does.
+- `cd_shared.c`: the seven variables for lists of tracks, `music_playlist_active` to `music_playlist_sampleposition`, can't be used by other files in the Rust build, which none does. The settings are the same.
 - `snd_ogg.c`: builds with `-DLINK_TO_LIBVORBIS` in `CC` or `CFLAGS_EXTRA` keep using the C file.
 - `cl_demo.c`: `CL_PlayDemo`, `CL_PlayDemo_f`, `CL_Record_f` and `CL_TimeDemo_f` can't be called from other files in the Rust build, which none does. The numbers before each message are read and written with fewer calls.
 - `sv_demo.c`: the size and the angles before each message are written with one call instead of four.

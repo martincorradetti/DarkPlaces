@@ -21,7 +21,6 @@ LIB_SND_NULL=
 # OBJ_MIGRATED, set in each makefile, holds the ones that also exist in Rust
 OBJ_COMMON= \
 	crypto.o \
-	cd_shared.o \
 	cl_cmd.o \
 	cl_input.o \
 	cl_main.o \
