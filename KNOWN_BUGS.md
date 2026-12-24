@@ -104,6 +104,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [141](#141) | Music that has ended | `cd_shared.c`, `snd_main.c` | Another sound can be stopped or changed | By reading | Same as C |
 | [142](#142) | `cd info` | `cd_shared.c` | Wrong numbers | Reproduced in a test | Same as C |
 | [143](#143) | `cd eject` | `cd_shared.c` | Music goes on | Reproduced in a test | Same as C |
+| [146](#146) | Ogg videos of an odd size | `cap_ogg.c` | The last column or row has wrong colors | By reading | Same as C |
+| [147](#147) | A full disk while recording Ogg | `cap_ogg.c` | Not noticed | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -956,6 +958,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `cd_shared.c`, `CD_f`. It only stops music if `faketrack == -1`, so if there is none. The help says that it stops playing.
 - **Reproduce:** `cd loop 2; cd eject`.
 - **Solution:** call `CDAudio_Stop` always.
+- **In Rust:** the same as in C.
+
+## 146
+
+**The last column or row of an Ogg video has wrong colors if the size is odd**
+
+- **Location:** `cap_ogg.c`, `SCR_CaptureVideo_Ogg_ConvertFrame_BGRA_to_YUV`. The colors are stored for blocks of 2 by 2 pixels, and an odd column or row gets none, so they stay 0, which is green. The space that fills the picture up to a multiple of 16 also has these colors, which can be visible at the edge, since compressing mixes neighbors.
+- **Reproduce:** `cl_capturevideo_width 161; cl_capturevideo 1`.
+- **Solution:** repeat the last column and row up to the size of the compressed picture.
+- **In Rust:** the same as in C.
+
+## 147
+
+**A full disk isn't noticed while an Ogg video is recorded**
+
+- **Location:** `cap_ogg.c`. Nothing looks at what `FS_Write` returns, so recording goes on, and the file isn't complete.
+- **Reproduce:** `cl_capturevideo 1` with a nearly full disk. The test has such disks; not tried in the game.
+- **Solution:** set `cls.capturevideo.error`, as `cap_avi.c` does.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

@@ -579,6 +579,15 @@ impl Conversion<'_> {
     }
 }
 
+/// Space for one of the three parts of a picture, which can be larger than the picture.
+#[derive(Debug)]
+pub struct Plane<'a> {
+    /// The values, one row after the other.
+    pub data: &'a mut [u8],
+    /// How many there are in a row.
+    pub row: usize,
+}
+
 /// Converts a picture from BGRA, with the lowest row first, to I420: the brightness of all
 /// pixels, and then each difference of colors with half the width and height. An odd row or
 /// column has none. `out` needs the space of [`picture_size`].
@@ -586,23 +595,38 @@ pub fn convert_picture(conversion: Conversion<'_>, width: usize, picture: &[u8],
     if width == 0 {
         return;
     }
-    let row_size = 4 * width;
-    let height = picture.len() / row_size;
+    let height = picture.len() / (4 * width);
+    let half = width / 2;
     let (brightness, colors) = out.split_at_mut(width * height);
+    let (u, v) = colors.split_at_mut(half * (height / 2));
+    let planes = [(brightness, width), (u, half), (v, half)];
+    let planes = planes.map(|(data, row)| Plane { data, row });
+    convert_planes(conversion, width, picture, planes);
+}
+
+/// As [`convert_picture`], but stores the three parts separately.
+pub fn convert_planes(
+    conversion: Conversion<'_>,
+    width: usize,
+    picture: &[u8],
+    [brightness, u, v]: [Plane<'_>; 3],
+) {
+    if width == 0 {
+        return;
+    }
+    let row_size = 4 * width;
     let rows = picture.rchunks_exact(row_size);
-    for (row, out) in rows.zip(brightness.chunks_exact_mut(width)) {
+    for (row, out) in rows.zip(brightness.data.chunks_exact_mut(brightness.row)) {
         for (pixel, out) in row.chunks_exact(4).zip(out) {
             *out = conversion.value(0, [pixel[0], pixel[1], pixel[2]], 0);
         }
     }
 
-    let half = width / 2;
-    if half == 0 {
+    if width == 1 {
         return;
     }
-    let (u, v) = colors.split_at_mut(half * (height / 2));
     let rows = picture.rchunks_exact(2 * row_size);
-    let colors = u.chunks_exact_mut(half).zip(v.chunks_exact_mut(half));
+    let colors = (u.data.chunks_exact_mut(u.row)).zip(v.data.chunks_exact_mut(v.row));
     for (rows, (u, v)) in rows.zip(colors) {
         let (a, b) = rows.split_at(row_size);
         // Two pixels of each row.

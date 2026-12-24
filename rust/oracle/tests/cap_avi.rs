@@ -30,6 +30,7 @@ fn layout_matches() {
         offset_of!(Recording, frame_rate),
         offset_of!(Recording, frame_step),
         offset_of!(Recording, sound_rate),
+        offset_of!(Recording, channels),
         offset_of!(Recording, frame),
         offset_of!(Recording, samples),
         offset_of!(Recording, screen_width),

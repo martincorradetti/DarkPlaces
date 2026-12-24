@@ -12,8 +12,9 @@ use dp_image::avi::{
     convert_sound, picture_size,
 };
 
-use crate::engine::{self, Setting};
-use crate::raw;
+pub use crate::recording::{Bridge_Recording, Recording, SoundFrame};
+use crate::recording::{FS_Close, FS_Write, fraction, start, tempmempool, vid_pixelheight};
+use crate::{engine, raw};
 
 const FILE: &CStr = c"cap_avi.rs";
 
@@ -24,77 +25,13 @@ pub const FORMAT: c_uint = 0;
 /// The largest denominator for the speed of the video and the shape of the picture.
 const DENOMINATOR: c_int = 1000;
 
-/// `portable_sampleframe_t`: a sample for each speaker.
-pub type SoundFrame = [f32; 8];
-
-/// `recording_t` in `rust/bridge.c`: the video that is recorded.
-#[repr(C)]
-#[derive(Debug)]
-pub struct Recording {
-    /// Of the pictures in the video.
-    pub width: c_int,
-    /// Of the pictures in the video.
-    pub height: c_int,
-    /// Frames of the game per second.
-    pub frame_rate: f64,
-    /// How many of them there are for each frame of the video.
-    pub frame_step: c_int,
-    /// Samples per second, or 0 if there is no sound.
-    pub sound_rate: c_int,
-    /// How many frames of the game there were.
-    pub frame: c_int,
-    /// How many samples there were.
-    pub samples: c_int,
-    /// Of the screen.
-    pub screen_width: c_int,
-    /// Of the screen.
-    pub screen_height: c_int,
-    /// The name of the file without its extension.
-    pub name: *const c_char,
-    /// Space for a picture of the video, at least 4 bytes for each pixel.
-    pub picture: *mut u8,
-    /// How to convert colors, see [`Conversion`].
-    pub scale: *const [[[i16; 256]; 3]; 3],
-    /// See [`Conversion`].
-    pub range: *const [[u8; 256]; 3],
-    /// Set if something couldn't be written.
-    pub error: *mut bool,
-    /// What kind of file it is.
-    pub format: *mut c_uint,
-    /// The extension of its name.
-    pub extension: *mut *const c_char,
-    /// The file. Null if it isn't open.
-    pub file: *mut *mut c_void,
-    /// Completes and closes the file.
-    pub end: *mut Option<unsafe extern "C" fn()>,
-    /// Adds a picture several times.
-    pub add_picture: *mut Option<unsafe extern "C" fn(count: c_int, picture: *mut u8)>,
-    /// Adds sound.
-    pub add_sound: *mut Option<unsafe extern "C" fn(frames: *const SoundFrame, count: usize)>,
-    /// For this file: the [`Video`].
-    pub state: *mut *mut c_void,
-}
-
 unsafe extern "C" {
-    static mut tempmempool: *mut c_void;
-    /// The height of a pixel on the screen, divided by its width.
-    static mut vid_pixelheight: Setting;
     /// The name and version of this program.
     static engineversion: [c_char; 128];
 
-    /// Creates a file in the directory of the player. Returns null if that doesn't work.
-    fn FS_OpenRealFile(path: *const c_char, mode: *const c_char, quiet: bool) -> *mut c_void;
-    /// Returns how much was written.
-    fn FS_Write(file: *mut c_void, data: *const c_void, size: usize) -> i64;
     /// Goes to a position, as `fseek` does. Returns -1 if it is not in the file.
     fn FS_Seek(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
     fn FS_Tell(file: *mut c_void) -> i64;
-    fn FS_Close(file: *mut c_void) -> c_int;
-    /// Finds a fraction for a number.
-    fn FindFraction(value: f64, over: *mut c_int, under: *mut c_int, most: c_int);
-
-    /// This is in `rust/bridge.c`.
-    pub fn Bridge_Recording() -> Recording;
 }
 
 /// The file, which stays open until the end of the video.
@@ -283,41 +220,26 @@ pub unsafe extern "C" fn SCR_CaptureVideo_Avi_BeginVideo() {
     // SAFETY: the caller guarantees this, and the formats fit the arguments.
     unsafe {
         let recording = Bridge_Recording();
-        let extension = c"avi".as_ptr();
-        *recording.format = FORMAT;
-        *recording.extension = extension;
-        let mut name: [c_char; 1024] = [0; 1024];
-        let (path, size) = (name.as_mut_ptr(), name.len());
-        engine::dpsnprintf(path, size, c"%s.%s".as_ptr(), recording.name, extension);
-        let file = FS_OpenRealFile(path, c"wb".as_ptr(), false);
-        *recording.file = file;
-        if file.is_null() {
-            let format =
-                c"^1Failed to open video file \"%s\", cancelling video capture.\n".as_ptr();
-            engine::Con_Printf(format, path);
-            *recording.error = true;
+        let Some(file) = start(&recording, FORMAT, c"avi") else {
             return;
-        }
+        };
         *recording.end = Some(end);
         *recording.add_picture = Some(add_picture);
         *recording.add_sound = Some(add_sound);
         let state = engine::allocate(tempmempool, size_of::<Video>(), FILE, line!());
         *recording.state = state;
 
-        let fraction = |value| {
-            let mut parts = [0; 2];
-            let [over, under] = &mut parts;
-            FindFraction(value, over, under, DENOMINATOR);
-            parts
-        };
         let screen_height = recording.screen_height as f32 * vid_pixelheight.value;
         let rate = recording.frame_rate / f64::from(recording.frame_step);
         let header = Header {
             width: recording.width,
             height: recording.height,
             rate,
-            rate_fraction: fraction(rate),
-            aspect: fraction((recording.screen_width as f32 / screen_height).into()),
+            rate_fraction: fraction(rate, DENOMINATOR),
+            aspect: fraction(
+                (recording.screen_width as f32 / screen_height).into(),
+                DENOMINATOR,
+            ),
             sound_rate: recording.sound_rate,
             software: raw::text((&raw const engineversion).cast()),
         };

@@ -8,6 +8,16 @@ const FILES: &[(&str, &[&str])] = &[
     ("bih.c", &["BIH_Build", "BIH_GetTriangleListForBox"]),
     ("cap_avi.c", &["SCR_CaptureVideo_Avi_BeginVideo"]),
     (
+        "cap_ogg.c",
+        &[
+            "SCR_CaptureVideo_Ogg_Available",
+            "SCR_CaptureVideo_Ogg_BeginVideo",
+            "SCR_CaptureVideo_Ogg_CloseDLL",
+            "SCR_CaptureVideo_Ogg_Init",
+            "mapping",
+        ],
+    ),
+    (
         "cd_shared.c",
         &[
             "CDAudio_GetPosition",

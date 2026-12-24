@@ -2920,6 +2920,36 @@ pub mod cl_ents_qw {
     }
 }
 
+/// `cap_ogg.c`, and libraries that it uses.
+pub mod cap_ogg {
+    use super::*;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_SCR_CaptureVideo_Ogg_Available() -> bool;
+        pub fn c_SCR_CaptureVideo_Ogg_BeginVideo();
+        pub fn c_SCR_CaptureVideo_Ogg_CloseDLL();
+        pub fn c_SCR_CaptureVideo_Ogg_Init();
+
+        /// How the libraries that a test makes up behave: what is random, which of them isn't
+        /// there, or -1, which of three functions fails, or 0, whether flushing says so at the
+        /// end, and whether they don't print anything.
+        pub fn oracle_set_encoder(
+            seed: c_uint,
+            missing: c_int,
+            failing: c_int,
+            errors: bool,
+            quiet: bool,
+        );
+        /// How many things they haven't freed.
+        pub fn oracle_encoder_objects() -> c_int;
+        /// After `oracle_prepare_video`: for how many speakers the sound is.
+        pub fn oracle_set_speakers(count: c_int);
+        /// The layout of the structures. Returns how many numbers there are, at most 64.
+        pub fn oracle_encoder_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `cd_shared.c`
 pub mod cd_shared {
     use super::*;

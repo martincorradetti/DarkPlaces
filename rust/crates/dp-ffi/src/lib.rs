@@ -8,6 +8,8 @@
 pub mod bih;
 #[cfg(feature = "cap_avi")]
 pub mod cap_avi;
+#[cfg(feature = "cap_ogg")]
+pub mod cap_ogg;
 #[cfg(feature = "cd_shared")]
 pub mod cd_shared;
 #[cfg(feature = "cl_collision")]
@@ -164,6 +166,8 @@ pub mod r_sky;
 pub mod r_sprites;
 #[cfg(feature = "r_stats")]
 pub mod r_stats;
+#[cfg(any(feature = "cap_avi", feature = "cap_ogg"))]
+pub mod recording;
 #[cfg(any(
     feature = "protocol",
     feature = "sv_demo",
@@ -213,6 +217,8 @@ pub mod svbsp;
 pub mod taskqueue;
 #[cfg(feature = "utf8lib")]
 pub mod utf8lib;
+#[cfg(any(feature = "cap_ogg", feature = "snd_ogg"))]
+pub mod vorbis;
 #[cfg(feature = "wad")]
 pub mod wad;
 #[cfg(feature = "world")]

@@ -15,7 +15,7 @@ void Bridge_CaptureSound(const portable_sampleframe_t *frames, size_t length);
 qbool Bridge_LoadModule(const char *filename, sfx_t *sfx);
 
 #ifdef CONFIG_VIDEO_CAPTURE
-// The video that is recorded. Described again in cap_avi.rs.
+// The video that is recorded. Described again in recording.rs.
 typedef struct recording_s
 {
 	int width;
@@ -23,6 +23,7 @@ typedef struct recording_s
 	double framerate;
 	int framestep;
 	int soundrate;
+	int soundchannels;
 	int frame;
 	int soundsampleframe;
 	int screenwidth;
@@ -91,7 +92,7 @@ recording_t Bridge_Recording(void)
 	capturevideostate_t *video = &cls.capturevideo;
 	recording_t recording =
 	{
-		video->width, video->height, video->framerate, video->framestep, video->soundrate, video->frame,
+		video->width, video->height, video->framerate, video->framestep, video->soundrate, video->soundchannels, video->frame,
 		video->soundsampleframe, vid.mode.width, vid.mode.height, video->basename, video->outbuffer,
 		(const short (*)[3][256])video->rgbtoyuvscaletable, (const unsigned char (*)[256])video->yuvnormalizetable,
 		&video->error, &video->format, &video->formatextension, &video->videofile, &video->writeEndVideo,

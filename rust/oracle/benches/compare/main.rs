@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 mod bih;
 mod cap_avi;
+mod cap_ogg;
 mod cd_shared;
 mod cl_collision;
 mod cl_demo;
@@ -107,6 +108,7 @@ fn main() {
     let bench = Bench { filter };
     bih::run(&bench);
     cap_avi::run(&bench);
+    cap_ogg::run(&bench);
     cd_shared::run(&bench);
     cl_collision::run(&bench);
     cl_demo::run(&bench);

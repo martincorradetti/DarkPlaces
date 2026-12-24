@@ -3851,7 +3851,7 @@ size_t oracle_recording_layout(size_t *out)
 	size_t layout[] =
 	{
 		sizeof(recording_t), offsetof(recording_t, height), offsetof(recording_t, framerate), offsetof(recording_t, framestep),
-		offsetof(recording_t, soundrate), offsetof(recording_t, frame), offsetof(recording_t, soundsampleframe),
+		offsetof(recording_t, soundrate), offsetof(recording_t, soundchannels), offsetof(recording_t, frame), offsetof(recording_t, soundsampleframe),
 		offsetof(recording_t, screenwidth), offsetof(recording_t, screenheight), offsetof(recording_t, basename),
 		offsetof(recording_t, outbuffer), offsetof(recording_t, rgbtoyuvscaletable), offsetof(recording_t, yuvnormalizetable),
 		offsetof(recording_t, error), offsetof(recording_t, format), offsetof(recording_t, formatextension),
@@ -4700,7 +4700,574 @@ static const struct { const char *name; void *function; } madeup_functions[] =
 	{"ov_read", (void *)madeup_read}, {"vorbis_comment_query", (void *)madeup_query},
 };
 
-// There are 0 to 2 libraries that a test makes up, or 3 for the real ones.
+// For cap_ogg.c: libraries that print how they are used. What they return is random. The
+// structures are those of cap_ogg.c.
+
+typedef struct
+{
+	unsigned char *header;
+	long header_len;
+	unsigned char *body;
+	long body_len;
+}
+ogg_page;
+
+typedef struct
+{
+	unsigned char *packet;
+	long bytes;
+	long b_o_s;
+	long e_o_s;
+	int64_t granulepos;
+	int64_t packetno;
+}
+ogg_packet;
+
+typedef struct
+{
+	int y_width;
+	int y_height;
+	int y_stride;
+	int uv_width;
+	int uv_height;
+	int uv_stride;
+	unsigned char *y;
+	unsigned char *u;
+	unsigned char *v;
+}
+yuv_buffer;
+
+typedef struct
+{
+	uint32_t width;
+	uint32_t height;
+	uint32_t frame_width;
+	uint32_t frame_height;
+	uint32_t offset_x;
+	uint32_t offset_y;
+	uint32_t fps_numerator;
+	uint32_t fps_denominator;
+	uint32_t aspect_numerator;
+	uint32_t aspect_denominator;
+	int colorspace;
+	int target_bitrate;
+	int quality;
+	int quick_p;
+	unsigned char version_major;
+	unsigned char version_minor;
+	unsigned char version_subminor;
+	void *codec_setup;
+	int dropframes_p;
+	int keyframe_auto_p;
+	uint32_t keyframe_frequency;
+	uint32_t keyframe_frequency_force;
+	uint32_t keyframe_data_target_bitrate;
+	int32_t keyframe_auto_threshold;
+	uint32_t keyframe_mindistance;
+	int32_t noise_sensitivity;
+	int32_t sharpness;
+	int pixelformat;
+}
+theora_info;
+
+typedef struct
+{
+	theora_info *i;
+	int64_t granulepos;
+	void *internal_encode;
+	void *internal_decode;
+}
+theora_state;
+
+static struct
+{
+	unsigned int random;
+	int missing; // the library that isn't there, or -1
+	int failing; // the function that fails, from 1 to 3, or 0
+	qbool errors, quiet;
+	int objects; // how many are in use
+}
+maker;
+
+static unsigned int maker_random(unsigned int below)
+{
+	maker.random = maker.random * 1103515245 + 12345;
+	return (maker.random >> 8) % below;
+}
+
+static unsigned int maker_hash(const void *data, size_t size)
+{
+	const unsigned char *bytes = data;
+	unsigned int hash = 2166136261u;
+
+	if (maker.quiet)
+		return 0;
+	while (size--)
+		hash = (hash ^ *bytes++) * 16777619;
+	return hash;
+}
+
+#define SAY(...) do { if (!maker.quiet) Con_Printf(__VA_ARGS__); } while (0)
+
+static void *maker_new(size_t size)
+{
+	maker.objects++;
+	return calloc(1, size);
+}
+
+static void maker_free(void *data)
+{
+	if (data)
+		maker.objects--;
+	free(data);
+}
+
+static void maker_packet(ogg_packet *op, int last)
+{
+	static unsigned char data[600];
+	size_t i;
+
+	op->bytes = 1 + maker_random(sizeof(data));
+	for (i = 0;i < (size_t)op->bytes;i++)
+		data[i] = maker.quiet ? 0 : maker_random(256);
+	op->packet = data;
+	op->b_o_s = 0;
+	op->e_o_s = last;
+	op->granulepos = maker_random(100);
+	op->packetno = maker_random(1000);
+}
+
+static int made_ogg_stream_init(ogg_stream_state *os, int serialno)
+{
+	SAY("stream %i\n", serialno);
+	memset(os, 0, sizeof(*os));
+	os->serialno = serialno;
+	os->body_data = maker_new(70000);
+	return 0;
+}
+
+static int made_ogg_stream_clear(ogg_stream_state *os)
+{
+	SAY("clear stream %li with %li\n", os->serialno, os->lacing_fill);
+	maker_free(os->body_data);
+	memset(os, 0, sizeof(*os));
+	return 0;
+}
+
+static int made_ogg_stream_packetin(ogg_stream_state *os, ogg_packet *op)
+{
+	SAY("stream %li gets %li: %08x, %li %li %i %i\n", os->serialno, op->bytes, maker_hash(op->packet, op->bytes), op->b_o_s, op->e_o_s,
+		(int)op->granulepos, (int)op->packetno);
+	os->lacing_fill++;
+	os->granulepos += op->granulepos;
+	// The last page can't be used any more.
+	memset(os->header, 0xEE, sizeof(os->header));
+	memset(os->body_data, 0xEE, 2000);
+	return 0;
+}
+
+static int maker_page(ogg_stream_state *os, ogg_page *og, long packets)
+{
+	size_t i;
+
+	os->b_o_s = 1;
+	os->lacing_fill -= packets;
+	og->header = os->header;
+	og->header_len = 27 + maker_random(256);
+	og->body = os->body_data;
+	og->body_len = maker_random(8) ? maker_random(3000) : maker_random(4) ? maker_random(65307 - 282) : 65307 - og->header_len;
+	for (i = 0;i < (size_t)og->header_len;i++)
+		og->header[i] = maker.quiet ? 0 : maker_random(256);
+	memcpy(og->header + 6, &os->granulepos, sizeof(os->granulepos));
+	for (i = 0;i < (size_t)og->body_len;i += 1 + i / 16)
+		og->body[i] = maker_random(256);
+	return 1;
+}
+
+static int made_ogg_stream_pageout(ogg_stream_state *os, ogg_page *og)
+{
+	SAY("page of %li with %li?\n", os->serialno, os->lacing_fill);
+	if (!os->lacing_fill || (os->b_o_s && maker_random(3)))
+		return 0;
+	return maker_page(os, og, 1 + maker_random(os->lacing_fill));
+}
+
+static int made_ogg_stream_flush(ogg_stream_state *os, ogg_page *og)
+{
+	SAY("rest of %li with %li\n", os->serialno, os->lacing_fill);
+	if (!os->lacing_fill)
+		return maker.errors ? -1 : 0;
+	return maker_page(os, og, 1 + maker_random(os->lacing_fill));
+}
+
+static int64_t made_ogg_page_granulepos(ogg_page *og)
+{
+	int64_t position;
+
+	memcpy(&position, og->header + 6, sizeof(position));
+	SAY("position of a page with %li and %li: %i\n", og->header_len, og->body_len, (int)position);
+	return position;
+}
+
+static void made_vorbis_info_init(vorbis_info *vi)
+{
+	SAY("sound info\n");
+	memset(vi, 0, sizeof(*vi));
+	vi->codec_setup = maker_new(1);
+}
+
+static void made_vorbis_info_clear(vorbis_info *vi)
+{
+	SAY("clear sound info with %i %li\n", vi->channels, vi->rate);
+	maker_free(vi->codec_setup);
+	memset(vi, 0, sizeof(*vi));
+}
+
+static int made_vorbis_encode_init_vbr(vorbis_info *vi, long channels, long rate, float base_quality)
+{
+	SAY("sound with %li channels, rate %li, quality %a\n", channels, rate, base_quality);
+	vi->channels = channels;
+	vi->rate = rate;
+	return maker.failing == 1 ? -1 : 0;
+}
+
+static void made_comment_init(vorbis_comment *vc)
+{
+	SAY("comment\n");
+	memset(vc, 0, sizeof(*vc));
+	vc->vendor = maker_new(1);
+}
+
+static void made_comment_clear(vorbis_comment *vc)
+{
+	SAY("clear comment\n");
+	maker_free(vc->vendor);
+	memset(vc, 0, sizeof(*vc));
+}
+
+// The structures have to stay where they are.
+static void maker_check(vorbis_dsp_state *v)
+{
+	if (v->backend_state != v || v->vi->channels < 1)
+		abort();
+}
+
+static int made_vorbis_analysis_init(vorbis_dsp_state *v, vorbis_info *vi)
+{
+	SAY("start sound\n");
+	memset(v, 0, sizeof(*v));
+	if (maker.failing == 2)
+		return 1;
+	v->vi = vi;
+	v->backend_state = v;
+	v->pcm = maker_new(vi->channels * sizeof(float *));
+	return 0;
+}
+
+static void made_vorbis_dsp_clear(vorbis_dsp_state *v)
+{
+	int i;
+
+	SAY("clear sound\n");
+	if (v->pcm)
+	{
+		maker_check(v);
+		for (i = 0;i < v->vi->channels;i++)
+			maker_free(v->pcm[i]);
+		maker_free(v->pcm);
+	}
+	memset(v, 0, sizeof(*v));
+}
+
+static int made_vorbis_block_init(vorbis_dsp_state *v, vorbis_block *vb)
+{
+	SAY("block\n");
+	memset(vb, 0, sizeof(*vb));
+	vb->vd = v;
+	vb->internal = maker_new(1);
+	return 0;
+}
+
+static int made_vorbis_block_clear(vorbis_block *vb)
+{
+	SAY("clear block\n");
+	maker_free(vb->internal);
+	memset(vb, 0, sizeof(*vb));
+	return 0;
+}
+
+static int made_vorbis_commentheader_out(vorbis_comment *vc, ogg_packet *op)
+{
+	abort();
+}
+
+static int made_vorbis_analysis_headerout(vorbis_dsp_state *v, vorbis_comment *vc, ogg_packet *op, ogg_packet *op_comm, ogg_packet *op_code)
+{
+	SAY("sound headers\n");
+	maker_check(v);
+	if (!vc->vendor)
+		abort();
+	maker_packet(op, 0);
+	maker_packet(op_comm, 0);
+	maker_packet(op_code, 0);
+	return 0;
+}
+
+static float **made_vorbis_analysis_buffer(vorbis_dsp_state *v, int vals)
+{
+	int i;
+
+	SAY("space for %i samples\n", vals);
+	maker_check(v);
+	for (i = 0;i < v->vi->channels;i++)
+	{
+		if (vals > v->pcm_storage)
+		{
+			maker_free(v->pcm[i]);
+			v->pcm[i] = maker_new(vals * sizeof(float));
+		}
+		if (!maker.quiet)
+			memset(v->pcm[i], 0xEE, vals * sizeof(float));
+	}
+	v->pcm_storage = max(v->pcm_storage, vals);
+	return v->pcm;
+}
+
+static int made_vorbis_analysis_wrote(vorbis_dsp_state *v, int vals)
+{
+	int i;
+
+	SAY("wrote %i:", vals);
+	maker_check(v);
+	for (i = 0;i < v->vi->channels && vals;i++)
+		SAY(" %08x", maker_hash(v->pcm[i], vals * sizeof(float)));
+	SAY("\n");
+	v->pcm_current = maker_random(4);
+	return 0;
+}
+
+static int made_vorbis_analysis_blockout(vorbis_dsp_state *v, vorbis_block *vb)
+{
+	SAY("block?\n");
+	maker_check(v);
+	if (vb->vd != v)
+		abort();
+	if (!v->pcm_current)
+		return maker_random(2) ? 0 : -1;
+	v->pcm_current--;
+	return 1;
+}
+
+static int made_vorbis_analysis(vorbis_block *vb, ogg_packet *op)
+{
+	SAY("analyze %i\n", op != NULL);
+	return 0;
+}
+
+static int made_vorbis_bitrate_addblock(vorbis_block *vb)
+{
+	SAY("add block\n");
+	vb->vd->pcm_returned = maker_random(3);
+	return 0;
+}
+
+static int made_vorbis_bitrate_flushpacket(vorbis_dsp_state *vd, ogg_packet *op)
+{
+	SAY("sound packet?\n");
+	if (!vd->pcm_returned)
+		return 0;
+	vd->pcm_returned--;
+	maker_packet(op, 0);
+	return 1;
+}
+
+static double made_vorbis_granule_time(vorbis_dsp_state *v, int64_t granulepos)
+{
+	maker_check(v);
+	SAY("sound time %i\n", (int)granulepos);
+	return (granulepos / 16) / 4.0;
+}
+
+static void made_theora_info_init(theora_info *c)
+{
+	SAY("picture info\n");
+	memset(c, maker_random(256), sizeof(*c));
+	c->codec_setup = maker_new(1);
+}
+
+static void made_theora_info_clear(theora_info *c)
+{
+	SAY("clear picture info\n");
+	maker_free(c->codec_setup);
+	memset(c, 0, sizeof(*c));
+}
+
+static int made_theora_encode_init(theora_state *th, theora_info *ti)
+{
+	SAY("pictures %u %u %u %u %u %u, %u/%u %u/%u, %i %i %i %i %i %i %i, %i %i %u %u %u %i %u %i %i %i\n", ti->width, ti->height, ti->frame_width,
+		ti->frame_height, ti->offset_x, ti->offset_y, ti->fps_numerator, ti->fps_denominator, ti->aspect_numerator, ti->aspect_denominator,
+		ti->colorspace, ti->target_bitrate, ti->quality, ti->quick_p, ti->version_major, ti->version_minor, ti->version_subminor,
+		ti->dropframes_p, ti->keyframe_auto_p, ti->keyframe_frequency, ti->keyframe_frequency_force, ti->keyframe_data_target_bitrate,
+		ti->keyframe_auto_threshold, ti->keyframe_mindistance, ti->noise_sensitivity, ti->sharpness, ti->pixelformat);
+	if (maker.failing == 3)
+		return -1;
+	memset(th, 0, sizeof(*th));
+	th->internal_encode = maker_new(sizeof(int));
+	th->internal_decode = th;
+	return 0;
+}
+
+static void made_theora_clear(theora_state *th)
+{
+	SAY("clear pictures\n");
+	maker_free(th->internal_encode);
+	memset(th, 0, sizeof(*th));
+}
+
+static int made_theora_encode_YUVin(theora_state *th, yuv_buffer *yuv)
+{
+	if (th->internal_decode != th)
+		abort();
+	SAY("picture %i %i %i %i %i %i: %08x %08x %08x\n", yuv->y_width, yuv->y_height, yuv->y_stride, yuv->uv_width, yuv->uv_height, yuv->uv_stride,
+		maker_hash(yuv->y, yuv->y_stride * yuv->y_height), maker_hash(yuv->u, yuv->uv_stride * yuv->uv_height),
+		maker_hash(yuv->v, yuv->uv_stride * yuv->uv_height));
+	*(int *)th->internal_encode = maker_random(3);
+	return 0;
+}
+
+static int made_theora_encode_packetout(theora_state *th, int last_p, ogg_packet *op)
+{
+	int *left = th->internal_encode;
+
+	SAY("picture packet, last %i?\n", last_p);
+	if (!*left)
+		return 0;
+	--*left;
+	maker_packet(op, last_p);
+	return 1;
+}
+
+static int made_theora_encode_header(theora_state *th, ogg_packet *op)
+{
+	SAY("picture header\n");
+	if (th->internal_decode != th)
+		abort();
+	maker_packet(op, 0);
+	return 0;
+}
+
+static int made_theora_encode_comment(vorbis_comment *tc, ogg_packet *op)
+{
+	SAY("picture comment\n");
+	if (!tc->vendor)
+		abort();
+	maker_packet(op, 0);
+	return 0;
+}
+
+static int made_theora_encode_tables(theora_state *th, ogg_packet *op)
+{
+	SAY("picture tables\n");
+	maker_packet(op, 0);
+	return 0;
+}
+
+static double made_theora_granule_time(theora_state *th, int64_t granulepos)
+{
+	SAY("picture time %i\n", (int)granulepos);
+	return (granulepos / 16) / 4.0;
+}
+
+static int made_theora_control(theora_state *th, int req, void *buf, size_t buf_sz)
+{
+	int *value = buf;
+
+	SAY("control %i %i %i\n", req, *value, (int)buf_sz);
+	*value = maker_random(3) != 0;
+	return 0;
+}
+
+static const struct { const char *name; void *function; } maker_functions[] =
+{
+	{"ogg_stream_packetin", (void *)made_ogg_stream_packetin},
+	{"ogg_stream_pageout", (void *)made_ogg_stream_pageout},
+	{"ogg_stream_flush", (void *)made_ogg_stream_flush},
+	{"ogg_stream_init", (void *)made_ogg_stream_init},
+	{"ogg_stream_clear", (void *)made_ogg_stream_clear},
+	{"ogg_page_granulepos", (void *)made_ogg_page_granulepos},
+	{"vorbis_encode_init_vbr", (void *)made_vorbis_encode_init_vbr},
+	{"vorbis_info_init", (void *)made_vorbis_info_init},
+	{"vorbis_info_clear", (void *)made_vorbis_info_clear},
+	{"vorbis_comment_init", (void *)made_comment_init},
+	{"vorbis_comment_clear", (void *)made_comment_clear},
+	{"vorbis_block_init", (void *)made_vorbis_block_init},
+	{"vorbis_block_clear", (void *)made_vorbis_block_clear},
+	{"vorbis_dsp_clear", (void *)made_vorbis_dsp_clear},
+	{"vorbis_analysis_init", (void *)made_vorbis_analysis_init},
+	{"vorbis_commentheader_out", (void *)made_vorbis_commentheader_out},
+	{"vorbis_analysis_headerout", (void *)made_vorbis_analysis_headerout},
+	{"vorbis_analysis_buffer", (void *)made_vorbis_analysis_buffer},
+	{"vorbis_analysis_wrote", (void *)made_vorbis_analysis_wrote},
+	{"vorbis_analysis_blockout", (void *)made_vorbis_analysis_blockout},
+	{"vorbis_analysis", (void *)made_vorbis_analysis},
+	{"vorbis_bitrate_addblock", (void *)made_vorbis_bitrate_addblock},
+	{"vorbis_bitrate_flushpacket", (void *)made_vorbis_bitrate_flushpacket},
+	{"vorbis_granule_time", (void *)made_vorbis_granule_time},
+	{"theora_info_init", (void *)made_theora_info_init},
+	{"theora_info_clear", (void *)made_theora_info_clear},
+	{"theora_comment_init", (void *)made_comment_init},
+	{"theora_comment_clear", (void *)made_comment_clear},
+	{"theora_encode_init", (void *)made_theora_encode_init},
+	{"theora_encode_YUVin", (void *)made_theora_encode_YUVin},
+	{"theora_encode_packetout", (void *)made_theora_encode_packetout},
+	{"theora_encode_header", (void *)made_theora_encode_header},
+	{"theora_encode_comment", (void *)made_theora_encode_comment},
+	{"theora_encode_tables", (void *)made_theora_encode_tables},
+	{"theora_clear", (void *)made_theora_clear},
+	{"theora_granule_time", (void *)made_theora_granule_time},
+	{"theora_control", (void *)made_theora_control},
+};
+
+// `missing` is the library that isn't there, or -1, and `failing` the function that fails.
+void oracle_set_encoder(unsigned int seed, int missing, int failing, qbool errors, qbool quiet)
+{
+	maker.random = seed;
+	maker.missing = missing;
+	maker.failing = failing;
+	maker.errors = errors;
+	maker.quiet = quiet;
+}
+
+int oracle_encoder_objects(void)
+{
+	return maker.objects;
+}
+
+void oracle_set_speakers(int count)
+{
+	cls.capturevideo.soundchannels = count;
+}
+
+size_t oracle_encoder_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(ogg_page), offsetof(ogg_page, body), offsetof(ogg_page, body_len),
+		sizeof(ogg_packet), offsetof(ogg_packet, e_o_s), offsetof(ogg_packet, granulepos), offsetof(ogg_packet, packetno),
+		sizeof(yuv_buffer), offsetof(yuv_buffer, uv_width), offsetof(yuv_buffer, y), offsetof(yuv_buffer, v),
+		sizeof(theora_info), offsetof(theora_info, colorspace), offsetof(theora_info, quick_p), offsetof(theora_info, codec_setup),
+		offsetof(theora_info, keyframe_mindistance), offsetof(theora_info, pixelformat),
+		sizeof(theora_state), offsetof(theora_state, granulepos), offsetof(theora_state, internal_decode),
+		sizeof(ogg_stream_state), sizeof(vorbis_dsp_state), sizeof(vorbis_block), sizeof(vorbis_info), sizeof(vorbis_comment),
+		CAPTUREVIDEOFORMAT_OGG_VORBIS_THEORA,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(*layout);
+}
+
+// There are 0 to 2 libraries that a test makes up, or 3 for the real ones, or 4 for those of
+// cap_ogg.c.
 void oracle_set_library(int mode)
 {
 	library_mode = mode;
@@ -4751,6 +5318,8 @@ qbool Sys_LoadDependency(const char **dllnames, dllhandle_t *handle, const dllfu
 	// The second one is libvorbisfile.
 	if (library_mode == 2 || (library_mode == 1 && strncmp(fcts->name, "ov_", 3)))
 		library = &library_mode;
+	if (library_mode == 4)
+		library = open_libraries == maker.missing ? NULL : &library_mode;
 	Con_Printf(", known %i:", *handle != NULL);
 	for (function = fcts;function->name;function++)
 	{
@@ -4764,6 +5333,12 @@ qbool Sys_LoadDependency(const char **dllnames, dllhandle_t *handle, const dllfu
 #else
 			*function->funcvariable = dlsym(library, function->name);
 #endif
+		else if (library_mode == 4)
+		{
+			for (i = 0;i < (int)(sizeof(maker_functions) / sizeof(*maker_functions));i++)
+				if (!strcmp(maker_functions[i].name, function->name))
+					*function->funcvariable = maker_functions[i].function;
+		}
 		else
 			for (i = 0;i < 8;i++)
 				if (!strcmp(madeup_functions[i].name, function->name))

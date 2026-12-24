@@ -599,6 +599,15 @@ wait; wait; wait; wait; wait; wait
 echo SOUND done
 cl_capturevideo 0
 wait
+snd_waterfx 0; stopsound
+cl_capturevideo_ogg 1; cl_capturevideo 1
+wait; wait
+play2 smoke/low; play smoke/stereo; playvol smoke/loop 0.4
+wait; wait; wait; wait; wait; wait
+playvideo smoke
+wait; wait; wait
+cl_capturevideo 0
+wait
 quit
 """
 
@@ -697,9 +706,9 @@ def read_thread_sounds(gamedir):
 def read_video(gamedir):
     """The video that the client recorded, as its sound, which has 16 bits and is stereo, its
     pictures, and everything else. That has zeros instead of the version of the engine."""
-    files = list(gamedir.rglob("*.avi"))
-    if len(files) != 1:
-        raise SystemExit(f"expected one video, found {files}")
+    files = sorted(gamedir.rglob("*.avi"))
+    if not files:
+        raise SystemExit("expected a video")
     data = files[0].read_bytes()
     size = lambda place: struct.unpack("<I", data[place + 4:place + 8])[0]
     version, movie = data.index(b"ISFT"), data.index(b"movi") + 4
@@ -715,6 +724,31 @@ def read_video(gamedir):
     # This has places in the file. They are the same, because all versions are equally long.
     rest.append(data[place:])
     return b"".join(sound), pictures, b"".join(rest)
+
+
+def read_ogg_video(gamedir):
+    """The second video that the client recorded. Each stream has a random number, so the pages
+    are returned without them and without their checksums, and as numbers how many each stream
+    has. Without the libraries for Ogg, the engine writes another AVI file."""
+    files = sorted(gamedir.rglob("*.ogv"))
+    if not files:
+        files = sorted(gamedir.rglob("*.avi"))
+        if len(files) != 2:
+            raise SystemExit(f"expected two videos, found {files}")
+        return b"", []
+    data, pages, streams, place = files[0].read_bytes(), [], {}, 0
+    while place < len(data):
+        header = data[place:place + 27]
+        if header[:4] != b"OggS":
+            raise SystemExit(f"{files[0]}: no page at {place}")
+        segments = data[place + 27:place + 27 + header[26]]
+        end = place + 27 + len(segments) + sum(segments)
+        serial = header[14:18]
+        number = list(streams).index(serial) if serial in streams else len(streams)
+        streams[serial] = streams.get(serial, 0) + 1
+        pages.append(header[:14] + bytes([number]) + header[18:22] + data[place + 26:end])
+        place = end
+    return b"".join(pages), list(streams.values())
 
 
 # --- rcon --------------------------------------------------------------------
@@ -1106,6 +1140,7 @@ def run_sounds(binary, gamedir, data):
             samples = read(directory)
             if kind == "sound":
                 samples, outcomes["pictures of the video"], outcomes["rest of the video"] = samples
+                outcomes["Ogg video"], pages = read_ogg_video(directory)
             outcomes[f"{kind}, samples"] = samples
             if kind == "sound" or samples is None or len(samples) == 4:
                 break
@@ -1115,6 +1150,7 @@ def run_sounds(binary, gamedir, data):
     if len(set(outcomes["pictures of the video"])) < 2:
         raise SystemExit(f"{binary}: the video has no pictures")
     print(f"{binary}: a video with {len(outcomes['pictures of the video'])} pictures and {len(video) // 4} samples of sound, "
+          + (f"an Ogg video with {' and '.join(map(str, pages))} pages, " if pages else "no libraries for Ogg videos, ")
           + ("" if any("will be streamed" in line for line in outcomes["sound, messages"]) else "no libvorbisfile, ")
           + ("no disk driver for the thread" if thread is None else f"{len(thread)} sounds from the thread"))
     if thread is not None and len(thread) != 4:
