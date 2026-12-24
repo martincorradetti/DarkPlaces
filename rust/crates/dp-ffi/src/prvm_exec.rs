@@ -491,6 +491,20 @@ unsafe fn store_place(program: *mut Program) {
     }
 }
 
+/// Whether the program knows the line of a statement in the source. The current statement can be
+/// the one before the first, if the program has just jumped there.
+///
+/// # Safety
+///
+/// The program must be loaded.
+unsafe fn has_line(program: *const Program, statement: c_int) -> bool {
+    // SAFETY: the caller guarantees this.
+    unsafe {
+        let statements = 0..(*program).statement_count;
+        !(*program).lines.is_null() && statements.contains(&statement)
+    }
+}
+
 /// Prints which functions wait for others.
 ///
 /// # Safety
@@ -511,7 +525,7 @@ pub unsafe extern "C" fn PRVM_StackTrace(prog: *mut Program) {
             let file = text(prog, (*function).file);
             let name = text(prog, (*function).name);
             let place = statement.wrapping_sub((*function).first_statement);
-            if (*prog).lines.is_null() {
+            if !has_line(prog, statement) {
                 let format = c"%12s : %s : statement %i\n";
                 engine::Con_Printf(format.as_ptr(), file, name, place);
                 continue;
@@ -973,7 +987,7 @@ unsafe fn describe_place(
         let file = text(program, (*function).file);
         let name = text(program, (*function).name);
         let place = statement.wrapping_sub((*function).first_statement);
-        if (*program).lines.is_null() {
+        if !has_line(program, statement) {
             engine::dpsnprintf(buffer, size, c"%s(%s, %i)".as_ptr(), file, name, place);
             return;
         }

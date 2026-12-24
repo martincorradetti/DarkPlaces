@@ -812,10 +812,11 @@ fn errors_match() {
         setup.functions[1].locals = [0, 32, 12, 3][i % 4];
         match i % 5 {
             0 => {
-                setup.statements[0] = Statement {
-                    op: GOTO,
-                    operands: [0, -1, -1],
-                };
+                // The second one goes on for ever.
+                setup.statements[0].op = NOT_F;
+                setup.statements[0].operands = [NUMBERS as c_int, -1, NUMBERS as c_int + 1];
+                setup.statements[1].op = GOTO;
+                setup.statements[1].operands = [0, -1, -1];
             }
             1 => setup.globals[CURRENT] = 0,
             _ => {}

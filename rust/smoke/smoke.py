@@ -817,8 +817,8 @@ def run_programs(binary, gamedir, data, client):
         if done.returncode != (0 if name == "calculate" else 1):
             raise SystemExit(f"{binary}: exit code {done.returncode} with programs, {name}\n" + text[-3000:])
         lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
-        # Not how long functions took, and what depends on the time.
-        messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|PROGRAMS start|execing programs|\"challenge |Draw_CachePic", line)]
+        # Not how long functions took, and what depends on the time, such as the number of frames.
+        messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|.*\d% StartFrame$|PROGRAMS start|execing programs|\"challenge |Draw_CachePic", line)]
     return messages
 
 
