@@ -517,13 +517,14 @@ pub(crate) fn client_program() -> *mut Program {
 /// Otherwise prints a message and gives none.
 #[inline(always)]
 fn known_place(place: c_int, size: usize, count: c_int) -> Option<usize> {
-    let known = usize::try_from(place).ok().zip(usize::try_from(count).ok());
-    let found = known.filter(|&(place, count)| size <= count && place <= count - size);
-    if found.is_none() {
-        // SAFETY: the format fits the value.
-        unsafe { engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!()) };
+    // A negative one becomes one that is too large.
+    let place = place as c_uint;
+    if u64::from(place) + size as u64 <= count.max(0) as u64 {
+        return Some(place as usize);
     }
-    found.map(|(place, _)| place)
+    // SAFETY: the format fits the value.
+    unsafe { engine::Con_Printf(c"Invalid fieldoffset at program.rs:%i\n".as_ptr(), line!()) };
+    None
 }
 
 impl Program {
