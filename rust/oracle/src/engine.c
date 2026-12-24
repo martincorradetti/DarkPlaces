@@ -15,25 +15,34 @@ void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
-// Tests run in parallel threads.
-static _Thread_local char console[1 << 18];
+// Tests run in parallel threads. This is too large for memory of the thread itself, which
+// is a part of its stack.
+#define CONSOLE_SIZE (1 << 22)
+static _Thread_local char *console;
 static _Thread_local size_t console_length;
+
+static char *console_start(void)
+{
+	if (!console && !(console = malloc(CONSOLE_SIZE)))
+		abort();
+	return console;
+}
 
 const char *oracle_console(size_t *length)
 {
 	*length = console_length;
 	console_length = 0;
-	return console;
+	return console_start();
 }
 
 void Con_Printf(const char *format, ...)
 {
 	va_list args;
-	size_t space = sizeof(console) - console_length;
+	size_t space = CONSOLE_SIZE - console_length;
 	int length;
 
 	va_start(args, format);
-	length = vsnprintf(console + console_length, space, format, args);
+	length = vsnprintf(console_start() + console_length, space, format, args);
 	va_end(args);
 	if (length < 0 || (size_t)length >= space)
 		abort(); // the test has to read it more often
@@ -1530,6 +1539,20 @@ entityframe_database_t *oracle_take_history(void)
 entityframe_database_t *oracle_history(void)
 {
 	return cl.entitydatabase;
+}
+
+// The same for cl_ents4.c.
+entityframe4_database_t *oracle_take_history4(void)
+{
+	entityframe4_database_t *d = cl.entitydatabase4;
+
+	cl.entitydatabase4 = NULL;
+	return d;
+}
+
+entityframe4_database_t *oracle_history4(void)
+{
+	return cl.entitydatabase4;
 }
 
 model_t *CL_GetModelByIndex(int modelindex)

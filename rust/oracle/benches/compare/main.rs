@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 mod bih;
 mod cl_ents;
+mod cl_ents4;
 mod cl_ents5;
 mod cl_ents_nq;
 mod collision;
@@ -85,6 +86,7 @@ fn main() {
     let bench = Bench { filter };
     bih::run(&bench);
     cl_ents::run(&bench);
+    cl_ents4::run(&bench);
     cl_ents5::run(&bench);
     cl_ents_nq::run(&bench);
     collision::run(&bench);

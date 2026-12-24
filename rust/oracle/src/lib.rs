@@ -7,6 +7,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 
 pub mod maps;
 pub mod skeletons;
+pub mod updates;
 
 /// `bih.c`
 pub mod bih {
@@ -1567,6 +1568,19 @@ pub mod cl_ents {
         pub fn oracle_history() -> *mut Database;
         /// The same, but the client forgets it.
         pub fn oracle_take_history() -> *mut Database;
+    }
+}
+
+/// `cl_ents4.c`
+pub mod cl_ents4 {
+    use dp_ffi::database4::Database;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityFrame4_CL_ReadFrame();
+        /// What the client remembers, or null.
+        pub fn oracle_history4() -> *mut Database;
+        /// The same, but the client forgets it.
+        pub fn oracle_take_history4() -> *mut Database;
     }
 }
 

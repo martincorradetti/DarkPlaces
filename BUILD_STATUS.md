@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents5.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_infostring.c`, `com_msg.c`, `curves.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `svbsp.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `snd_mix.c`, `snd_wav.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -36,19 +36,19 @@ The first two platforms are checked on every push, always from a fresh checkout 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-23, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
+Last full local run: 2026-12-24, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 36 migrated files |
+| lists | passed | 37 migrated files |
 | rust | passed | no warnings, 111 unit tests |
 | compile | passed | 225 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 127 differential tests |
+| equivalence | passed | 129 differential tests |
 | runtime | passed | server identical: 1656 lines; client identical: 1733 lines, 6 screenshots and the sound |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 223 objects compared, none stale |
-| bench | passed | 128 benchmarks, over 10% slower: TraceLineTriangleMesh +20.2%, AnglesFromVectors, 256 +21.9%, Matrix4x4_ToBonePose7s, 64 +47.6%, AnimateVertices_SSE, positions +19.7%, S_MixToBuffer, mono +15.5%, S_MixToBuffer, mono, 8 speakers +11.2%, S_MixToBuffer, no sounds, 16 bits +40.3%, S_MixToBuffer, no sounds, 8 speakers C +46.7%, S_MixToBuffer, no sounds, effects +14.0%, getsamplesfloat, 8 bits, 1000 +17.0%, getsamplesfloat, 16 bits, 1000 +18.0%, SV_movestep +13.3%, SVBSP 200 queries +19.5%, u8_tolower, 31 characters +58.4%, World_EntitiesInBox, small, 64 +30.4%, World_EntitiesInBox, large, 64 +13.1% |
+| bench | passed | 129 benchmarks, over 10% slower: AnglesFromVectors, 256 +22.5%, Matrix4x4_ToBonePose7s, 64 +48.8%, AnimateVertices_SSE, positions +24.3%, AnimateVertices_SSE, with normals +10.2%, S_MixToBuffer, mono +16.1%, S_MixToBuffer, stereo +10.2%, S_MixToBuffer, mono, 8 speakers +11.8%, S_MixToBuffer, no sounds, 16 bits +40.9%, S_MixToBuffer, no sounds, 8 speakers C +47.3%, S_MixToBuffer, no sounds, effects +13.9%, getsamplesfloat, 8 bits, 1000 +16.2%, getsamplesfloat, 16 bits, 1000 +18.2%, EntityFrameCSQC_WriteFrame +12.1%, SV_movestep +12.2%, SVBSP 200 queries +24.8%, u8_tolower, 31 characters +57.9%, World_EntitiesInBox, small, 64 +21.7%, World_EntitiesInBox, large, 64 +45.4% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -59,6 +59,7 @@ Written by `rust/tools/verify.py --write-status`.
 |---|---|---|---|
 | `bih.c` | 1 | 2 | All traces go through the trees it builds. The search, which only decals use, isn't reached |
 | `cl_ents.c` | 4 | 1 | Not reached: only the old protocols DP1 to DP3 use it ([bug 7](KNOWN_BUGS.md#7)). Checked once by hand in a copy where the bugs 7 and 63 are fixed: with DP1, DP2 and DP3 the same output and screenshots as with C |
+| `cl_ents4.c` | 1 | 1 | Not reached: nobody can join a server with protocol DP4 ([bug 8](KNOWN_BUGS.md#8)). Checked once by hand in a copy where that bug is fixed: the same output and screenshots as with C |
 | `cl_ents5.c` | 1 | 1 | Everything that a player sees with protocol DP7, the default, in the runtime test and in most demos. Skeletons that the server controls aren't reached |
 | `cl_ents_nq.c` | 1 | 2 | What a client sees with QUAKEDP, NEHAHRAMOVIE and NEHAHRABJP3: thirteen things that move, change in all ways or disappear. Wrong positions, or things that don't disappear, change the screenshots |
 | `collision.c` | 9 | 9 | Everything that moves or is traced, against brushes, curves, a box, a model and a turned copy of the map; the cache for traces through light that bounces, client only. Wrong distances, a box that isn't turned with the model, or wrong results from the cache change the output |

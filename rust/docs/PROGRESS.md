@@ -8,14 +8,14 @@ Last updated: 2026-12-23
 | 2. Engine services | All 9 files migrated, C is still the default |
 | 3. Collision and world | 2 of 3 parts migrated: `collision.c` and `world.c`. Missing are the traces in `model_brush.c` |
 | 4. Files and formats | 3 files migrated: `wad.c`, `palette.c`, `snd_wav.c` |
-| 5. Network | 8 files migrated: `cl_ents.c`, `cl_ents5.c`, `cl_ents_nq.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
+| 5. Network | 9 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `protocol.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
 | 6. QuakeC | Not started |
 | 7. Server, client, sound | 3 files migrated: `snd_mix.c`, `sv_move.c`, `phys.c` |
 | 8. Renderer | 1 file migrated: `meshqueue.c` |
 
-36 of 118 C files have a Rust replacement: about 14,500 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+37 of 118 C files have a Rust replacement: about 14,600 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c` and `cl_ents.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c` and `cl_ents4.c` were reviewed later in the same way: no difference that the engine can reach. New files without such a review are listed here, so that they can be looked at later: none.
 
 ## Migrated files
 
@@ -57,6 +57,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `sv_ents5.c` | Same bytes, same messages on the console and same memory of what was sent, for 1,200 random games of up to 90 frames, with messages that arrive, get lost or are too small, attached objects, animations and skeletons | 17 to 32% faster | C |
 | `cl_ents5.c` | Same entities, same poses of bones, same errors and same messages on the console for 2,500 random clients that read up to 6 frames each, a fifth of them damaged | 32% faster | C |
 | `cl_ents.c` | Same entities, same history and same messages on the console for 600 random clients that read up to 80 frames each, a fifth of them damaged, for 40,000 single updates, and for 360 frames with up to 65,536 entities | 4% slower | C |
+| `cl_ents4.c` | Same entities, same history and same messages on the console for 500 random clients that read up to 80 frames each, a sixth of them damaged and a sixth with frames that get lost | 4% slower | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 

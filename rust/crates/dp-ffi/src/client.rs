@@ -2,9 +2,13 @@
 
 use core::ffi::{c_int, c_void};
 
+#[cfg(any(feature = "cl_ents4", feature = "cl_ents5"))]
+use dp_net::entity::ACTIVE_NETWORK;
 use dp_net::entity::EntityState;
 use dp_net::message::Reader;
 
+#[cfg(any(feature = "cl_ents4", feature = "cl_ents5"))]
+use crate::engine::{self, Con_Printf};
 use crate::message::Message;
 use crate::raw;
 
@@ -51,6 +55,8 @@ pub(crate) struct Entities {
     pub move_sequence: *mut u32,
     /// `entityframe_database_t`, or null: what `cl_ents.rs` remembers.
     pub history: *mut *mut c_void,
+    /// `entityframe4_database_t`, or null: what `cl_ents4.rs` remembers.
+    pub history4: *mut *mut c_void,
 }
 
 impl Entities {
@@ -94,5 +100,27 @@ pub(crate) unsafe fn read<T>(read: impl FnOnce(&mut Reader) -> T) -> T {
         (*message).position = reader.position as c_int;
         (*message).bad_read = reader.bad;
         result
+    }
+}
+
+/// Prints whether an entity has come or gone, for `developer_networkentities 2`.
+///
+/// # Safety
+///
+/// `entity` must be readable, with this number.
+#[cfg(any(feature = "cl_ents4", feature = "cl_ents5"))]
+pub(crate) unsafe fn report_change(entity: *const Entity, number: c_int) {
+    // SAFETY: the caller guarantees this. Only this thread changes the setting, and the
+    // formats have one whole number.
+    unsafe {
+        let [new, old] = [(*entity).current.active, (*entity).previous.active];
+        if engine::developer_networkentities.integer < 2 || new == old {
+            return;
+        }
+        if new == ACTIVE_NETWORK {
+            Con_Printf(c"entity #%i has become active\n".as_ptr(), number);
+        } else if old != 0 {
+            Con_Printf(c"entity #%i has become inactive\n".as_ptr(), number);
+        }
     }
 }

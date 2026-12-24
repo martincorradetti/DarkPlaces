@@ -8,7 +8,7 @@ use dp_net::entity::{ACTIVE_NETWORK, EntityState, MAX_ENTITIES};
 use dp_net::message::Protocol;
 use dp_net::update5::{self, Damage, Skeletons, part};
 
-use crate::client::{CL_ExpandEntities, CL_MoveLerpEntityStates, Entities, read};
+use crate::client::{CL_ExpandEntities, CL_MoveLerpEntityStates, Entities, read, report_change};
 use crate::engine::{self, Con_Print, Con_Printf};
 use crate::message::Message;
 use crate::model::Model;
@@ -146,15 +146,7 @@ pub unsafe extern "C" fn EntityFrame5_CL_ReadFrame() {
             if is_active {
                 CL_MoveLerpEntityStates(known);
             }
-            if engine::developer_networkentities.integer >= 2
-                && (*state).active != (*known).previous.active
-            {
-                if is_active {
-                    Con_Printf(c"entity #%i has become active\n".as_ptr(), entity);
-                } else if (*known).previous.active != 0 {
-                    Con_Printf(c"entity #%i has become inactive\n".as_ptr(), entity);
-                }
-            }
+            report_change(known, entity);
         }
     }
 }

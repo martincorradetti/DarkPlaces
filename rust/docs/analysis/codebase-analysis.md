@@ -99,6 +99,7 @@ What the first candidates own and touch:
 | `cl_ents_nq` | None; changes the entities in `cl`, which move in memory when there are more | Migrated. `rust/bridge_common.c` tells it where they are |
 | `sv_ents5` | One block per client and one for its entities, which grows, from the memory pool of the server. `sv_main.c` and `sv_ents.c` read the number of the last frame | Migrated. The bones of skeletons belong to the game, which can free them |
 | `cl_ents` | One block with the history, in the memory pool of the level; `cl` has the pointer. Changes the entities in `cl` | Migrated. Shares `History` with `com_ents`. |
+| `cl_ents4` | One block with the history, in the memory pool of the level; `cl` has the pointer. Changes the entities in `cl` | Migrated. Shares `Database` with `com_ents4`. |
 | `cl_ents5` | Skeletons for the level, in its memory pool; `cl` has the pointer. Changes the entities in `cl` | Migrated. `rust/bridge_common.c` tells it where everything is |
 
 ## How a frame runs

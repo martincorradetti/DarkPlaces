@@ -16,6 +16,7 @@ const FILES: &[(&str, &[&str])] = &[
             "EntityFrame_MostRecentlyRecievedFrameNum",
         ],
     ),
+    ("cl_ents4.c", &["EntityFrame4_CL_ReadFrame"]),
     ("cl_ents5.c", &["EntityFrame5_CL_ReadFrame"]),
     (
         "cl_ents_nq.c",

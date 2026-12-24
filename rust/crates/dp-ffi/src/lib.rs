@@ -8,11 +8,18 @@
 pub mod bih;
 #[cfg(feature = "cl_ents")]
 pub mod cl_ents;
+#[cfg(feature = "cl_ents4")]
+pub mod cl_ents4;
 #[cfg(feature = "cl_ents5")]
 pub mod cl_ents5;
 #[cfg(feature = "cl_ents_nq")]
 pub mod cl_ents_nq;
-#[cfg(any(feature = "cl_ents", feature = "cl_ents5", feature = "cl_ents_nq"))]
+#[cfg(any(
+    feature = "cl_ents",
+    feature = "cl_ents4",
+    feature = "cl_ents5",
+    feature = "cl_ents_nq"
+))]
 pub mod client;
 #[cfg(feature = "collision")]
 pub mod collision;
@@ -30,7 +37,7 @@ pub mod com_msg;
 pub mod curves;
 #[cfg(any(feature = "cl_ents", feature = "com_ents"))]
 pub mod database;
-#[cfg(any(feature = "com_ents4", feature = "sv_ents4"))]
+#[cfg(any(feature = "cl_ents4", feature = "com_ents4", feature = "sv_ents4"))]
 pub mod database4;
 #[cfg(any(feature = "palette", feature = "wad"))]
 mod file;
@@ -55,6 +62,7 @@ pub mod mdfour;
 pub mod meshqueue;
 #[cfg(any(
     feature = "cl_ents",
+    feature = "cl_ents4",
     feature = "cl_ents5",
     feature = "cl_ents_nq",
     feature = "com_msg",
