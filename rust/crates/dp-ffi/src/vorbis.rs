@@ -1,6 +1,5 @@
-//! What `snd_ogg.c` and `cap_ogg.c` share: loading libraries, and the structures of `libogg`
-//! and `libvorbis`, as the engine declares them. Most of the fields are only here because it
-//! has to know how large they are.
+//! The structures of `libogg` and `libvorbis`, as `snd_ogg.c` and `cap_ogg.c` declare them.
+//! Most of the fields are only here because the engine has to know how large they are.
 
 use core::ffi::{c_char, c_float, c_int, c_long, c_uchar, c_void};
 use core::ptr;
@@ -122,33 +121,6 @@ pub struct Comment {
     pub comment_lengths: *mut c_int,
     pub comments: c_int,
     pub vendor: *mut c_char,
-}
-
-/// `dllfunction_t`: a function to look for in a library, and where to store it.
-#[repr(C)]
-pub(crate) struct LibraryFunction {
-    pub(crate) name: *const c_char,
-    pub(crate) place: *mut *mut c_void,
-}
-
-impl LibraryFunction {
-    /// The end of a list.
-    pub(crate) const END: Self = Self {
-        name: ptr::null(),
-        place: ptr::null_mut(),
-    };
-}
-
-unsafe extern "C" {
-    /// Loads a library, which can have several names. Both lists end with null. Returns
-    /// whether it was found and has all of the functions. If not, they are set to null.
-    pub(crate) fn Sys_LoadDependency(
-        names: *mut *const c_char,
-        handle: *mut *mut c_void,
-        functions: *const LibraryFunction,
-    ) -> bool;
-    /// Closes a library, unless that is null, and sets it to null.
-    pub(crate) fn Sys_FreeLibrary(handle: *mut *mut c_void);
 }
 
 /// The names of `libvorbis`, and a null pointer.

@@ -497,6 +497,26 @@ def build_wave(rng, rate, channels, bits, frames, loop=None, kind=1):
     return chunk(b"RIFF", b"WAVE" + chunks + chunk(b"data", data))
 
 
+def build_module():
+    """A music module for ProTracker, with one pattern and two repeated instruments."""
+    waves = [bytes(int(100 * math.sin(math.tau * i / 32)) & 255 for i in range(64)),
+             bytes(4 * (i % 32) & 127 for i in range(64))]
+    data = b"tune".ljust(20, b"\0")
+    for i in range(31):
+        length = len(waves[i]) // 2 if i < len(waves) else 0
+        data += struct.pack(">22sH2B2H", b"", length, 0, 48 if length else 0, 0, max(length, 1))
+    data += bytes([1, 127]) + bytes(128) + b"M.K."
+    periods = 428, 339, 285, 214
+    for row in range(64):
+        for channel in range(4):
+            sounding = row % (channel + 1) == 0
+            period = periods[(row + channel) % 4] if sounding else 0
+            # The first note makes it faster.
+            effect = 0xF03 if row == channel == 0 else 0
+            data += struct.pack(">2H", period, (1 + channel % 2) * sounding << 12 | effect)
+    return data + b"".join(waves)
+
+
 def build_sounds():
     rng = random.Random(11025)
     whole = build_wave(rng, 22050, 1, 16, 9000)
@@ -606,6 +626,25 @@ play2 smoke/low; play smoke/stereo; playvol smoke/loop 0.4
 wait; wait; wait; wait; wait; wait
 playvideo smoke
 wait; wait; wait
+cl_capturevideo 0
+wait
+quit
+"""
+
+# The same for a music module, in stereo. The second time, it plays from its start, and its
+# sound is mixed with the first.
+MODULE_SCRIPT = """
+snd_waterfx 0
+cl_capturevideo 1
+wait; wait
+echo SOUND start
+play2 smoke/tune.mod
+wait; wait; wait; wait; wait; wait
+playvol smoke/tune.mod 0.5
+wait; wait; wait
+echo SOUND done
+stopsound
+wait
 cl_capturevideo 0
 wait
 quit
@@ -995,9 +1034,10 @@ def run(binary, gamedir, client):
                "+developer", "1", "+rcon_password", PASSWORD.decode(),
                # Monsters, and random textures and shapes, have to come out the same each time.
                "+sv_random_seed", "1"]
-    if client == "sound":
-        # Mixes four channels, of which the video has the first two. Few and small frames.
-        command += ["-simsound", "-sndquad", "-sndspeed", "32000", "+snd_mutewhenidle", "0",
+    if client in ("sound", "module"):
+        # Usually mixes four channels, of which the video has the first two. Few and small
+        # frames.
+        command += ["-simsound", "-sndstereo" if client == "module" else "-sndquad", "-sndspeed", "32000", "+snd_mutewhenidle", "0",
                     "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+viewsize", "120",
                     "+cl_startdemos", "0", "+cl_capturevideo_ogg", "0", "+cl_capturevideo_fps", "2",
                     "+cl_capturevideo_printfps", "0",
@@ -1058,7 +1098,7 @@ def run(binary, gamedir, client):
                     "+cl_minfps", "0",  # lowers the quality on a slow computer
                     "+developer_networkentities", "2", "+connect", f"127.0.0.1:{server.port}"]
     elif client != "thread":
-        command += ["+map", "flooded" if client == "sound" else "smoke"]
+        command += ["+map", "flooded" if client in ("sound", "module") else "smoke"]
     if client is True:
         command += ["+r_restart"]  # makes the textures again, now that the random sequence is known
     # Only for "thread": the audio library calls the mixer and writes what it gets to a
@@ -1081,7 +1121,7 @@ def run(binary, gamedir, client):
                 time.sleep(0.05)
 
         try:
-            marker = {"sound": b"SOUND done", "thread": b"SOUND done", "quakeworld": b"QUAKEWORLD done"}
+            marker = {"sound": b"SOUND done", "module": b"SOUND done", "thread": b"SOUND done", "quakeworld": b"QUAKEWORLD done"}
             wait_for(marker.get(client, b"SMOKE done"), "the map to finish")
             if not client:  # smoke.qc makes a client take a screenshot and quit
                 rcon(port, b"wrong-password", b"echo SMOKE-BADAUTH")
@@ -1109,11 +1149,11 @@ def run(binary, gamedir, client):
         lines = [re.sub("\x1b\\[[0-9;]*m|^Connect: signon stage . of .", "", line).strip() for line in text.splitlines()]
         words = "copy ", "remove ", "delta ", "baseline ", "ReadFields ", "WARNING: U_REMOVE"
         return [line for line in lines if line.startswith(words)]
-    if client in ("sound", "thread"):
+    if client in ("sound", "module", "thread"):
         lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
         lines = lines[lines.index("SOUND start"):lines.index("SOUND done")]
         # Also what the client wants from the audio library, and what it gets.
-        words = "Missing ", "Microsoft ", "Total resident", "Wanted audio ", "Obtained audio ", "Channels ", "Format ", "Frequency ", "Samples "
+        words = "Decoding ", "Module ", "Channels ", "Missing ", "Microsoft ", "Total resident", "Wanted audio ", "Obtained audio ", "Format ", "Frequency ", "Samples "
         return [line for line in lines if "smoke/" in line or line.startswith(words)]
     lines = [line for line in text.splitlines()
              if line.startswith(("SMOKE ", "GetLightInfo: ", "occluders: ", "queries  : ", "server areagrid ", "DP8 ", "protocol: ",
@@ -1130,8 +1170,13 @@ def run(binary, gamedir, client):
 
 
 def run_sounds(binary, gamedir, data):
-    """Runs a client twice for its sounds. Returns what it printed and the sounds."""
+    """Runs a client three times for its sounds. Returns what it printed and the sounds."""
     outcomes = {}
+    directory = gamedir / "module"
+    shutil.copytree(data, directory)
+    (directory / "id1" / "sound.cfg").write_text(MODULE_SCRIPT)
+    outcomes["module, messages"] = run(binary, directory, "module")
+    module = outcomes["module, samples"] = read_video(directory)[0]
     for kind, read in ("sound", read_video), ("thread", read_thread_sounds):
         for attempt in range(3):
             directory = gamedir / f"{kind}{attempt}"
@@ -1147,11 +1192,16 @@ def run_sounds(binary, gamedir, data):
     video, thread = outcomes["sound, samples"], outcomes["thread, samples"]
     if len(video) - video.count(0) < 500_000:
         raise SystemExit(f"{binary}: the video is nearly silent")
+    # The library for modules isn't on every machine.
+    has_module = any("smoke/tune.mod\" will be streamed" in line for line in outcomes["module, messages"])
+    if (len(module) - module.count(0) > 200_000) != has_module:
+        raise SystemExit(f"{binary}: the music module " + ("can't be heard" if has_module else "shouldn't be heard"))
     if len(set(outcomes["pictures of the video"])) < 2:
         raise SystemExit(f"{binary}: the video has no pictures")
     print(f"{binary}: a video with {len(outcomes['pictures of the video'])} pictures and {len(video) // 4} samples of sound, "
           + (f"an Ogg video with {' and '.join(map(str, pages))} pages, " if pages else "no libraries for Ogg videos, ")
-          + ("" if any("will be streamed" in line for line in outcomes["sound, messages"]) else "no libvorbisfile, ")
+          + ("" if any('.ogg" will be streamed' in line for line in outcomes["sound, messages"]) else "no libvorbisfile, ")
+          + ("" if has_module else "no libxmp, ")
           + ("no disk driver for the thread" if thread is None else f"{len(thread)} sounds from the thread"))
     if thread is not None and len(thread) != 4:
         raise SystemExit(f"{binary}: expected 4 sounds")
@@ -1324,6 +1374,7 @@ def write_data(root):
     (game / "sound" / "smoke").mkdir(parents=True)
     for name, data in build_sounds().items():
         (game / "sound" / "smoke" / f"{name}.wav").write_bytes(data)
+    (game / "sound" / "smoke" / "tune.mod").write_bytes(build_module())
     # Two compressed sounds, made with ffmpeg: a stereo one that is repeated, and one of 3.6
     # seconds, which is decompressed while it is played. Their tags change the volume.
     for file in sorted((HERE / "sounds").glob("*.ogg")):

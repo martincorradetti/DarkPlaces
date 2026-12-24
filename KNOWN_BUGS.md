@@ -106,6 +106,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [143](#143) | `cd eject` | `cd_shared.c` | Music goes on | Reproduced in a test | Same as C |
 | [146](#146) | Ogg videos of an odd size | `cap_ogg.c` | The last column or row has wrong colors | By reading | Same as C |
 | [147](#147) | A full disk while recording Ogg | `cap_ogg.c` | Not noticed | Reproduced in a test | Same as C |
+| [152](#152) | Music modules skip | `snd_xmp.c` | Clicks, a few times per second | Reproduced in a test | Same as C |
+| [153](#153) | Modules that can't start | `snd_xmp.c` | Uses more and more memory | Reproduced in a test | Corrected |
 
 ## 1
 
@@ -977,6 +979,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `cl_capturevideo 1` with a nearly full disk. The test has such disks; not tried in the game.
 - **Solution:** set `cls.capturevideo.error`, as `cap_avi.c` does.
 - **In Rust:** the same as in C.
+
+## 152
+
+**Music modules skip whenever more of them is rendered**
+
+- **Location:** `snd_xmp.c`, `XMP_GetSamplesFloat`. What wasn't played yet is moved to the start of the buffer, but then the new samples are written to the same place (`per_ch->buffer + done`, where `done` is 0), instead of behind it. So a short part is lost, and an old one is repeated at the end. With 48,000 samples per second in stereo, this happens every 0.3 seconds.
+- **Reproduce:** play a module (`play music.xm`) with libxmp installed.
+- **Solution:** write behind what was kept: `per_ch->buffer + per_ch->buffer_numframes * f`.
+- **In Rust:** the same as in C.
+
+## 153
+
+**A module that can't be started uses more and more memory**
+
+- **Location:** `snd_xmp.c`, `XMP_GetSamplesFloat`. If `xmp_start_player` or `xmp_set_player` fails, the player of libxmp isn't freed, and the next request for samples makes another one.
+- **Reproduce:** only seen with a made-up library. No file is known for which the real one does this.
+- **Solution:** free the player with `xmp_end_player`, `xmp_release_module` and `xmp_free_context`.
+- **In Rust:** the player is freed.
 
 ## Not a bug in the engine
 

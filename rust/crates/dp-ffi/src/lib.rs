@@ -79,6 +79,8 @@ pub mod hmac;
     feature = "mod_skeletal_animatevertices_sse"
 ))]
 mod lanes;
+#[cfg(any(feature = "cap_ogg", feature = "snd_ogg", feature = "snd_xmp"))]
+mod library;
 #[cfg(feature = "mathlib")]
 pub mod mathlib;
 #[cfg(feature = "matrixlib")]
@@ -187,12 +189,15 @@ pub mod snd_ogg;
 pub mod snd_sdl;
 #[cfg(feature = "snd_wav")]
 pub mod snd_wav;
+#[cfg(feature = "snd_xmp")]
+pub mod snd_xmp;
 #[cfg(any(
     feature = "snd_mem",
     feature = "snd_mix",
     feature = "snd_ogg",
     feature = "snd_sdl",
-    feature = "snd_wav"
+    feature = "snd_wav",
+    feature = "snd_xmp"
 ))]
 pub mod sound;
 #[cfg(feature = "sv_demo")]

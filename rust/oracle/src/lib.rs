@@ -1804,6 +1804,27 @@ pub mod sound {
     }
 }
 
+/// `snd_xmp.c`, with a made-up library.
+pub mod snd_xmp {
+    use super::*;
+    use dp_ffi::sound::Sfx;
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_XMP_OpenLibrary() -> bool;
+        pub fn c_XMP_CloseLibrary();
+        pub fn c_XMP_LoadModFile(filename: *const c_char, sfx: *mut Sfx) -> bool;
+
+        /// The sizes and offsets of the parts that Rust knows. Returns how many, at most 64.
+        pub fn oracle_tuner_layout(out: *mut usize) -> usize;
+        /// The version of the made-up library, and how many players it can still make. Returns
+        /// how many haven't been freed.
+        pub fn oracle_set_tuner(version: c_uint, left: c_int) -> c_int;
+        /// What the engine mixes: samples per second, bytes per sample, and channels.
+        pub fn oracle_set_mixer(speed: c_int, width: c_int, channels: c_int);
+    }
+}
+
 /// `snd_ogg.c`, with a made-up library.
 pub mod snd_ogg {
     use super::*;

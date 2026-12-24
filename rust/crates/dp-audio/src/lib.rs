@@ -3,6 +3,7 @@
 
 pub mod file;
 pub mod mix;
+pub mod module;
 pub mod music;
 pub mod ogg;
 pub mod output;

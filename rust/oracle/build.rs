@@ -572,6 +572,10 @@ const FILES: &[(&str, &[&str])] = &[
     ),
     ("snd_wav.c", &["S_LoadWavFile", "wav_fetcher"]),
     (
+        "snd_xmp.c",
+        &["XMP_OpenLibrary", "XMP_CloseLibrary", "XMP_LoadModFile"],
+    ),
+    (
         "sv_demo.c",
         &[
             "SV_StartDemoRecording",
@@ -764,6 +768,14 @@ const PARTS: &[(&str, &str, &str)] = &[
         "// Per-sfx data structure\n",
         "} ogg_stream_perchannel_t;\n",
     ),
+    ("snd_xmp.c", "struct xmp_channel {\n", "};\n"),
+    ("snd_xmp.c", "struct xmp_module {\n", "};\n"),
+    ("snd_xmp.c", "struct xmp_module_info {\n", "};\n"),
+    (
+        "snd_xmp.c",
+        "// Per-sfx data structure\n",
+        "} xmp_stream_perchannel_t;\n",
+    ),
 ];
 
 /// Because of bug 7 in `KNOWN_BUGS.md`, this file doesn't remember the entities that it has
@@ -773,6 +785,11 @@ const COPY_START: &str = "\tn = info->firstentity % MAX_ENTITY_DATABASE;\n";
 const COPY_END: &str = "sizeof(entity_state_t) * (numentities - e));\n";
 const COPY: &str = "\tfor (e = 0;e < numentities;e++)
 \t\td->entitydata[(info->firstentity + e) % MAX_ENTITY_DATABASE] = *entitydata[e];
+";
+
+const MODULES: &str = "#undef XMP_LoadModFile
+#define XMP_LoadModFile oracle_load_module
+qbool oracle_load_module(const char *filename, struct sfx_s *sfx);
 ";
 
 fn main() {
@@ -839,6 +856,14 @@ fn main() {
             let (_, after) = rest.split_once(COPY_END).expect("where that ends");
             let path = Path::new(&out).join(file);
             std::fs::write(&path, [before, COPY, after].concat()).unwrap();
+            build.file(path);
+        } else if *file == "snd_mem.c" {
+            // It loads modules that a test makes up, see `engine.c`.
+            let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            let include = "#include \"snd_xmp.h\"\n";
+            let (before, after) = text.split_once(include).expect("where it is declared");
+            let path = Path::new(&out).join(file);
+            std::fs::write(&path, [before, include, MODULES, after].concat()).unwrap();
             build.file(path);
         } else {
             build.file(path);

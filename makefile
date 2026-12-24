@@ -89,7 +89,7 @@ endif
 DP_RUST?=disabled
 MIGRATED=bih cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw collision com_crc16 com_ents com_ents4 com_game com_infostring com_msg curves dpvsimpledecode filematch fractalnoise hmac mathlib matrixlib mdfour meshqueue mod_skeletal_animatevertices_generic mod_skeletal_animatevertices_sse model_sprite palette phys polygon portals protocol r_explosion r_lightning r_modules r_sky r_stats r_sprites sv_demo sv_ents sv_ents4 sv_ents5 sv_ents_csqc sv_ents_nq sv_move sv_save svbsp taskqueue utf8lib wad world
 # The same for files that only the client has
-MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav
+MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav snd_xmp
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT)
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
@@ -112,6 +112,8 @@ ifneq ($(findstring LINK_TO_LIBVORBIS,$(CC) $(CFLAGS_EXTRA)),)
 endif
 OBJ_MIGRATED=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED)))
 OBJ_MIGRATED_CLIENT=$(addsuffix .o,$(filter-out $(RUST_MODULES),$(MIGRATED_CLIENT)))
+# Set below, because it depends on DP_LINK_XMP.
+OBJ_MIGRATED_CLIENT:=$(filter-out snd_xmp.o,$(OBJ_MIGRATED_CLIENT))
 # Neither version is needed without this.
 ifneq ($(DP_VIDEO_CAPTURE), enabled)
 	RUST_MODULES:=$(filter-out cap_avi cap_ogg,$(RUST_MODULES))
@@ -400,6 +402,14 @@ else ifeq ($(DP_LINK_XMP), dlopen)
 	OBJ_SND_XMP=snd_xmp.o
 	LIB_SND_XMP=
 	CFLAGS_SND_XMP=-DUSEXMP
+endif
+# The Rust version always loads the library when the engine starts. sys.h also sets this for Android
+# and iOS.
+ifneq ($(DP_LINK_XMP)$(findstring LINK_TO_LIBXMP,$(CC) $(CFLAGS_EXTRA)), dlopen)
+	RUST_MODULES:=$(filter-out snd_xmp,$(RUST_MODULES))
+endif
+ifneq ($(filter snd_xmp,$(RUST_MODULES)),)
+	OBJ_SND_XMP=
 endif
 
 

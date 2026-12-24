@@ -52,6 +52,7 @@ mod snd_mix;
 mod snd_ogg;
 mod snd_sdl;
 mod snd_wav;
+mod snd_xmp;
 mod sv_demo;
 mod sv_ents;
 mod sv_ents4;
@@ -151,6 +152,7 @@ fn main() {
     snd_ogg::run(&bench);
     snd_sdl::run(&bench);
     snd_wav::run(&bench);
+    snd_xmp::run(&bench);
     sv_demo::run(&bench);
     sv_ents::run(&bench);
     sv_ents4::run(&bench);

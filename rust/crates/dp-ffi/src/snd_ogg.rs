@@ -12,9 +12,10 @@ use core::ptr;
 use dp_audio::ogg::{self, Decoder, Origin, Place, Tags, Window};
 
 use crate::engine::Setting;
+use crate::library::{LibraryFunction, Sys_FreeLibrary, Sys_LoadDependency};
 use crate::sound::{Channel, FS_LoadFile, Fetcher, Format, Sfx, developer_loading, snd_mempool};
+use crate::vorbis::VORBIS;
 pub use crate::vorbis::{Block, Comment, DspState, Info, PackBuffer, StreamState};
-use crate::vorbis::{LibraryFunction, Sys_FreeLibrary, Sys_LoadDependency, VORBIS};
 use crate::{engine, raw};
 
 // The structures of the libraries, as `snd_ogg.c` declares them. Most is only here because the

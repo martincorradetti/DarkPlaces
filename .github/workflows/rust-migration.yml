@@ -77,7 +77,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            fteqcc xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libsdl2-2.0-0 libjpeg-turbo8 libvorbisfile3 libvorbisenc2 libtheora0
+            fteqcc xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libsdl2-2.0-0 libjpeg-turbo8 libvorbisfile3 libvorbisenc2 libtheora0 libxmp4
       - uses: actions/download-artifact@v8
         with:
           pattern: linux-*

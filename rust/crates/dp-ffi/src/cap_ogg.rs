@@ -15,10 +15,11 @@ use dp_image::avi::{Conversion, Plane, convert_planes};
 use dp_image::ogv::{Encoding, Page, Wishes, first_page, sound_quality, speaker_places};
 
 use crate::engine::{OwnSetting, Setting};
+use crate::library::{Sys_FreeLibrary, load};
 use crate::recording::{Bridge_Recording, Recording, SoundFrame};
 use crate::recording::{FS_Close, FS_Write, fraction, start, tempmempool, vid_pixelheight};
+use crate::vorbis::VORBIS;
 use crate::vorbis::{Block, Comment, DspState, Info, StreamState};
-use crate::vorbis::{LibraryFunction, Sys_FreeLibrary, Sys_LoadDependency, VORBIS};
 use crate::{engine, raw};
 
 const FILE: &CStr = c"cap_ogg.rs";
@@ -183,90 +184,52 @@ const HALF_COLORS: c_uint = 0;
 /// `TH_ENCCTL_SET_VP3_COMPATIBLE`
 const SET_VP3: c_int = 10;
 
-/// Declares the functions of the libraries, with their names there. `Loaded` is what the
-/// engine finds, and `Library` has all of them.
-macro_rules! functions {
-    ($($list:ident { $($place:ident: $name:literal, fn($($argument:ty),*) $(-> $result:ty)?;)* })*) => {
-        #[derive(Clone, Copy)]
-        struct Loaded {
-            $($($place: Option<unsafe extern "C" fn($($argument),*) $(-> $result)?>,)*)*
-        }
-
-        impl Loaded {
-            const NONE: Self = Self { $($($place: None,)*)* };
-
-            $(
-                /// The functions of one library, for [`Sys_LoadDependency`].
-                fn $list(loaded: *mut Self) -> impl AsRef<[LibraryFunction]> {
-                    [$(LibraryFunction {
-                        name: $name.as_ptr(),
-                        // SAFETY: only a place in it, which the callers have.
-                        place: unsafe { (&raw mut (*loaded).$place).cast() },
-                    },)* LibraryFunction::END]
-                }
-            )*
-        }
-
-        #[derive(Clone, Copy)]
-        struct Library {
-            $($($place: unsafe extern "C" fn($($argument),*) $(-> $result)?,)*)*
-        }
-
-        impl Library {
-            fn new(loaded: &Loaded) -> Option<Self> {
-                Some(Self { $($($place: loaded.$place?,)*)* })
-            }
-        }
-    };
-}
-
-functions! {
+crate::library::symbols! {
     ogg {
-        stream_add: c"ogg_stream_packetin", fn(*mut StreamState, *mut Packet) -> c_int;
-        stream_page: c"ogg_stream_pageout", fn(*mut StreamState, *mut OggPage) -> c_int;
-        stream_flush: c"ogg_stream_flush", fn(*mut StreamState, *mut OggPage) -> c_int;
-        stream_start: c"ogg_stream_init", fn(*mut StreamState, c_int) -> c_int;
-        stream_clear: c"ogg_stream_clear", fn(*mut StreamState) -> c_int;
-        page_position: c"ogg_page_granulepos", fn(*mut OggPage) -> i64;
+        stream_add: c"ogg_stream_packetin", (fn(*mut StreamState, *mut Packet) -> c_int);
+        stream_page: c"ogg_stream_pageout", (fn(*mut StreamState, *mut OggPage) -> c_int);
+        stream_flush: c"ogg_stream_flush", (fn(*mut StreamState, *mut OggPage) -> c_int);
+        stream_start: c"ogg_stream_init", (fn(*mut StreamState, c_int) -> c_int);
+        stream_clear: c"ogg_stream_clear", (fn(*mut StreamState) -> c_int);
+        page_position: c"ogg_page_granulepos", (fn(*mut OggPage) -> i64);
     }
     vorbisenc {
-        sound_quality: c"vorbis_encode_init_vbr", fn(*mut Info, c_long, c_long, c_float) -> c_int;
+        sound_quality: c"vorbis_encode_init_vbr", (fn(*mut Info, c_long, c_long, c_float) -> c_int);
     }
     vorbis {
-        sound_info: c"vorbis_info_init", fn(*mut Info);
-        sound_info_clear: c"vorbis_info_clear", fn(*mut Info);
-        sound_comment: c"vorbis_comment_init", fn(*mut Comment);
-        sound_comment_clear: c"vorbis_comment_clear", fn(*mut Comment);
-        block_start: c"vorbis_block_init", fn(*mut DspState, *mut Block) -> c_int;
-        block_clear: c"vorbis_block_clear", fn(*mut Block) -> c_int;
-        sound_clear: c"vorbis_dsp_clear", fn(*mut DspState);
-        sound_start: c"vorbis_analysis_init", fn(*mut DspState, *mut Info) -> c_int;
+        sound_info: c"vorbis_info_init", (fn(*mut Info));
+        sound_info_clear: c"vorbis_info_clear", (fn(*mut Info));
+        sound_comment: c"vorbis_comment_init", (fn(*mut Comment));
+        sound_comment_clear: c"vorbis_comment_clear", (fn(*mut Comment));
+        block_start: c"vorbis_block_init", (fn(*mut DspState, *mut Block) -> c_int);
+        block_clear: c"vorbis_block_clear", (fn(*mut Block) -> c_int);
+        sound_clear: c"vorbis_dsp_clear", (fn(*mut DspState));
+        sound_start: c"vorbis_analysis_init", (fn(*mut DspState, *mut Info) -> c_int);
         // The engine never needed this one, but the library must have it.
-        _sound_comment_only: c"vorbis_commentheader_out", fn(*mut Comment, *mut Packet) -> c_int;
-        sound_headers: c"vorbis_analysis_headerout",
-            fn(*mut DspState, *mut Comment, *mut Packet, *mut Packet, *mut Packet) -> c_int;
-        sound_buffer: c"vorbis_analysis_buffer", fn(*mut DspState, c_int) -> *mut *mut c_float;
-        sound_wrote: c"vorbis_analysis_wrote", fn(*mut DspState, c_int) -> c_int;
-        sound_block: c"vorbis_analysis_blockout", fn(*mut DspState, *mut Block) -> c_int;
-        block_analyze: c"vorbis_analysis", fn(*mut Block, *mut Packet) -> c_int;
-        block_add: c"vorbis_bitrate_addblock", fn(*mut Block) -> c_int;
-        sound_packet: c"vorbis_bitrate_flushpacket", fn(*mut DspState, *mut Packet) -> c_int;
-        sound_time: c"vorbis_granule_time", fn(*mut DspState, i64) -> c_double;
+        _sound_comment_only: c"vorbis_commentheader_out", (fn(*mut Comment, *mut Packet) -> c_int);
+        sound_headers: c"vorbis_analysis_headerout", (fn(*mut DspState, *mut Comment, *mut Packet, *mut Packet, *mut Packet) -> c_int);
+        sound_buffer: c"vorbis_analysis_buffer", (fn(*mut DspState, c_int) -> *mut *mut c_float);
+        sound_wrote: c"vorbis_analysis_wrote", (fn(*mut DspState, c_int) -> c_int);
+        sound_block: c"vorbis_analysis_blockout", (fn(*mut DspState, *mut Block) -> c_int);
+        block_analyze: c"vorbis_analysis", (fn(*mut Block, *mut Packet) -> c_int);
+        block_add: c"vorbis_bitrate_addblock", (fn(*mut Block) -> c_int);
+        sound_packet: c"vorbis_bitrate_flushpacket", (fn(*mut DspState, *mut Packet) -> c_int);
+        sound_time: c"vorbis_granule_time", (fn(*mut DspState, i64) -> c_double);
     }
     theora {
-        picture_info: c"theora_info_init", fn(*mut TheoraInfo);
-        picture_info_clear: c"theora_info_clear", fn(*mut TheoraInfo);
-        picture_comment: c"theora_comment_init", fn(*mut Comment);
-        picture_comment_clear: c"theora_comment_clear", fn(*mut Comment);
-        picture_start: c"theora_encode_init", fn(*mut TheoraState, *mut TheoraInfo) -> c_int;
-        picture_add: c"theora_encode_YUVin", fn(*mut TheoraState, *mut Image) -> c_int;
-        picture_packet: c"theora_encode_packetout", fn(*mut TheoraState, c_int, *mut Packet) -> c_int;
-        picture_header: c"theora_encode_header", fn(*mut TheoraState, *mut Packet) -> c_int;
-        picture_comment_header: c"theora_encode_comment", fn(*mut Comment, *mut Packet) -> c_int;
-        picture_tables: c"theora_encode_tables", fn(*mut TheoraState, *mut Packet) -> c_int;
-        picture_clear: c"theora_clear", fn(*mut TheoraState);
-        picture_time: c"theora_granule_time", fn(*mut TheoraState, i64) -> c_double;
-        picture_control: c"theora_control", fn(*mut TheoraState, c_int, *mut c_void, usize) -> c_int;
+        picture_info: c"theora_info_init", (fn(*mut TheoraInfo));
+        picture_info_clear: c"theora_info_clear", (fn(*mut TheoraInfo));
+        picture_comment: c"theora_comment_init", (fn(*mut Comment));
+        picture_comment_clear: c"theora_comment_clear", (fn(*mut Comment));
+        picture_start: c"theora_encode_init", (fn(*mut TheoraState, *mut TheoraInfo) -> c_int);
+        picture_add: c"theora_encode_YUVin", (fn(*mut TheoraState, *mut Image) -> c_int);
+        picture_packet: c"theora_encode_packetout", (fn(*mut TheoraState, c_int, *mut Packet) -> c_int);
+        picture_header: c"theora_encode_header", (fn(*mut TheoraState, *mut Packet) -> c_int);
+        picture_comment_header: c"theora_encode_comment", (fn(*mut Comment, *mut Packet) -> c_int);
+        picture_tables: c"theora_encode_tables", (fn(*mut TheoraState, *mut Packet) -> c_int);
+        picture_clear: c"theora_clear", (fn(*mut TheoraState));
+        picture_time: c"theora_granule_time", (fn(*mut TheoraState, i64) -> c_double);
+        picture_control: c"theora_control", (fn(*mut TheoraState, c_int, *mut c_void, usize) -> c_int);
     }
 }
 
@@ -353,24 +316,6 @@ const VORBISENC: &[*const c_char] = names!("vorbisenc", "2", "2");
 /// Only the main thread may call this, once when the engine starts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn SCR_CaptureVideo_Ogg_Init() {
-    /// # Safety
-    ///
-    /// As for [`Sys_LoadDependency`].
-    unsafe fn load(
-        names: &[*const c_char],
-        handle: *mut *mut c_void,
-        functions: impl AsRef<[LibraryFunction]>,
-    ) -> bool {
-        // SAFETY: the caller guarantees this. The engine only reads the names.
-        unsafe {
-            Sys_LoadDependency(
-                names.as_ptr().cast_mut(),
-                handle,
-                functions.as_ref().as_ptr(),
-            )
-        }
-    }
-
     // SAFETY: the caller guarantees that nothing else uses the libraries. A function has the
     // size of a pointer, and all lists end with null.
     unsafe {

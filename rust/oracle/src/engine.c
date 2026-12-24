@@ -19,6 +19,9 @@ sys_t sys;
 void *Mod_Skeletal_AnimateVertices_AllocBuffers(size_t nbytes);
 char com_token[MAX_INPUTLINE];
 unsigned com_token_len;
+#define XMP_NAME_SIZE 64
+#define XMP_MAX_MOD_LENGTH 256
+typedef char *xmp_context;
 #include "parts.h" // from the engine's own files, see build.rs
 #undef vsnprintf // the engine only allows its own version
 
@@ -891,6 +894,10 @@ static unsigned int stopped_channels[64], stopped;
 static portable_sampleframe_t captured_frames[PAINTBUFFER_SIZE * 8];
 static size_t captured;
 
+// Modules for snd_mem.c are made up in this file.
+#undef XMP_LoadModFile
+#define XMP_LoadModFile oracle_load_module
+qbool oracle_load_module(const char *filename, sfx_t *sfx);
 #include "../../bridge.c"
 
 channel_t *oracle_channels(unsigned int count)
@@ -2118,7 +2125,7 @@ void oracle_set_sound(qbool buffer, qbool with_modules)
 }
 
 // Finds one of the files that a test makes up. If its contents start with an X, it is damaged.
-qbool XMP_LoadModFile(const char *filename, sfx_t *sfx)
+qbool oracle_load_module(const char *filename, sfx_t *sfx)
 {
 	int i;
 
@@ -5266,8 +5273,193 @@ size_t oracle_encoder_layout(size_t *out)
 	return sizeof(layout) / sizeof(*layout);
 }
 
+// For snd_xmp.c: a library with a format of its own, whose files say how it behaves.
+
+typedef struct tune_s
+{
+	unsigned int magic, seed;
+	int parts; // how often it can be played before it ends, or -1
+	int failing; // 1 to 3: which step to play it fails
+}
+tune_t;
+
+typedef struct tuner_s
+{
+	tune_t tune;
+	struct xmp_module module;
+	unsigned int random;
+	qbool loaded, started;
+}
+tuner_t;
+
+static struct { const char *version; unsigned int number; int tuners, left; } tuning = {"4.6.0", 0x040600, 0, 1 << 30};
+
+static void *tuner_create(void)
+{
+	SAY("create, %i left\n", tuning.left);
+	if (tuning.left <= 0)
+		return NULL;
+	tuning.left--;
+	tuning.tuners++;
+	return calloc(1, sizeof(tuner_t));
+}
+
+static void tuner_free(tuner_t *tuner)
+{
+	SAY("free, loaded %i, started %i\n", tuner->loaded, tuner->started);
+	tuning.tuners--;
+	free(tuner);
+}
+
+static int tuner_load(tuner_t *tuner, const void *data, long size)
+{
+	SAY("load %li bytes: %08x\n", size, maker_hash(data, size));
+	if (size < (long)sizeof(tune_t))
+		return -3;
+	memcpy(&tuner->tune, data, sizeof(tune_t));
+	if (tuner->tune.magic != 0x454E5554)
+		return -4;
+	tuner->random = tuner->tune.seed;
+	tuner->loaded = true;
+	dpsnprintf(tuner->module.name, sizeof(tuner->module.name), "tune %u", tuner->tune.seed);
+	dpsnprintf(tuner->module.type, sizeof(tuner->module.type), "made up, %li bytes", size);
+	tuner->module.pat = 1;
+	tuner->module.trk = 2;
+	tuner->module.chn = 3;
+	tuner->module.ins = 4;
+	tuner->module.smp = 5;
+	tuner->module.spd = 6;
+	tuner->module.bpm = 7;
+	tuner->module.len = 8;
+	tuner->module.rst = 9;
+	tuner->module.gvl = 10;
+	return 0;
+}
+
+static void tuner_release(tuner_t *tuner)
+{
+	SAY("release, loaded %i\n", tuner->loaded);
+	tuner->loaded = false;
+}
+
+static void tuner_info(tuner_t *tuner, struct xmp_module_info *info)
+{
+	SAY("info\n");
+	memset(info, 0xEE, sizeof(*info));
+	info->mod = &tuner->module;
+}
+
+static int tuner_start(tuner_t *tuner, int rate, int format)
+{
+	SAY("start %i %i\n", rate, format);
+	if (tuner->tune.failing == 1)
+		return -7;
+	tuner->started = true;
+	return 0;
+}
+
+static int tuner_play(tuner_t *tuner, void *buffer, int size, int loop)
+{
+	unsigned char *bytes = buffer;
+	int i;
+
+	SAY("play %i, %i, %i left\n", size, loop, tuner->tune.parts);
+	if (!tuner->started)
+		return -8;
+	if (!buffer)
+		return 0;
+	if (!tuner->tune.parts)
+	{
+		// A part of it is changed anyway.
+		memset(buffer, 0xEE, size / 3);
+		return -1;
+	}
+	if (tuner->tune.parts > 0)
+		tuner->tune.parts--;
+	for (i = 0;i < size;i++)
+	{
+		tuner->random = tuner->random * 1103515245 + 12345;
+		bytes[i] = tuner->random >> 16;
+	}
+	return 0;
+}
+
+static void tuner_end(tuner_t *tuner)
+{
+	SAY("end, started %i\n", tuner->started);
+	tuner->started = false;
+}
+
+static int tuner_set(tuner_t *tuner, int what, int value)
+{
+	SAY("set %i to %i\n", what, value);
+	return tuner->tune.failing == 1 + what ? -8 : 0;
+}
+
+static int tuner_unused(void *tuner)
+{
+	abort();
+}
+
+static const struct { const char *name; void *place; } tuner_symbols[] =
+{
+	{"xmp_version", &tuning.version}, {"xmp_vercode", &tuning.number}, {"xmp_create_context", (void *)tuner_create},
+	{"xmp_free_context", (void *)tuner_free}, {"xmp_load_module_from_memory", (void *)tuner_load}, {"xmp_release_module", (void *)tuner_release},
+	{"xmp_get_module_info", (void *)tuner_info}, {"xmp_start_player", (void *)tuner_start}, {"xmp_play_frame", (void *)tuner_unused},
+	{"xmp_play_buffer", (void *)tuner_play}, {"xmp_get_frame_info", (void *)tuner_unused}, {"xmp_end_player", (void *)tuner_end},
+	{"xmp_get_player", (void *)tuner_unused}, {"xmp_set_player", (void *)tuner_set},
+};
+
+// The version of the made-up library, and how many players it can still make. Returns how
+// many haven't been freed.
+int oracle_set_tuner(unsigned int version, int left)
+{
+	tuning.number = version;
+	tuning.left = left;
+	return tuning.tuners;
+}
+
+int S_GetSoundRate(void)
+{
+	return snd_renderbuffer->format.speed;
+}
+
+int S_GetSoundChannels(void)
+{
+	return snd_renderbuffer->format.channels;
+}
+
+int S_GetSoundWidth(void)
+{
+	return snd_renderbuffer->format.width;
+}
+
+size_t oracle_tuner_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(struct xmp_module, type), offsetof(struct xmp_module, pat), offsetof(struct xmp_module, trk), offsetof(struct xmp_module, chn),
+		offsetof(struct xmp_module, ins), offsetof(struct xmp_module, smp), offsetof(struct xmp_module, spd), offsetof(struct xmp_module, bpm),
+		offsetof(struct xmp_module, len), offsetof(struct xmp_module, rst), offsetof(struct xmp_module, gvl),
+		sizeof(struct xmp_module_info), offsetof(struct xmp_module_info, vol_base), offsetof(struct xmp_module_info, mod),
+		offsetof(struct xmp_module_info, comment), offsetof(struct xmp_module_info, num_sequences), offsetof(struct xmp_module_info, seq_data),
+		sizeof(xmp_stream_persfx_t), sizeof(xmp_stream_perchannel_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(*layout);
+}
+
+// What the engine mixes.
+void oracle_set_mixer(int speed, int width, int channels)
+{
+	snd_renderbuffer->format.speed = speed;
+	snd_renderbuffer->format.width = width;
+	snd_renderbuffer->format.channels = channels;
+}
+
 // There are 0 to 2 libraries that a test makes up, or 3 for the real ones, or 4 for those of
-// cap_ogg.c.
+// cap_ogg.c and snd_xmp.c.
 void oracle_set_library(int mode)
 {
 	library_mode = mode;
@@ -5338,6 +5530,9 @@ qbool Sys_LoadDependency(const char **dllnames, dllhandle_t *handle, const dllfu
 			for (i = 0;i < (int)(sizeof(maker_functions) / sizeof(*maker_functions));i++)
 				if (!strcmp(maker_functions[i].name, function->name))
 					*function->funcvariable = maker_functions[i].function;
+			for (i = 0;i < (int)(sizeof(tuner_symbols) / sizeof(*tuner_symbols));i++)
+				if (!strcmp(tuner_symbols[i].name, function->name))
+					*function->funcvariable = tuner_symbols[i].place;
 		}
 		else
 			for (i = 0;i < 8;i++)
