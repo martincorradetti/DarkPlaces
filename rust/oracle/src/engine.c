@@ -1561,6 +1561,88 @@ size_t oracle_database5_layout(size_t *out)
 	return sizeof(layout) / sizeof(layout[0]);
 }
 
+// For cl_ents_qw.c: what the client keeps for QuakeWorld.
+
+cvar_t cl_rollangle;
+cvar_t cl_rollspeed;
+
+typedef struct quakeworldclient_s
+{
+	int maxclients, playerentity, modelindex_player;
+	unsigned int incoming_sequence, outgoing_sequence, validsequence, deltasequence[QW_UPDATE_BACKUP];
+	int stats[MAX_CL_STATS];
+	vec3_t viewangles, mpunchangle[2], mpunchvector[2], mvelocity[2];
+	vec_t mviewzoom[2];
+	float idealpitch, roll[2];
+}
+quakeworldclient_t;
+
+void oracle_set_quakeworld(const quakeworldclient_t *client)
+{
+	cl.maxclients = client->maxclients;
+	cl.playerentity = client->playerentity;
+	cl.qw_modelindex_player = client->modelindex_player;
+	cls.qw_incoming_sequence = client->incoming_sequence;
+	cls.qw_outgoing_sequence = client->outgoing_sequence;
+	cl.qw_validsequence = client->validsequence;
+	memcpy(cl.qw_deltasequence, client->deltasequence, sizeof(cl.qw_deltasequence));
+	memcpy(cl.stats, client->stats, sizeof(cl.stats));
+	memcpy(cl.viewangles, client->viewangles, sizeof(cl.viewangles));
+	memcpy(cl.mpunchangle, client->mpunchangle, sizeof(cl.mpunchangle));
+	memcpy(cl.mpunchvector, client->mpunchvector, sizeof(cl.mpunchvector));
+	memcpy(cl.mvelocity, client->mvelocity, sizeof(cl.mvelocity));
+	memcpy(cl.mviewzoom, client->mviewzoom, sizeof(cl.mviewzoom));
+	cl.idealpitch = client->idealpitch;
+	cl_rollangle.value = client->roll[0];
+	cl_rollspeed.value = client->roll[1];
+}
+
+void oracle_quakeworld(quakeworldclient_t *client)
+{
+	client->maxclients = cl.maxclients;
+	client->playerentity = cl.playerentity;
+	client->modelindex_player = cl.qw_modelindex_player;
+	client->incoming_sequence = cls.qw_incoming_sequence;
+	client->outgoing_sequence = cls.qw_outgoing_sequence;
+	client->validsequence = cl.qw_validsequence;
+	memcpy(client->deltasequence, cl.qw_deltasequence, sizeof(cl.qw_deltasequence));
+	memcpy(client->stats, cl.stats, sizeof(cl.stats));
+	memcpy(client->viewangles, cl.viewangles, sizeof(cl.viewangles));
+	memcpy(client->mpunchangle, cl.mpunchangle, sizeof(cl.mpunchangle));
+	memcpy(client->mpunchvector, cl.mpunchvector, sizeof(cl.mpunchvector));
+	memcpy(client->mvelocity, cl.mvelocity, sizeof(cl.mvelocity));
+	memcpy(client->mviewzoom, cl.mviewzoom, sizeof(cl.mviewzoom));
+	client->idealpitch = cl.idealpitch;
+	client->roll[0] = cl_rollangle.value;
+	client->roll[1] = cl_rollspeed.value;
+}
+
+entityframeqw_database_t *oracle_snapshots(void)
+{
+	return cl.entitydatabaseqw;
+}
+
+entityframeqw_database_t *oracle_take_snapshots(void)
+{
+	entityframeqw_database_t *d = cl.entitydatabaseqw;
+
+	cl.entitydatabaseqw = NULL;
+	return d;
+}
+
+size_t oracle_quakeworld_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(quakeworldclient_t), sizeof(entityframeqw_database_t), sizeof(entityframeqw_snapshot_t),
+		offsetof(entityframeqw_snapshot_t, invalid), offsetof(entityframeqw_snapshot_t, num_entities),
+		offsetof(entityframeqw_snapshot_t, entities),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
 // For com_game.c: the original, the same in a build with FORCEGAME, and the replacement.
 
 int fs_numgamedirs;

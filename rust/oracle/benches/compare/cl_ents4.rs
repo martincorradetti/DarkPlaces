@@ -62,7 +62,10 @@ pub fn run(bench: &Bench) {
             &mut || run(&mut a, c_EntityFrame4_CL_ReadFrame),
             &mut || run(&mut b, EntityFrame4_CL_ReadFrame),
         );
-        EntityFrame4_FreeDatabase(oracle_take_history4());
+        let history = oracle_take_history4();
+        if !history.is_null() {
+            EntityFrame4_FreeDatabase(history); // there is none if the benchmark was left out
+        }
         oracle_free_view();
     }
 }

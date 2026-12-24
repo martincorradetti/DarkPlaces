@@ -1,5 +1,5 @@
 // What Rust replacements need from `sv`, `svs` and `cl`, see bridge.c. Server and client
-// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, phys.c and sv_ents_csqc.c use it, and
+// both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c and sv_ents_csqc.c use it, and
 // com_game.c for how the engine is built.
 
 #include "quakedef.h"
@@ -33,6 +33,30 @@ typedef struct clientview_s
 clientview_t;
 
 clientview_t Bridge_Entities(void);
+
+// What else the client needs for the protocol of QuakeWorld. Described again in cl_ents_qw.rs.
+typedef struct quakeworldview_s
+{
+	int maxclients;
+	int playerentity;
+	int modelindex_player;
+	unsigned int incoming_sequence;
+	unsigned int outgoing_sequence;
+	unsigned int *validsequence;
+	const unsigned int *deltasequence;
+	entityframeqw_database_t **database;
+	const vec_t *viewangles;
+	vec3_t *punchangle;
+	vec3_t *punchvector;
+	vec3_t *velocity;
+	vec_t *viewzoom;
+	float *idealpitch;
+	int *weaponframe;
+	int *viewheight;
+}
+quakeworldview_t;
+
+quakeworldview_t Bridge_QuakeWorld(void);
 
 prvm_prog_t *Bridge_ClientProgram(void)
 {
@@ -74,6 +98,19 @@ clientview_t Bridge_Entities(void)
 		cl.isquakeentity, &cl.lastquakeentity, cl.mtime[0], cls.protocol,
 		cl.time, cls.levelmempool, (void **)&cl.engineskeletonobjects, &cls.servermovesequence,
 		&cl.entitydatabase, &cl.entitydatabase4,
+	};
+
+	return view;
+}
+
+quakeworldview_t Bridge_QuakeWorld(void)
+{
+	quakeworldview_t view =
+	{
+		cl.maxclients, cl.playerentity, cl.qw_modelindex_player,
+		cls.qw_incoming_sequence, cls.qw_outgoing_sequence, &cl.qw_validsequence, cl.qw_deltasequence,
+		&cl.entitydatabaseqw, cl.viewangles, cl.mpunchangle, cl.mpunchvector, cl.mvelocity, cl.mviewzoom,
+		&cl.idealpitch, &cl.stats[STAT_WEAPONFRAME], &cl.stats[STAT_VIEWHEIGHT],
 	};
 
 	return view;

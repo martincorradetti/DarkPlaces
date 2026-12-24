@@ -1717,6 +1717,54 @@ pub mod cl_ents_nq {
     }
 }
 
+/// `cl_ents_qw.c`
+pub mod cl_ents_qw {
+    use super::*;
+    use core::ffi::c_uint;
+    use dp_ffi::cl_ents_qw::Database;
+
+    /// What the client keeps for QuakeWorld (`quakeworldclient_t` in `engine.c`).
+    #[repr(C)]
+    #[derive(Clone, Debug, PartialEq)]
+    #[allow(missing_docs, reason = "named like in the engine")]
+    pub struct Client {
+        pub maxclients: c_int,
+        pub playerentity: c_int,
+        pub modelindex_player: c_int,
+        pub incoming_sequence: c_uint,
+        pub outgoing_sequence: c_uint,
+        pub validsequence: c_uint,
+        pub deltasequence: [c_uint; 64],
+        pub stats: [c_int; 256],
+        pub viewangles: [f32; 3],
+        pub mpunchangle: [[f32; 3]; 2],
+        pub mpunchvector: [[f32; 3]; 2],
+        pub mvelocity: [[f32; 3]; 2],
+        pub mviewzoom: [f32; 2],
+        pub idealpitch: f32,
+        /// How much players lean, and at which speed.
+        pub roll: [f32; 2],
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_EntityStateQW_ReadPlayerUpdate();
+        pub fn c_EntityFrameQW_AllocDatabase(pool: *mut c_void) -> *mut Database;
+        pub fn c_EntityFrameQW_FreeDatabase(d: *mut Database);
+        pub fn c_EntityFrameQW_CL_ReadFrame(delta: bool);
+        /// Changes the client.
+        pub fn oracle_set_quakeworld(client: *const Client);
+        /// Copies what it has.
+        pub fn oracle_quakeworld(client: *mut Client);
+        /// The snapshots of the client, or null.
+        pub fn oracle_snapshots() -> *mut Database;
+        /// The same, but the client forgets them.
+        pub fn oracle_take_snapshots() -> *mut Database;
+        /// `sizeof` and `offsetof` values. Returns how many.
+        pub fn oracle_quakeworld_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

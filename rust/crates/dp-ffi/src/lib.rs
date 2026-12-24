@@ -14,11 +14,14 @@ pub mod cl_ents4;
 pub mod cl_ents5;
 #[cfg(feature = "cl_ents_nq")]
 pub mod cl_ents_nq;
+#[cfg(feature = "cl_ents_qw")]
+pub mod cl_ents_qw;
 #[cfg(any(
     feature = "cl_ents",
     feature = "cl_ents4",
     feature = "cl_ents5",
-    feature = "cl_ents_nq"
+    feature = "cl_ents_nq",
+    feature = "cl_ents_qw"
 ))]
 pub mod client;
 #[cfg(feature = "collision")]
@@ -67,6 +70,7 @@ pub mod meshqueue;
     feature = "cl_ents4",
     feature = "cl_ents5",
     feature = "cl_ents_nq",
+    feature = "cl_ents_qw",
     feature = "com_msg",
     feature = "protocol",
     feature = "sv_ents4",

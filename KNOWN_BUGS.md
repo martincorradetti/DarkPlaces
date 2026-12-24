@@ -59,6 +59,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [66](#66) | `-openquartz` and `-battlemetal` | `com_game.c` | Quake runs instead | Reproduced | Same as C |
 | [67](#67) | Names of programs with "ad" | `com_game.c` | Arcane Dimensions runs instead | Reproduced | Same as C |
 | [68](#68) | Errors about game directories | `fs.c` | The text is missing | By reading | Not migrated |
+| [73](#73) | A QuakeWorld snapshot that is built on itself | `cl_ents_qw.c` | Entities appear twice, then the connection ends | Reproduced in a test | Same as C |
+| [74](#74) | `r_draw2d 0` while loading | Not known | The client sometimes crashes | Reproduced | Same as C |
 
 ## 1
 
@@ -505,6 +507,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** by reading. For example, use the command `gamedir` with a directory that doesn't exist.
 - **Solution:** print the color with its own `%s`.
 - **In Rust:** `fs.c` isn't migrated, so both builds have this.
+
+## 73
+
+**A QuakeWorld snapshot can be built on itself**
+
+- **Location:** `cl_ents_qw.c`, `EntityFrameQW_CL_ReadFrame`. The new snapshot and the one it is built on are in the same place if their numbers differ by a multiple of 64. The new one is cleared first, so the old entities are gone, and those just read are copied again, until there are too many ("MAX_PACKETENTITIES").
+- **Reproduce:** the test `rust/oracle/tests/cl_ents_qw.rs` has such snapshots. Real servers aren't known to send them.
+- **Solution:** treat it like a snapshot that is too old.
+- **In Rust:** the same as in C.
+
+## 74
+
+**The client sometimes crashes with `r_draw2d 0`**
+
+- **Location:** not known. The crash happens in the graphics driver, called by `R_Mesh_Draw` for `SCR_DrawLoadingScreen`.
+- **Reproduce:** start the client with `+r_draw2d 0` on a busy machine and join a server. With Mesa's software driver, it crashed in 14 of 92 attempts, and in none of 80 without the setting. The description of the setting warns: "dangerous to turn off".
+- **Solution:** don't draw the picture for loading either, or ignore the setting while loading.
+- **In Rust:** none of these files is migrated, so both builds have this.
 
 ## Not a bug in the engine
 

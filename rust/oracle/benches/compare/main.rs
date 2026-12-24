@@ -12,6 +12,7 @@ mod cl_ents;
 mod cl_ents4;
 mod cl_ents5;
 mod cl_ents_nq;
+mod cl_ents_qw;
 mod collision;
 mod com_crc16;
 mod com_ents;
@@ -91,6 +92,7 @@ fn main() {
     cl_ents4::run(&bench);
     cl_ents5::run(&bench);
     cl_ents_nq::run(&bench);
+    cl_ents_qw::run(&bench);
     collision::run(&bench);
     com_crc16::run(&bench);
     com_ents::run(&bench);

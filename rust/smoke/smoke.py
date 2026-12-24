@@ -22,7 +22,8 @@ With --client they are SDL clients, which host the map, join it and render it.
 The ball is left out of that comparison because its path depends on the frame
 rate, and screenshots are compared instead, pixel for pixel. Then the client runs
 twice more to play sounds: once it records them in a video, and once SDL's disk driver
-mixes them in a thread and writes them to a file. The client needs a
+mixes them in a thread and writes them to a file. Last, it joins a small QuakeWorld
+server that is a part of this script, because the engine can't host one. The client needs a
 display with OpenGL 3.2 or newer. Mesa's software renderer in Xvfb will do:
 
     xvfb-run -s "-screen 0 1024x768x24" smoke.py --client ...
@@ -41,6 +42,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -578,6 +580,184 @@ def rcon(port, password, command):
         sock.sendto(packet, ("127.0.0.1", port))
 
 
+# --- QuakeWorld --------------------------------------------------------------
+
+# Boards in the sight of our own player, which is at the origin.
+QUAKEWORLD_BOARDS = {33 + i: (200, 90 - 30 * (i % 7), 60 - 30 * (i // 7)) for i in range(28)}
+QUAKEWORLD_STEPS = 24  # after that, everything stays as it is
+QUAKEWORLD_FULL = 6, 15  # at these steps, the server doesn't send changes
+
+
+def quakeworld_entity(number, step):
+    """What the server sends about an entity: model, frame, colours, skin, effects, and each
+    coordinate with an angle. None if it isn't there."""
+    step = min(step, QUAKEWORLD_STEPS)
+    if number not in QUAKEWORLD_BOARDS or (step + number) % 11 == 0:
+        return None
+    x, y, z = QUAKEWORLD_BOARDS[number]
+    changes = min(step, number % 25)
+    # Each effect, and some together. Two of them hide the entity or let it shine through.
+    effects = (0, 0, 32, 64, 128, 192, 33, 4, 8, 2, 12, 16)[number % 12] if step > number % 9 else 0
+    return (2 + number % 5 // 4, changes % 3, number % 7 * 17, 0, effects,
+            8 * x, changes % 5, 8 * y + changes, 3 * changes, 8 * z - changes, 2 * changes)
+
+
+# The flag for each of these.
+QUAKEWORLD_PARTS = 1 << 2, 1 << 13, 1 << 3, 1 << 4, 1 << 5, 1 << 9, 1 << 0, 1 << 10, 1 << 12, 1 << 11, 1 << 1
+QUAKEWORLD_NOTHING = (0,) * len(QUAKEWORLD_PARTS)
+
+
+def quakeworld_baseline(number):
+    """What the client knows from the start. Only some entities have one."""
+    if number not in range(40, 50) or not quakeworld_entity(number, 0):
+        return QUAKEWORLD_NOTHING
+    entity = quakeworld_entity(number, 0)
+    return *entity[:4], 0, *entity[5:]
+
+
+def quakeworld_update(number, new, old):
+    """The message about an entity that wasn't like this before."""
+    flags, data = 0, b""
+    for part, (flag, x) in enumerate(zip(QUAKEWORLD_PARTS, new)):
+        if x != old[part]:
+            flags |= flag
+            data += struct.pack("<h", x) if part in (5, 7, 9) else bytes([x & 255])
+    if flags & 255:  # these are in a third byte
+        return struct.pack("<HB", number | flags & 0xfe00 | 1 << 15, flags & 255) + data
+    return struct.pack("<H", number | flags) + data
+
+
+def quakeworld_players(step):
+    """Our own player and three others, with most of what can be sent about them."""
+    step = min(step, QUAKEWORLD_STEPS)
+    final = step == QUAKEWORLD_STEPS
+    # A weapon's frame, a velocity, and at last lower eyes.
+    message = struct.pack("<BBH3hB", 42, 0, 1 << 2 | 1 << 8 | (1 << 10 if final else 0), 0, 0, 0, 0)
+    message += struct.pack("<hB", 0 if final else 10 * step, step)
+    for slot in (3, 5, 31):
+        flags = 1 << 0 | 1 << 1 | 1 << 3 | 1 << 6 | 1 << 7 | (1 << 5 if slot == 5 else 0)
+        message += struct.pack("<BBH3hB", 42, slot, flags, 8 * 150, 8 * (slot - 20) * 3, -500 + 4 * step, step % 2)
+        message += struct.pack("<BB2HB", 5 * slot, 1 << 0 | 1 << 7, 900 * step, 300 * step * slot & 0xffff, 10)
+        message += struct.pack("<h", 40 * slot) + (b"\2" if slot == 5 else b"") + bytes([0, (0, 64, 128)[slot % 3]])
+    return message
+
+
+class QuakeWorldServer(threading.Thread):
+    """Answers each packet of one client with one that has the same number, as real servers do.
+    What it says only depends on what the client has got, not on the time."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.bind(("127.0.0.1", 0))
+        self.port = self.socket.getsockname()[1]
+        self.step = -1
+        self.sent = {}  # the entities in each packet that had some
+        self.expected = None  # which of those the client should name in its next request
+        self.is_running = False
+        self.answers = b""  # what it still has to say while the client joins
+        self.reliable_received = 0
+
+    def run(self):
+        try:
+            while True:
+                try:
+                    data, client = self.socket.recvfrom(4096)
+                except ConnectionResetError:
+                    continue  # Windows says that an earlier packet didn't arrive
+                if data.startswith(b"\xff\xff\xff\xffgetchallenge"):
+                    self.socket.sendto(b"\xff\xff\xff\xffc1234", client)
+                elif data.startswith(b"\xff\xff\xff\xffconnect"):
+                    self.socket.sendto(b"\xff\xff\xff\xffj", client)
+                elif not data.startswith(b"\xff\xff\xff\xff") and data[5:10] != b"QUAKE":  # for other servers
+                    self.answer(data, client)
+        except OSError:
+            pass  # closed
+
+    def answer(self, data, client):
+        number, = struct.unpack("<I", data[:4])
+        if number >> 31:
+            number &= 0x7fffffff
+            self.reliable_received ^= 1
+            for command in re.findall(rb"\x04([^\x00]+)\x00", data[10:]):
+                self.answers += self.command(command.split()[0].decode())
+        if not number:
+            return  # the client ignores an answer with this number
+        message = answers = self.answers
+        self.answers = b""
+        if self.is_running:
+            # The last two bytes ask for changes, if there are any.
+            asked = data[-1] if data[-2] == 5 else None
+            if asked == (None if self.expected is None else self.expected & 255):
+                message += self.entities(number)
+        header = struct.pack("<2I", number | bool(answers) << 31, number | self.reliable_received << 31)
+        self.socket.sendto(header + (message or b"\1"), client)
+
+    def command(self, name):
+        """The answer to what the client says while it joins."""
+        if name == "new":
+            return struct.pack("<B2i4sB6s10f", 11, 28, 1, b"id1", 0, b"smoke", 800, 100, 320, 500, 10, 0.7, 10, 4, 4, 1)
+        if name == "soundlist":
+            return b"\x2e\0\0\0"
+        if name == "modellist":
+            return b"\x2d\0maps/smoke.bsp\0progs/board.mdl\0progs/sprite.spr\0progs/player.mdl\0\0\0"
+        if name == "prespawn":
+            # Some entities have a baseline. With some health, there is no list of players on the screen.
+            baselines = b"".join(struct.pack("<BH4B" + "hb" * 3, 22, number, *entity[:4], *entity[5:])
+                                 for number in range(40, 50) for entity in [quakeworld_baseline(number)])
+            return baselines + b"\x03\0\x64" + b"\x09skins\n\0"
+        if name == "begin":
+            self.is_running = True
+        return b""
+
+    def entities(self, number):
+        self.step += 1
+        if self.step == QUAKEWORLD_STEPS + 60:
+            self.is_running = False
+            return b"\x09screenshot quakeworld.tga\nwait\necho QUAKEWORLD done\nquit\n\0"
+        new = {i: entity for i in QUAKEWORLD_BOARDS if (entity := quakeworld_entity(i, self.step))}
+        is_full = self.expected is None or self.step in QUAKEWORLD_FULL
+        base = {} if is_full else self.sent[self.expected]
+        message = b"\x2f" if is_full else bytes([48, self.expected & 255])
+        for i in QUAKEWORLD_BOARDS:
+            if i in new and new[i] != base.get(i):
+                message += quakeworld_update(i, new[i], base.get(i, quakeworld_baseline(i)))
+            elif i in base and i not in new:
+                message += struct.pack("<H", i | 1 << 14)
+        self.expected, self.sent[number] = number, new
+        if self.step == QUAKEWORLD_FULL[1]:
+            # Removes something that isn't there. The client doesn't ask for changes then.
+            message += struct.pack("<H", 100 | 1 << 14)
+            self.expected = None
+        return quakeworld_players(self.step) + message + b"\0\0"
+
+
+def run_quakeworld(binary, gamedir, data):
+    """Joins the server above. Returns what the client printed, and a screenshot. Nothing is sent
+    again if a packet gets lost or this script has to wait for long, so there is a second attempt."""
+    for attempt in range(2):
+        directory = gamedir.with_name(f"{gamedir.name}{attempt}")
+        shutil.copytree(data, directory)
+        shutil.copy(directory / "id1" / "progs" / "board.mdl", directory / "id1" / "progs" / "player.mdl")
+        try:
+            lines = run(binary, directory, "quakeworld")
+            break
+        except SystemExit as error:
+            if attempt or "timed out" not in str(error):
+                raise
+            print(f"{binary}: the QuakeWorld server got stuck, trying again")
+    gamedir = directory
+    image = read_screenshot(gamedir, "quakeworld")
+    for word in ("copy", "delta", "baseline", "remove", "ReadFields", "WARNING: U_REMOVE"):
+        if not any(line.startswith(word) for line in lines):
+            raise SystemExit(f"{binary}: no line starts with {word!r}, the last ones are:\n" + "\n".join(lines[-60:]))
+    colours = len(set(image[2]))
+    print(f"{binary}: {len(lines)} lines and {colours} colours with QuakeWorld")
+    if colours < 50:
+        raise SystemExit(f"{binary}: the screenshot is nearly blank")
+    return {"QuakeWorld, messages": lines, "QuakeWorld, screenshot": image}
+
+
 # --- running the engine ------------------------------------------------------
 
 def free_port():
@@ -640,7 +820,15 @@ def run(binary, gamedir, client):
         # Dedicated servers built from the C files stop when they load such a file, see
         # KNOWN_BUGS.md. They don't draw anything, so they don't need it.
         (gamedir / "id1" / "smoke.wad").unlink()
-    if client != "thread":
+    server = QuakeWorldServer() if client == "quakeworld" else None
+    if server:
+        server.start()
+        # Only entities, without lights that flicker, and at their last places, however late it is.
+        command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "640", "+vid_height", "480",
+                    "+con_notify", "0", "+viewsize", "120", "+cl_startdemos", "0", "+r_drawworld", "0", "+r_novis", "1",
+                    "+cl_nolerp", "1", "+cl_particles", "0", "+cl_decals", "0", "+r_dynamic", "0", "+r_cullentities_trace", "0",
+                    "+developer_networkentities", "2", "+connect", f"127.0.0.1:{server.port}"]
+    elif client != "thread":
         command += ["+map", "flooded" if client == "sound" else "smoke"]
     if client is True:
         command += ["+r_restart"]  # makes the textures again, now that the random sequence is known
@@ -664,7 +852,8 @@ def run(binary, gamedir, client):
                 time.sleep(0.05)
 
         try:
-            wait_for(b"SOUND done" if client in ("sound", "thread") else b"SMOKE done", "the map to finish")
+            marker = {"sound": b"SOUND done", "thread": b"SOUND done", "quakeworld": b"QUAKEWORLD done"}
+            wait_for(marker.get(client, b"SMOKE done"), "the map to finish")
             if not client:  # smoke.qc makes a client take a screenshot and quit
                 rcon(port, b"wrong-password", b"echo SMOKE-BADAUTH")
                 rcon(port, PASSWORD, b"echo SMOKE-RCON; modellist")
@@ -678,12 +867,19 @@ def run(binary, gamedir, client):
             if engine.poll() is None:
                 engine.kill()
                 engine.wait()
+            if server:
+                server.socket.close()
     text = log.read_text(errors="replace")
     if code != 0:
         fail(f"exit code {code}")
     # The rejected command text may be logged, but its output never on a line of its own.
     if any(line.strip() == "SMOKE-BADAUTH" for line in text.splitlines()):
         fail("accepted an rcon command signed with the wrong password")
+    if server:
+        # This message doesn't end its line.
+        lines = [re.sub("\x1b\\[[0-9;]*m|^Connect: signon stage . of .", "", line).strip() for line in text.splitlines()]
+        words = "copy ", "remove ", "delta ", "baseline ", "ReadFields ", "WARNING: U_REMOVE"
+        return [line for line in lines if line.startswith(words)]
     if client in ("sound", "thread"):
         lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
         lines = lines[lines.index("SOUND start"):lines.index("SOUND done")]
@@ -863,6 +1059,8 @@ def main():
                     args.screenshots.mkdir(parents=True, exist_ok=True)
                     shutil.copy(next(root.rglob(name + ".tga")), args.screenshots / f"{name}-{index}.tga")
             sounds = run_sounds(binary, root / "sounds", data) if args.client else {}
+            if args.client:
+                sounds.update(run_quakeworld(binary, root / "quakeworld", data))
             results.append((lines, images, sounds))
         if args.client and len(results) == 2:
             threads = [sounds.pop("thread, samples") for _, _, sounds in results]

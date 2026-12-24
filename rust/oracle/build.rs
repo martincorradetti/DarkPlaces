@@ -26,6 +26,15 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "cl_ents_qw.c",
+        &[
+            "EntityStateQW_ReadPlayerUpdate",
+            "EntityFrameQW_AllocDatabase",
+            "EntityFrameQW_FreeDatabase",
+            "EntityFrameQW_CL_ReadFrame",
+        ],
+    ),
+    (
         "collision.c",
         &[
             "Collision_Init",
@@ -478,6 +487,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "unsigned char *SZ_GetSpace (", "\n}\n"),
     ("common.c", "void SZ_Write (", "\n}\n"),
     ("common.c", "size_t\nCOM_StringLengthNoColors(", "\n}\n"),
+    ("common.c", "float Com_CalcRoll (", "\n}\n"),
     (
         "model_alias.c",
         "cvar_t r_skeletal_debugbone =",

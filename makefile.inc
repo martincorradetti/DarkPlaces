@@ -25,7 +25,6 @@ OBJ_COMMON= \
 	cl_cmd.o \
 	cl_collision.o \
 	cl_demo.o \
-	cl_ents_qw.o \
 	cl_input.o \
 	cl_main.o \
 	cl_parse.o \
