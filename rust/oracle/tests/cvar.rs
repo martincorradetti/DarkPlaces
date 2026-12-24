@@ -32,7 +32,7 @@ struct Side {
     f: Functions,
     settings: *mut Settings,
     version: c_int,
-    /// Prints, and limits the value to 10.
+    /// Print. The second one also limits the value to 10, and makes others for 4.
     callbacks: [Callback; 2],
     own: Vec<*mut Setting>,
 }
@@ -43,24 +43,34 @@ unsafe extern "C" fn print(setting: *mut Setting) {
     unsafe { oracle_print_setting(setting) };
 }
 
-unsafe fn limit(setting: *mut Setting, set: unsafe extern "C" fn(*mut Setting, f32)) {
+unsafe fn limit(setting: *mut Setting, f: &Functions, settings: *mut Settings) {
     // SAFETY: the caller has a complete setting.
     unsafe {
         print(setting);
+        if (*setting).value == 4.0 {
+            // In front of this one, and behind it.
+            // The name comes after the flags.
+            let name = *setting.cast::<*const c_char>().add(1);
+            let name = CStr::from_ptr(name).to_str().unwrap_or("x");
+            for name in [format!(" {name}"), format!("{name}0")] {
+                let name = CString::new(name).unwrap();
+                (f.Cvar_Get)(settings, name.as_ptr(), c"6".as_ptr(), CLIENT, ptr::null());
+            }
+        }
         if (*setting).value > 10.0 {
-            set(setting, 10.0);
+            (f.Cvar_SetValueQuick)(setting, 10.0);
         }
     }
 }
 
 unsafe extern "C" fn limit_c(setting: *mut Setting) {
     // SAFETY: as for `limit`.
-    unsafe { limit(setting, c_Cvar_SetValueQuick) };
+    unsafe { limit(setting, &C, &raw mut c_cvars_all) };
 }
 
 unsafe extern "C" fn limit_rust(setting: *mut Setting) {
     // SAFETY: as for `limit`.
-    unsafe { limit(setting, dp_ffi::cvar::Cvar_SetValueQuick) };
+    unsafe { limit(setting, &RUST, &raw mut cvars_all) };
 }
 
 fn sides() -> [Side; 2] {

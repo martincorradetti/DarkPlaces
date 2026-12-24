@@ -58,7 +58,7 @@ const SETTINGS: [(&CStr, &[f32]); 10] = [
     ),
     (
         c"cl_capturevideo_ogg_theora_keyframe_bitrate_multiplier",
-        &[1.5, 1.0, 0.5, -3.0, 1.001, 7.7],
+        &[1.5, 1.0, 0.5, -3.0, 1.001, 7.7, 1e6, f32::NAN],
     ),
     (
         c"cl_capturevideo_ogg_theora_keyframe_maxinterval",

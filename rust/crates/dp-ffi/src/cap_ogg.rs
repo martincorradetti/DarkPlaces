@@ -541,25 +541,25 @@ impl Recorder {
             }
             loop {
                 let waiting = &mut (*video).picture_page;
-                if waiting.is_empty()
-                    && let Some(mut page) = self.next_page(pictures)
-                {
-                    let position = (library.page_position)(&mut page);
-                    let time = (library.picture_time)(&raw mut (*video).theora, position);
-                    let (header, body) = page.parts();
-                    if !waiting.store(header, body, time) {
-                        engine::Sys_Error(c"video page too long".as_ptr());
+                if waiting.is_empty() {
+                    if let Some(mut page) = self.next_page(pictures) {
+                        let position = (library.page_position)(&mut page);
+                        let time = (library.picture_time)(&raw mut (*video).theora, position);
+                        let (header, body) = page.parts();
+                        if !waiting.store(header, body, time) {
+                            engine::Sys_Error(c"video page too long".as_ptr());
+                        }
                     }
                 }
                 let waiting = &mut (*video).sound_page;
-                if waiting.is_empty()
-                    && let Some(mut page) = self.next_page(sound)
-                {
-                    let position = (library.page_position)(&mut page);
-                    let time = (library.sound_time)(&raw mut (*video).vorbis, position);
-                    let (header, body) = page.parts();
-                    if !waiting.store(header, body, time) {
-                        engine::Sys_Error(c"audio page too long".as_ptr());
+                if waiting.is_empty() {
+                    if let Some(mut page) = self.next_page(sound) {
+                        let position = (library.page_position)(&mut page);
+                        let time = (library.sound_time)(&raw mut (*video).vorbis, position);
+                        let (header, body) = page.parts();
+                        if !waiting.store(header, body, time) {
+                            engine::Sys_Error(c"audio page too long".as_ptr());
+                        }
                     }
                 }
                 let pages = (&mut (*video).picture_page, &mut (*video).sound_page);

@@ -111,6 +111,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [154](#154) | Barriers | `thread_sdl.c` | Threads can wait forever | By reading | Same as C |
 | [155](#155) | Barriers | `thread_sdl.c` | Their memory isn't freed | By reading | Same as C |
 | [156](#156) | Settings | `cvar.c` | A second name can equal the name of another setting | Compared with C | Same as C |
+| [159](#159) | Settings | `cvar.c` | One that replaced another can't be changed by the engine | By reading | Same as C |
+| [160](#160) | Threads | `taskqueue.c` | Tasks can be lost while threads stop | Reproduced in a test | Same as C |
+| [161](#161) | Client programs | `csprogs.c` | The wrong entity is linked when memory for entities grows | By reading | Not migrated |
 
 ## 1
 
@@ -1027,6 +1030,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `Cvar_RegisterVirtual(&sv_gravity, "sv_friction")` in the engine's code. It doesn't have such names at the moment.
 - **Solution:** look with `~0` as flags.
 - **In Rust:** the same as in C.
+
+## 159
+
+**A setting that replaced another one can't be changed by the engine**
+
+- **Location:** `cvar.c`, `Cvar_RegisterVariable`. If a command made a setting with this name before, the function returns early and doesn't set `CF_REGISTERED`. `Cvar_SetQuick` then refuses each change.
+- **Reproduce:** a comment in the code says that this can't happen at present, because commands run after the settings are registered.
+- **Solution:** set `CF_REGISTERED` there, too.
+- **In Rust:** the same as in C.
+
+## 160
+
+**Tasks can be lost while threads stop**
+
+- **Location:** `taskqueue.c`, `TaskQueue_ThreadFunc`. A thread finds no tasks, then gets some and is told to stop, and stops without looking again. If no other thread is started, nothing does these tasks.
+- **Reproduce:** needs unlucky timing. A test with a pause at this place shows it. `r_shadow.c`, the only user, waits for its tasks in the same frame, so it isn't known to happen in a game.
+- **Solution:** look for tasks again after `quit` was seen.
+- **In Rust:** the same as in C.
+
+## 161
+
+**The wrong entity is linked when memory for entities grows**
+
+- **Location:** `csprogs.c`, `CLVM_end_increase_edicts`. The loop starts with number 1, but with the address of number 0, so it links the world, and not the last entity.
+- **Reproduce:** a client program with more entities than there was space for at first. Not tried.
+- **Solution:** start with `prog->edicts + 1`.
+- **In Rust:** not migrated.
 
 ## Not a bug in the engine
 

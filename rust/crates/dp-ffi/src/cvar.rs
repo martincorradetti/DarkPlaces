@@ -965,38 +965,39 @@ pub unsafe extern "C" fn Cvar_RegisterVariable(variable: *mut Setting) {
     // SAFETY: the caller guarantees this, and the formats fit the values. The table has the
     // new setting before the old one is freed.
     unsafe {
-        let new = &mut *variable;
-        if !is_used(new.flags) {
+        // Not a reference, because this can be the known setting, too.
+        let new = variable;
+        if !is_used((*new).flags) {
             if is_talkative() {
                 let format = c"^2Cvar_RegisterVariable: rejecting cvar \"%s\"\n".as_ptr();
-                engine::Con_DPrintf(format, new.name);
+                engine::Con_DPrintf(format, (*new).name);
             }
             return;
         }
         if is_talkative() {
             let format = c"Cvar_RegisterVariable({\"%s\", \"%s\", %i});\n".as_ptr();
-            engine::Con_DPrintf(format, new.name, new.string, new.flags);
+            engine::Con_DPrintf(format, (*new).name, (*new).string, (*new).flags);
         }
 
-        if let Some(link) = find_link(settings, CStr::from_ptr(new.name), ANY) {
+        if let Some(link) = find_link(settings, CStr::from_ptr((*new).name), ANY) {
             let known = (**link).setting;
-            let old = &*known;
-            if old.flags & ALLOCATED == 0 {
+            let old = known;
+            if (*old).flags & ALLOCATED == 0 {
                 let format = c"Can't register variable %s, already defined\n".as_ptr();
-                engine::Con_DPrintf(format, new.name);
+                engine::Con_DPrintf(format, (*new).name);
                 return;
             }
             if is_talkative() {
                 let format =
                     c"...  replacing existing allocated cvar {\"%s\", \"%s\", %i}\n".as_ptr();
-                engine::Con_DPrintf(format, old.name, old.string, old.flags);
+                engine::Con_DPrintf(format, (*old).name, (*old).string, (*old).flags);
             }
-            new.flags &= !ALLOCATED;
-            (new.string, new.default) = (old.string, old.default);
-            (new.definitions, new.texts) = (old.definitions, old.texts);
-            new.next = old.next;
+            (*new).flags &= !ALLOCATED;
+            ((*new).string, (*new).default) = ((*old).string, (*old).default);
+            ((*new).definitions, (*new).texts) = ((*old).definitions, (*old).texts);
+            (*new).next = (*old).next;
             read_number(variable);
-            (new.aliases, new.aliases_size) = (old.aliases, old.aliases_size);
+            ((*new).aliases, (*new).aliases_size) = ((*old).aliases, (*old).aliases_size);
             *place_of(settings, known) = variable;
             (**link).setting = variable;
             for name in iter::once(name_of(known)).chain(aliases(known)) {
@@ -1009,13 +1010,13 @@ pub unsafe extern "C" fn Cvar_RegisterVariable(variable: *mut Setting) {
             return;
         }
 
-        if Cmd_Exists(cmd_local, new.name) {
+        if Cmd_Exists(cmd_local, (*new).name) {
             let format = c"^3Cvar_RegisterVariable: %s is a command\n".as_ptr();
-            engine::Con_Printf(format, new.name);
+            engine::Con_Printf(format, (*new).name);
             return;
         }
-        new.name = copy(CStr::from_ptr(new.name));
-        new.string = copy(CStr::from_ptr(new.string));
+        (*new).name = copy(CStr::from_ptr((*new).name));
+        (*new).string = copy(CStr::from_ptr((*new).string));
         prepare(variable);
         (*variable).flags |= REGISTERED;
         add(settings, variable);

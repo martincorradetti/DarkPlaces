@@ -59,7 +59,12 @@ impl Encoding {
         // This is -1 for the library.
         let mut key_frame_bitrate = u32::MAX;
         if has_bitrate {
-            key_frame_bitrate = (bitrate as f32 * wishes.key_frame_factor.max(1.0)) as i32 as u32;
+            // Not `max`, which would hide a factor that isn't a number.
+            let factor = wishes.key_frame_factor;
+            let most = bitrate as f32 * if 1.0 > factor { 1.0 } else { factor };
+            // What is too large becomes this, as with C on x86.
+            let fits = most < 2_147_483_648.0;
+            key_frame_bitrate = if fits { most as u32 } else { 1 << 31 };
         } else {
             bitrate = -1;
         }
