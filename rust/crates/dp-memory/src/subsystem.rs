@@ -4,9 +4,8 @@
 //! the pool does.
 
 /// The start of names of files, and the part of the engine. The first one that fits counts.
-const FILES: [(&str, &str); 71] = [
+const FILES: [(&str, &str); 63] = [
     ("cl_collision", "client"),
-    ("cl_gecko", "interface"),
     ("cl_particles", "renderer"),
     ("cl_screen", "interface"),
     ("cl_video", "video"),
@@ -26,13 +25,14 @@ const FILES: [(&str, &str); 71] = [
     ("portals", "maps and models"),
     ("svbsp", "maps and models"),
     ("dpvsimpledecode", "video"),
-    ("dpsoftrast", "renderer"),
     ("cap_", "video"),
     ("vid_", "renderer"),
+    ("gl_textures", "textures"),
     ("gl_", "renderer"),
     ("r_", "renderer"),
     ("meshqueue", "renderer"),
     ("draw", "renderer"),
+    ("fractalnoise", "textures"),
     ("image", "textures"),
     ("jpeg", "textures"),
     ("palette", "textures"),
@@ -49,7 +49,6 @@ const FILES: [(&str, &str); 71] = [
     ("sys_", "engine"),
     ("thread_", "engine"),
     ("taskqueue", "engine"),
-    ("zone", "engine"),
     ("crypto", "network"),
     ("hmac", "network"),
     ("mdfour", "network"),
@@ -60,29 +59,22 @@ const FILES: [(&str, &str); 71] = [
     ("com_msg", "network"),
     ("com_ents", "network"),
     ("com_infostring", "network"),
-    ("message", "network"),
-    ("database", "network"),
-    ("recording", "network"),
-    ("demo", "network"),
     ("com_game", "engine"),
     ("com_", "engine"),
-    ("cmd", "console"),
     ("console", "console"),
     ("cvar", "console"),
     ("filematch", "files"),
-    ("fs", "files"),
     ("file", "files"),
     ("keys", "interface"),
     ("menu", "interface"),
     ("sbar", "interface"),
-    ("utf8lib", "engine"),
 ];
 
 /// Files that allocate memory for others.
 const HELPERS: [&str; 6] = ["common.", "fs.", "file.", "utf8lib.", "zone.", "cmd."];
 
 /// Names of pools, and the part of the engine.
-const POOLS: [(&str, &str); 20] = [
+const POOLS: [(&str, &str); 24] = [
     ("commands", "console"),
     ("Command buffer", "console"),
     ("server", "server"),
@@ -103,6 +95,10 @@ const POOLS: [(&str, &str); 20] = [
     ("network connections", "network"),
     ("Temporary Memory", "temporary"),
     ("Zone", "engine"),
+    ("MESH_SCENE", "renderer"),
+    ("MESH_UI", "renderer"),
+    ("MESH_DEBUG_APPEND", "renderer"),
+    ("MESH_DEBUG_READONLY", "renderer"),
 ];
 
 /// Endings of names of files that have a pool of their own.

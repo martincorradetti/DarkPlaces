@@ -25,6 +25,10 @@ impl Checked {
     }
 
     fn give(&mut self, memory: *mut u8) {
+        // The strict mode keeps it.
+        if memory.is_null() {
+            return;
+        }
         let i = self.given.iter().position(|&(one, _)| one == memory);
         let (_, size) = self.given.swap_remove(i.unwrap());
         // SAFETY: it comes from `take` with this size.
@@ -54,7 +58,9 @@ impl Checked {
         // SAFETY: the tests only free blocks that exist.
         let memory = unsafe {
             assert_eq!(Header::damage(block, self.memory.seed()), None);
-            self.memory.remove(block, Moment::default()).unwrap()
+            self.memory
+                .remove(block, HERE, true, Moment::default())
+                .unwrap()
         };
         self.give(memory);
     }
@@ -155,7 +161,7 @@ fn overwritten_check_values_are_found() {
             assert_eq!(memory.check(), Err(Violation::Block(side, HERE)));
             *byte ^= 1;
         }
-        for (place, side) in [(0, Side::Front), (212, Side::End)] {
+        for (place, side) in [(0, Side::Front), (memory_layout()[18], Side::End)] {
             let byte = pool.cast::<u8>().add(place);
             *byte ^= 1;
             assert_eq!(memory.check(), Err(Violation::Pool(side, HERE)));
@@ -318,13 +324,16 @@ fn origins_and_lifetimes_are_tracked() {
     unsafe {
         let last = Header::origin(Header::of(blocks[11]));
         assert_eq!((last.sequence, last.place, last.moment.time), (12, 0, 200));
-        for (frame, time, block) in [(5, 250, blocks[0]), (6, 1300, blocks[1])] {
+        for (frame, time, block) in [(6, 1300, blocks[1]), (5, 250, blocks[0])] {
             let moment = Moment {
                 frame,
                 thread: 1,
                 time,
             };
-            let memory = pools.memory.remove(Header::of(block), moment).unwrap();
+            let memory = pools
+                .memory
+                .remove(Header::of(block), HERE, true, moment)
+                .unwrap();
             pools.give(memory);
         }
         // This one isn't known.
@@ -343,4 +352,154 @@ fn origins_and_lifetimes_are_tracked() {
         unsafe { pools.memory.remove_pool(pool).unwrap() };
         pools.give(pool.cast());
     }
+}
+
+#[cfg(feature = "diagnostics")]
+#[test]
+fn strict_mode_finds_mistakes() {
+    const OTHER: Place = Place {
+        file: c"sound.c".as_ptr(),
+        line: 9,
+    };
+    let mut pools = Checked::new(11);
+    let seed = pools.memory.seed();
+    pools.memory.tracker = Some(Tracker::default());
+    pools.memory.strict = Some(Strict::new(300, 40));
+    let pool = pools.pool(c"one", 0);
+    let block = |pools: &mut Checked, size, alignment| {
+        let memory = pools.take(space(size, alignment).unwrap() + 40);
+        // SAFETY: the memory is new, and the pool exists.
+        let memory = unsafe {
+            pools
+                .memory
+                .insert(memory, pool, size, alignment, HERE, Moment::default())
+        };
+        memory.cast::<u8>()
+    };
+    let check = |pools: &Checked, address: usize| {
+        let strict = pools.memory.strict.as_ref().unwrap();
+        strict.check(address, seed)
+    };
+    let kind = |pools: &Checked, address| check(pools, address).unwrap().kind;
+    let first = block(&mut pools, 10, 1);
+    let second = block(&mut pools, 100, 16);
+    let third = block(&mut pools, 3, 64);
+    assert!(check(&pools, second.addr()).is_none());
+
+    // SAFETY: all these bytes are in the memory of the blocks.
+    unsafe {
+        // Each byte after the data and in front of it is noticed, and is right again afterwards.
+        for (data, size) in [(first, 10), (second, 100), (third, 3)] {
+            for i in 0..45 {
+                *data.add(size + i) ^= 1;
+                let mistake = check(&pools, data.addr()).unwrap();
+                let damage = mistake.damage.unwrap();
+                assert_eq!(mistake.kind, Kind::WrittenPastEnd);
+                assert_eq!((damage.offset, damage.count), ((size + i) as isize, 1));
+                assert!(mistake.repaired && mistake.block.unwrap().size == size);
+                assert!(check(&pools, data.addr()).is_none());
+            }
+            for i in 1..=88 {
+                // The links are only right or wrong as a whole.
+                if (33..=48).contains(&i) {
+                    continue;
+                }
+                *data.sub(i) ^= 1;
+                let mistake = check(&pools, data.addr()).unwrap();
+                assert_eq!(mistake.kind, Kind::WrittenInFront);
+                assert_eq!(mistake.damage.unwrap().offset, -(i as isize));
+                assert!(mistake.repaired);
+                assert!(check(&pools, data.addr()).is_none(), "{i}");
+            }
+        }
+        second.add(105).write_bytes(1, 20);
+        let damage = check(&pools, second.addr()).unwrap().damage.unwrap();
+        assert_eq!((damage.count, damage.found), (20, [1; 16]));
+        // Wrong links can't be repaired.
+        let link = second.sub(48).cast::<*mut c_void>();
+        let right = link.read();
+        link.write(ptr::without_provenance_mut(64));
+        let mistake = check(&pools, second.addr()).unwrap();
+        assert!(mistake.kind == Kind::WrittenInFront && !mistake.repaired);
+        link.write(right);
+        assert!(check(&pools, second.addr()).is_none());
+
+        // An address that isn't a block, but in one.
+        let mistake = check(&pools, second.addr() + 5).unwrap();
+        assert_eq!(mistake.kind, Kind::NotAllocated);
+        assert_eq!(mistake.block.unwrap().address, second.addr());
+        assert!(check(&pools, 4096).unwrap().block.is_none());
+
+        // Freed blocks are kept.
+        let moment = Moment {
+            frame: 7,
+            thread: 2,
+            time: 5,
+        };
+        let header = Header::of(second.cast());
+        let memory = pools.memory.remove(header, OTHER, true, moment).unwrap();
+        assert!(memory.is_null());
+        assert_eq!(kind(&pools, second.addr()), Kind::FreedTwice);
+        let freed = check(&pools, second.addr()).unwrap().block.unwrap().freed;
+        assert_eq!(freed, Some((OTHER, moment)));
+        assert_eq!(kind(&pools, second.addr() + 1), Kind::NotAllocated);
+        let all = |pools: &Checked| {
+            let strict = pools.memory.strict.as_ref().unwrap();
+            strict.check_all(10, seed)
+        };
+        assert_eq!(all(&pools).1, 0);
+        *second.add(50) = 0;
+        *first.add(10) ^= 1;
+        let (found, count) = all(&pools);
+        assert_eq!((found.len(), count), (2, 2));
+        let written = found.iter().find(|one| one.kind == Kind::WrittenAfterFree);
+        assert_eq!(written.unwrap().damage.unwrap().offset, 50);
+        assert_eq!(all(&pools).1, 0);
+
+        // The oldest one goes when there are too many.
+        *second.add(99) = 0;
+        assert!(
+            pools
+                .memory
+                .strict
+                .as_mut()
+                .unwrap()
+                .release(false, seed)
+                .is_none()
+        );
+        let large = block(&mut pools, 200, 16);
+        pools.free(Header::of(large.cast()));
+        let strict = pools.memory.strict.as_mut().unwrap();
+        assert_eq!(strict.kept(), (2, 300));
+        let (memory, mistake) = strict.release(false, seed).unwrap();
+        assert_eq!(mistake.unwrap().damage.unwrap().offset, 99);
+        pools.give(memory);
+        // The next one is still known, although it isn't at the same place of the list.
+        let known = check(&pools, large.addr()).unwrap();
+        assert_eq!(known.kind, Kind::FreedTwice);
+        assert_eq!(known.block.unwrap().size, 200);
+        let strict = pools.memory.strict.as_mut().unwrap();
+        let (memory, mistake) = strict.release(false, seed).unwrap();
+        assert!(mistake.is_none() && strict.kept() == (0, 0));
+        pools.give(memory);
+        // One that is too large isn't kept at all.
+        let large = block(&mut pools, 301, 16);
+        let header = Header::of(large.cast());
+        let memory = pools.memory.remove(header, HERE, true, moment).unwrap();
+        assert!(!memory.is_null());
+        pools.give(memory);
+
+        // What the tracker noticed: other parts of the engine and other threads.
+        let tracker = pools.memory.tracker.as_ref().unwrap();
+        let notices: Vec<_> = tracker.notices().collect();
+        assert_eq!(notices.len(), 2, "{notices:?}");
+        for data in [first, third] {
+            pools.free(Header::of(data.cast()));
+        }
+        while let Some((memory, _)) = pools.memory.strict.as_mut().unwrap().release(true, seed) {
+            pools.give(memory);
+        }
+        pools.memory.remove_pool(pool).unwrap();
+    }
+    pools.give(pool.cast());
 }

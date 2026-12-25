@@ -14,6 +14,8 @@ extern crate std;
 
 mod block;
 mod frames;
+#[cfg(feature = "diagnostics")]
+mod strict;
 mod subsystem;
 #[cfg(feature = "diagnostics")]
 mod tracker;
@@ -21,14 +23,18 @@ mod tracker;
 use core::ffi::{CStr, c_uint, c_void};
 use core::ptr;
 
+#[cfg(feature = "diagnostics")]
+pub use block::{AREA, Damage, FREED};
 pub use block::{
     Counters, Header, Moment, NAME, OVERHEAD, Origin, POOL_SPACE, Place, Pool, Seed, Side, Summary,
     memory_layout, space,
 };
 pub use frames::{Frames, GROUPS, Span, Usage};
+#[cfg(feature = "diagnostics")]
+pub use strict::{KEEP, Kind, Known, Mistake, Strict, WIDTH};
 pub use subsystem::{short, subsystem};
 #[cfg(feature = "diagnostics")]
-pub use tracker::{Name, Record, Tracker};
+pub use tracker::{Name, Notice, Record, Tracker};
 
 /// A block or pool that isn't as it should be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +64,9 @@ pub struct Memory {
     /// Where blocks come from, if that is wanted.
     #[cfg(feature = "diagnostics")]
     pub tracker: Option<Tracker>,
+    /// Finds mistakes, if that is wanted. Only with a tracker.
+    #[cfg(feature = "diagnostics")]
+    pub strict: Option<Strict>,
 }
 
 impl Memory {
@@ -77,6 +86,8 @@ impl Memory {
             frames: Frames::new(),
             #[cfg(feature = "diagnostics")]
             tracker: None,
+            #[cfg(feature = "diagnostics")]
+            strict: None,
         }
     }
 
@@ -127,7 +138,8 @@ impl Memory {
     /// # Safety
     ///
     /// The memory must be for this only and have [`space`] for the size and alignment, which
-    /// must be a power of two. The pool must exist.
+    /// must be a power of two. The pool must exist. With [`Memory::strict`], there must be as much
+    /// more space as its check areas are wide.
     pub unsafe fn insert(
         &mut self,
         memory: *mut u8,
@@ -146,6 +158,11 @@ impl Memory {
             if let Some(tracker) = &mut self.tracker {
                 let name = Pool::name_number(pool);
                 Header::set_origin(block, tracker.add(place, name, size, moment));
+                Self::note_thread(tracker, pool, moment);
+            }
+            #[cfg(feature = "diagnostics")]
+            if let Some(strict) = &mut self.strict {
+                strict.add(block);
             }
             self.size = self.size.wrapping_add(size);
             let counters = &mut self.counters;
@@ -159,19 +176,65 @@ impl Memory {
         }
     }
 
-    /// Takes a block out of its pool, and returns the memory that [`Memory::insert`] got. Its
-    /// check values have to be right, see [`Header::damage`].
+    /// Notices if a pool isn't used by one thread only.
+    #[cfg(feature = "diagnostics")]
+    unsafe fn note_thread(tracker: &mut Tracker, pool: *mut Pool, moment: Moment) {
+        // SAFETY: the caller has a pool that exists.
+        unsafe {
+            let first = Pool::thread(pool);
+            if first == 0 {
+                Pool::set_thread(pool, moment.thread);
+            } else if first != moment.thread {
+                tracker.notice(Notice::Shared {
+                    pool: Pool::name_number(pool),
+                    first,
+                    second: moment.thread,
+                });
+            }
+        }
+    }
+
+    /// Notices if a block gets another size in another pool.
+    ///
+    /// # Safety
+    ///
+    /// The block and the pool must exist.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn note_move(&mut self, block: *mut Header, to: *mut Pool, by: Place) {
+        let Some(tracker) = &mut self.tracker else {
+            return;
+        };
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            if Header::pool(block) != to {
+                tracker.notice(Notice::Moved {
+                    record: Header::origin(block).place,
+                    by,
+                    to: Pool::name_number(to),
+                });
+            }
+        }
+    }
+
+    /// Takes a block out of its pool, and returns the memory that [`Memory::insert`] got, or null
+    /// if [`Memory::strict`] keeps it. Its check values have to be right, see [`Header::damage`].
+    /// `by` says who frees it, and `alone` that it isn't freed with the whole pool.
     ///
     /// # Safety
     ///
     /// The block must exist.
     #[cfg_attr(
         not(feature = "diagnostics"),
-        expect(unused_variables, reason = "only the tracker needs the moment")
+        expect(
+            unused_variables,
+            reason = "only diagnostic builds need to know who it was"
+        )
     )]
     pub unsafe fn remove(
         &mut self,
         block: *mut Header,
+        by: Place,
+        alone: bool,
         moment: Moment,
     ) -> Result<*mut u8, Violation> {
         // SAFETY: the caller guarantees this.
@@ -182,9 +245,18 @@ impl Memory {
                 self.counters.blocks -= 1;
                 #[cfg(feature = "diagnostics")]
                 if let Some(tracker) = &mut self.tracker {
-                    tracker.remove(Header::origin(block), Header::size(block), moment);
+                    let (origin, size) = (Header::origin(block), Header::size(block));
+                    tracker.remove(origin, size, alone.then_some(by), moment);
+                    Self::note_thread(tracker, Header::pool(block), moment);
                 }
-                Ok(Header::unlink(block))
+                let memory = Header::unlink(block);
+                #[cfg(feature = "diagnostics")]
+                if let Some(strict) = &mut self.strict {
+                    if strict.free(block, by, moment) {
+                        return Ok(ptr::null_mut());
+                    }
+                }
+                Ok(memory)
             } else {
                 Err(Violation::NotLinked)
             }

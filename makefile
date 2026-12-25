@@ -116,7 +116,10 @@ endif
 # With DP_ALLOC_DIAG=1, the Rust memory system can find out more about each block. -memdebug on
 # the command line of the engine chooses what. This makes each block larger.
 DP_ALLOC_DIAG?=
-ifneq ($(filter-out 0,$(DP_ALLOC_DIAG)),)
+ifneq ($(filter-out 0 1,$(DP_ALLOC_DIAG)),)
+$(error DP_ALLOC_DIAG: choose 0 or 1)
+endif
+ifeq ($(DP_ALLOC_DIAG), 1)
 ifeq ($(filter zone,$(RUST_MODULES)),)
 $(error DP_ALLOC_DIAG: only the Rust memory system has this, so choose DP_ALLOC=rust)
 endif

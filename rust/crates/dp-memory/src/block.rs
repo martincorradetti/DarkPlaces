@@ -27,14 +27,14 @@ use core::ptr;
 
 /// Neighbours in a ring of blocks: `llist_t`. The pool is a part of its ring.
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Link {
     previous: *mut Link,
     next: *mut Link,
 }
 
 /// Where C or Rust code asked for something, for messages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Place {
     /// The name of the file. It is a constant of the program, or null.
     pub file: *const c_char,
@@ -44,6 +44,7 @@ pub struct Place {
 
 /// `memheader_t`, in front of the data of a block. `Mem_Size` in `zone.h` reads the size.
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct Header {
     base: *mut c_void,
     link: Link,
@@ -92,12 +93,16 @@ struct Whole {
     /// The number of its name, see `Tracker`.
     #[cfg(feature = "diagnostics")]
     name: u32,
+    /// The first thread that allocated something from it, or 0.
+    #[cfg(feature = "diagnostics")]
+    thread: u32,
 }
 
 /// The size of the memory that a pool needs.
 pub const POOL_SPACE: usize = size_of::<Whole>();
 
 /// When and by whom something was done.
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Moment {
     /// The frame.
@@ -118,6 +123,8 @@ pub struct Origin {
     pub sequence: u64,
     /// The number of the place, see `Tracker`.
     pub place: u32,
+    /// So that all bytes have a value.
+    pub spare: u32,
 }
 
 /// The space for an [`Origin`], which keeps the data aligned as without it.
@@ -382,7 +389,10 @@ impl Pool {
             });
             Self::counters_of(this).write(Counters::default());
             #[cfg(feature = "diagnostics")]
-            Self::set_name_number(this, 0);
+            {
+                (*this.cast::<Whole>()).name = 0;
+                (*this.cast::<Whole>()).thread = 0;
+            }
         }
     }
 
@@ -412,6 +422,28 @@ impl Pool {
     pub unsafe fn set_name_number(this: *mut Self, number: u32) {
         // SAFETY: as above.
         unsafe { (*this.cast::<Whole>()).name = number };
+    }
+
+    /// The first thread that allocated something from it, or 0.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn thread(this: *mut Self) -> u32 {
+        // SAFETY: as above.
+        unsafe { (*this.cast::<Whole>()).thread }
+    }
+
+    /// Changes this thread.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn set_thread(this: *mut Self, thread: u32) {
+        // SAFETY: as above.
+        unsafe { (*this.cast::<Whole>()).thread = thread };
     }
 
     /// The check value that was overwritten, if any.
@@ -570,6 +602,217 @@ impl Pool {
     pub unsafe fn set_shown(this: *mut Self, size: usize) {
         // SAFETY: the caller guarantees this.
         unsafe { (*this).shown_size = size };
+    }
+}
+
+/// What a block looked like when it was made, for comparing it later.
+#[cfg(feature = "diagnostics")]
+#[derive(Clone, Copy)]
+pub struct Copied {
+    header: Header,
+    origin: Origin,
+    /// The byte after the check value at the end.
+    shift: u8,
+    /// How wide the check area is, which comes next.
+    width: usize,
+}
+
+/// What check areas and freed blocks are filled with.
+#[cfg(feature = "diagnostics")]
+pub const AREA: u8 = 0xc5;
+/// See [`AREA`].
+#[cfg(feature = "diagnostics")]
+pub const FREED: u8 = 0xdd;
+
+/// Bytes that aren't as they should be.
+#[cfg(feature = "diagnostics")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Damage {
+    /// Where the first one is, from the start of the data.
+    pub offset: isize,
+    /// How many there are.
+    pub count: usize,
+    /// What is there now, from the first one on.
+    pub found: [u8; 16],
+    /// How many bytes of `found` belong to the same part of the block.
+    pub shown: usize,
+}
+
+#[cfg(feature = "diagnostics")]
+impl Damage {
+    /// Compares bytes with what should be there.
+    ///
+    /// # Safety
+    ///
+    /// The bytes must be readable, `length` of them.
+    unsafe fn find(
+        start: *const u8,
+        length: usize,
+        offset: isize,
+        expected: impl Fn(usize) -> u8,
+    ) -> Option<Self> {
+        // SAFETY: the caller guarantees this.
+        let byte = |i: usize| unsafe { start.add(i).read() };
+        let wrong = |&i: &usize| byte(i) != expected(i);
+        let first = (0..length).find(wrong)?;
+        let shown = (length - first).min(16);
+        Some(Self {
+            offset: offset + first as isize,
+            count: (first..length).filter(wrong).count(),
+            found: core::array::from_fn(|i| if i < shown { byte(first + i) } else { 0 }),
+            shown,
+        })
+    }
+}
+
+#[cfg(feature = "diagnostics")]
+impl Copied {
+    /// Of a new block, which gets a check area with this width. There must be space for it.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn new(this: *mut Header, width: usize) -> Self {
+        // SAFETY: the area comes after the shift.
+        unsafe {
+            let shift = Header::end(this).add(1).cast::<u8>();
+            shift.add(1).write_bytes(AREA, width);
+            Self {
+                header: *this,
+                origin: Header::origin(this),
+                shift: *shift,
+                width,
+            }
+        }
+    }
+
+    /// The memory from the system.
+    pub fn base(&self) -> *mut u8 {
+        self.header.base.cast()
+    }
+
+    /// The size of the data.
+    pub fn size(&self) -> usize {
+        self.header.size
+    }
+
+    /// Where it was allocated.
+    pub fn place(&self) -> Place {
+        Place {
+            file: self.header.file,
+            line: self.header.line,
+        }
+    }
+
+    /// When it was allocated, and more.
+    pub fn origin(&self) -> Origin {
+        self.origin
+    }
+
+    /// Writes the header, except for the links, and what is in front of it.
+    unsafe fn write_front(&self, this: *mut Header) {
+        // SAFETY: the caller has a block that existed with this header.
+        unsafe {
+            let link = (*this).link;
+            this.write(Header {
+                link,
+                ..self.header
+            });
+            Header::set_origin(this, self.origin);
+        }
+    }
+
+    /// Whether the neighbours are as they should be: `known` knows the addresses of all headers.
+    /// If not, the pool can't be used anymore.
+    ///
+    /// # Safety
+    ///
+    /// The block must have existed, and its pool must exist.
+    pub unsafe fn is_linked(&self, this: *mut Header, known: impl Fn(usize) -> bool) -> bool {
+        // SAFETY: the neighbours are only looked at if they are parts of blocks or the pool.
+        unsafe {
+            let ring = (&raw const (*self.header.pool).ring).addr();
+            let Link { previous, next } = (*this).link;
+            let is_link = |link: *mut Link| {
+                let header = link.addr().wrapping_sub(offset_of!(Header, link));
+                link.addr() == ring || known(header)
+            };
+            is_link(previous) && is_link(next) && Header::is_linked(this)
+        }
+    }
+
+    /// What is wrong in front of the data and after it, except for the links.
+    ///
+    /// # Safety
+    ///
+    /// `this` must be the block that this was made of, which wasn't given back to the system.
+    pub unsafe fn damage(&self, this: *mut Header, seed: Seed) -> Option<Damage> {
+        const FRONT: usize = EXTRA + size_of::<Header>();
+        #[repr(C, align(16))]
+        struct Front([u8; FRONT]);
+        let mut expected = Front([0; FRONT]);
+        // SAFETY: all of this is in the memory of the block, and `Front` has the same places.
+        unsafe {
+            let copy = (&raw mut expected).byte_add(EXTRA).cast::<Header>();
+            (*copy).link = (*this).link;
+            self.write_front(copy);
+            let start = this.byte_sub(EXTRA).cast::<u8>();
+            let expected = &expected.0;
+            let front = Damage::find(start, FRONT, -(FRONT as isize), |i| expected[i]);
+            if front.is_some() {
+                return front;
+            }
+            let end = Header::end(this);
+            let check = seed.at(end).to_ne_bytes();
+            let after = |i: usize| match i {
+                0..4 => check[i],
+                4 => self.shift,
+                _ => AREA,
+            };
+            let length = size_of::<u32>() + 1 + self.width;
+            Damage::find(end.cast(), length, self.header.size as isize, after)
+        }
+    }
+
+    /// Writes what [`Copied::damage`] compares.
+    ///
+    /// # Safety
+    ///
+    /// The same.
+    pub unsafe fn repair(&self, this: *mut Header, seed: Seed) {
+        // SAFETY: as above.
+        unsafe {
+            self.write_front(this);
+            let end = Header::end(this);
+            end.write_unaligned(seed.at(end));
+            let shift = end.add(1).cast::<u8>();
+            *shift = self.shift;
+            shift.add(1).write_bytes(AREA, self.width);
+        }
+    }
+
+    /// Fills the data of a block that isn't used anymore.
+    ///
+    /// # Safety
+    ///
+    /// As for [`Copied::damage`].
+    pub unsafe fn fill(&self, this: *mut Header) {
+        // SAFETY: the data has this size.
+        unsafe {
+            Header::data(this)
+                .cast::<u8>()
+                .write_bytes(FREED, self.size())
+        };
+    }
+
+    /// What was written into it since then.
+    ///
+    /// # Safety
+    ///
+    /// The same.
+    pub unsafe fn written(&self, this: *mut Header) -> Option<Damage> {
+        // SAFETY: the data has this size, and all of it was filled.
+        unsafe { Damage::find(Header::data(this).cast(), self.size(), 0, |_| FREED) }
     }
 }
 

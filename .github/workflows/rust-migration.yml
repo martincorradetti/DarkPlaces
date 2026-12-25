@@ -104,6 +104,7 @@ jobs:
         run: |
           python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated-mixed linux-enabled/darkplaces-dedicated-mixed
           python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated-diagnostic
+          python3 rust/smoke/smoke.py --strict-memory linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated-diagnostic
       - name: Client
         run: |
           xvfb-run -a -s "-screen 0 1024x768x24" python3 rust/smoke/smoke.py --client --screenshots screenshots \
@@ -223,6 +224,8 @@ jobs:
           python rust/smoke/smoke.py --data smoke-data \
             windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated.exe
           python rust/smoke/smoke.py --data smoke-data \
+            windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated-diagnostic.exe
+          python rust/smoke/smoke.py --strict-memory --data smoke-data \
             windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated-diagnostic.exe
       - name: Client
         run: |

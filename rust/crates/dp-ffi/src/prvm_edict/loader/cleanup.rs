@@ -490,7 +490,11 @@ unsafe fn free_unused(program: *mut Program, place: c_int) {
                 *text,
             );
         }
-        engine::free((*text).cast_mut().cast(), c"cleanup.rs", line!());
+        engine::free(
+            (*text).cast_mut().cast(),
+            c"prvm_edict/loader/cleanup.rs",
+            line!(),
+        );
         *text = ptr::null();
         *flags = 0;
         (*program).first_free = (*program).first_free.min(place);

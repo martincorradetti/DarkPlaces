@@ -1,4 +1,5 @@
-//! The commands that show how the memory is used: `memreport`, `memtop` and `memframe`.
+//! The commands that show how the memory is used, `memreport`, `memtop` and `memframe`, and
+//! `memcheck`.
 //!
 //! Everything is copied while the pools are locked, and written as text afterwards.
 
@@ -12,7 +13,10 @@ use dp_memory::{
     subsystem,
 };
 
-use super::{BOTH, Bridge_Argument, Bridge_ArgumentCount, Cmd_AddCommand, UNKNOWN, frame, with};
+use super::{
+    _Mem_CheckSentinelsGlobal, BOTH, Bridge_Argument, Bridge_ArgumentCount, Cmd_AddCommand, FILE,
+    UNKNOWN, diagnostics, frame, with,
+};
 use crate::engine;
 use crate::zone::counting::RUST_MEMORY;
 
@@ -25,12 +29,11 @@ unsafe extern "C" {
 /// The only file that `memreport` writes, in the directory of the user.
 const REPORT: &CStr = c"memreport.txt";
 /// How many lines a list has, if the user doesn't say.
-const LINES: usize = 20;
+pub const LINES: usize = 20;
 
 /// What tracking knows about some places.
 #[derive(Clone, Copy, Default)]
-struct History {
-    peak: usize,
+pub struct History {
     made: u64,
     made_bytes: u64,
     freed: u64,
@@ -41,23 +44,23 @@ struct History {
 
 /// Blocks with something in common.
 #[derive(Clone, Default)]
-struct Row {
-    name: String,
-    blocks: usize,
-    size: usize,
-    history: History,
+pub struct Row {
+    pub name: String,
+    pub blocks: usize,
+    pub size: usize,
+    pub history: History,
 }
 
 /// Blocks from one place in the code in pools with one name.
-struct Origin {
-    file: String,
-    line: c_int,
-    pool: String,
-    row: Row,
+pub struct Origin {
+    pub file: String,
+    pub line: c_int,
+    pub pool: String,
+    pub row: Row,
 }
 
 /// Bytes, with a unit that fits.
-struct Size(u64);
+pub struct Size(pub u64);
 
 impl fmt::Display for Size {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -78,7 +81,7 @@ impl fmt::Display for Size {
 }
 
 /// Nanoseconds, with a unit that fits.
-struct Time(u64);
+pub struct Time(pub u64);
 
 impl fmt::Display for Time {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -91,14 +94,14 @@ impl fmt::Display for Time {
     }
 }
 
-fn name(name: &[c_char; NAME]) -> String {
+pub fn name(name: &[c_char; NAME]) -> String {
     let bytes: Vec<u8> = name.iter().map(|&c| c as u8).collect();
     let end = bytes.iter().position(|&byte| byte == 0);
     String::from_utf8_lossy(&bytes[..end.unwrap_or(NAME)]).into_owned()
 }
 
 /// The name of a file in the source.
-fn file(place: Place) -> String {
+pub fn file(place: Place) -> String {
     if place.file.is_null() {
         return String::from("unknown");
     }
@@ -164,7 +167,6 @@ fn tracked() -> Option<Vec<Origin>> {
             blocks: record.blocks,
             size: record.size,
             history: History {
-                peak: record.peak,
                 made: record.made,
                 made_bytes: record.made_bytes,
                 freed: record.made - record.blocks as u64,
@@ -186,7 +188,7 @@ fn is_tracking() -> bool {
 
 /// By what to add blocks together.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum By {
+pub enum By {
     Place,
     Subsystem,
     Pool,
@@ -203,8 +205,6 @@ fn rows(origins: &[Origin], by: By) -> Vec<Row> {
         };
         let row = rows.entry(name).or_default();
         let (all, one) = (&mut row.history, &origin.row.history);
-        // The highest sizes may be from different times.
-        all.peak += one.peak;
         all.made += one.made;
         all.made_bytes += one.made_bytes;
         all.freed += one.freed;
@@ -217,6 +217,15 @@ fn rows(origins: &[Origin], by: By) -> Vec<Row> {
     let mut rows: Vec<_> = named.collect();
     rows.sort_by(|a, b| (b.size, &a.name).cmp(&(a.size, &b.name)));
     rows
+}
+
+/// The largest rows as text.
+#[cfg(feature = "memory_diagnostics")]
+pub fn text_of_rows(origins: &[Origin], by: By, most: usize) -> String {
+    let mut text = String::new();
+    // Text can always be written to a string.
+    _ = write_rows(&mut text, &rows(origins, by), most, false);
+    text
 }
 
 /// Writes the first rows.
@@ -343,7 +352,11 @@ fn write_report(out: &mut String) -> fmt::Result {
         out,
         "Memory in frame {}, mode {}",
         frames.number(),
-        if tracking { "track" } else { "count" }
+        match tracking {
+            false => "count",
+            true if diagnostics::width() > 0 => "strict",
+            true => "track",
+        }
     )?;
     // The pools can grow while this makes room for the list.
     let ((size, counters), real_size, mut pools) = with(|all| {
@@ -355,6 +368,9 @@ fn write_report(out: &mut String) -> fmt::Result {
     writeln!(out, "All pools with headers: {}", Size(real_size as u64))?;
     let (size, counters) = RUST_MEMORY.counters();
     write_counters(out, "Rust code outside of pools", size, counters)?;
+    if let Some(line) = diagnostics::summary() {
+        out.push_str(&line);
+    }
     writeln!(out)?;
     write_frames(out, &frames, false)?;
 
@@ -381,7 +397,7 @@ fn write_report(out: &mut String) -> fmt::Result {
 }
 
 /// Prints each line by itself, because the console cuts off long texts.
-fn print(text: &str) {
+pub fn print(text: &str) {
     for line in text.split_inclusive('\n') {
         if let Ok(line) = CString::new(line) {
             // SAFETY: a string.
@@ -395,7 +411,7 @@ fn print(text: &str) {
 /// # Safety
 ///
 /// The engine must have called a command with this.
-unsafe fn arguments(command: *mut c_void) -> Vec<String> {
+pub unsafe fn arguments(command: *mut c_void) -> Vec<String> {
     // SAFETY: the caller guarantees this, and the arguments are strings.
     unsafe {
         (1..Bridge_ArgumentCount(command))
@@ -403,6 +419,40 @@ unsafe fn arguments(command: *mut c_void) -> Vec<String> {
             .map(|text| text.to_string_lossy().into_owned())
             .collect()
     }
+}
+
+/// Writes a file in the directory of the user. Returns whether that worked.
+pub fn save(path: &CStr, text: &str) -> bool {
+    // SAFETY: strings, and the file is only used if it is open.
+    let written = unsafe {
+        let file = FS_OpenRealFile(path.as_ptr(), c"wb".as_ptr(), false);
+        if file.is_null() {
+            return false;
+        }
+        let written = FS_Write(file, text.as_ptr().cast(), text.len());
+        FS_Close(file);
+        written
+    };
+    usize::try_from(written) == Ok(text.len())
+}
+
+/// `memcheck`, which tests all blocks.
+unsafe extern "C" fn check(_command: *mut c_void) {
+    let line = line!() as c_int;
+    let place = Place {
+        file: FILE.as_ptr(),
+        line,
+    };
+    if diagnostics::check_all(place).is_some_and(|count| count > 0) {
+        return;
+    }
+    // This ends the engine if something is wrong.
+    // SAFETY: a constant.
+    unsafe { _Mem_CheckSentinelsGlobal(FILE.as_ptr(), line) };
+    let (pools, blocks) = with(|all| (all.pools().count(), all.counters().1.blocks));
+    print(&format!(
+        "{blocks} blocks in {pools} pools are as they should be.\n"
+    ));
 }
 
 /// `memreport`, which can also write a file.
@@ -421,17 +471,7 @@ unsafe extern "C" fn report(command: *mut c_void) {
     if !to_file {
         return print(&text);
     }
-    // SAFETY: strings, and the file is only used if it is open.
-    let written = unsafe {
-        let file = FS_OpenRealFile(REPORT.as_ptr(), c"wb".as_ptr(), false);
-        if file.is_null() {
-            return;
-        }
-        let written = FS_Write(file, text.as_ptr().cast(), text.len());
-        FS_Close(file);
-        written
-    };
-    print(if usize::try_from(written) == Ok(text.len()) {
+    print(if save(REPORT, &text) {
         "The report is in memreport.txt.\n"
     } else {
         "^1memreport.txt can't be written.\n"
@@ -493,6 +533,13 @@ pub fn add_commands() {
             c"memframe".as_ptr(),
             each_frame,
             c"shows how much memory is allocated in each frame, and since memframe was last used"
+                .as_ptr(),
+        );
+        Cmd_AddCommand(
+            BOTH,
+            c"memcheck".as_ptr(),
+            check,
+            c"tests whether something was written next to a block of memory, and ends the engine then"
                 .as_ptr(),
         );
     }

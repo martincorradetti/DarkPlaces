@@ -174,6 +174,11 @@ def check_rust():
     for name in [*migrated_for(CLIENT), *migrated_parts()]:
         run("cargo", "check", "--locked", "-p", "dp-ffi", "--no-default-features", "--features", name, cwd=RUST)
     out = run("cargo", "test", "--locked", cwd=RUST)
+    # The memory system of diagnostic builds.
+    run("cargo", "clippy", "--locked", "--all-targets", "--all-features", "--", "-D", "warnings", cwd=RUST)
+    run("cargo", "clippy", "--locked", "--all-targets", "--features", "memory_diagnostics", "--", "-D", "warnings",
+        cwd=RUST / "oracle")
+    out += run("cargo", "test", "--locked", "-p", "dp-memory", "--all-features", cwd=RUST)
     passed = sum(map(int, re.findall(r"(\d+) passed", out)))
     return f"no warnings, {passed} unit tests"
 
@@ -245,7 +250,8 @@ def check_runtime():
         raise NotRun("run the link check first")
     if not (shutil.which("fteqcc") or shutil.which("fteqcc64")):
         raise NotRun("needs fteqcc")
-    servers = [binaries[SERVER], mixed[:2], (binaries[SERVER][0], mixed[2])]
+    diagnostic = (binaries[SERVER][0], mixed[2])
+    servers = [binaries[SERVER], mixed[:2], diagnostic, ("--strict-memory", *diagnostic)]
     smoke = [sys.executable, RUST / "smoke/smoke.py"]
     display = shutil.which("xvfb-run")
     with tempfile.TemporaryDirectory(prefix="dp-smoke-data-") as tmp, ThreadPoolExecutor() as pool:
@@ -257,7 +263,7 @@ def check_runtime():
         server = pool.submit(lambda: [run(*smoke, *paths) for paths in servers][0])
         client = display and pool.submit(run, display, "-a", "-s", "-screen 0 1024x768x24", *smoke, "--client",
                                          "--screenshots", OUT / "screenshots", *binaries[CLIENT])
-    server = server.result().splitlines()[-1] + ", also with other memory systems"
+    server = server.result().splitlines()[-1] + ", also with other memory systems and a strict one"
     if not client:
         raise NotRun(f"server {server}, but the client needs xvfb-run")
     client = client.result().splitlines()[-1]

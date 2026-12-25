@@ -12,7 +12,11 @@
 #![allow(non_upper_case_globals, reason = "these are the names in C")]
 
 pub mod counting;
+#[cfg(feature = "memory_diagnostics")]
+mod diagnostics;
 mod report;
+#[cfg(feature = "memory_diagnostics")]
+pub use diagnostics::{MEMORY_GO_ON, MEMORY_REPORTS};
 
 use core::cell::UnsafeCell;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uint, c_ulong, c_void};
@@ -134,6 +138,7 @@ unsafe extern "C" {
 /// Uses the pools with the lock. `work` must not call functions of the engine or this function.
 fn with<R>(work: impl FnOnce(&mut Memory) -> R) -> R {
     let lock = LOCK.load(Relaxed);
+    diagnostics::check_thread(!lock.is_null());
     // SAFETY: the mutex exists. Nothing else refers to the state, because all others wait for
     // the lock and `work` doesn't come back here, and because without a lock, there is only the
     // main thread.
@@ -173,14 +178,19 @@ fn seed() -> Seed {
     Seed(SEED.load(Relaxed))
 }
 
-/// Memory from the system, or null.
-fn system_memory(size: usize) -> *mut u8 {
+/// Memory from the system for `place`, or null.
+fn system_memory(size: usize, place: Place) -> *mut u8 {
     // Windows can need some time to make its file for memory larger.
     let attempts = if cfg!(windows) { 500 } else { 1 };
     let mut memory = ptr::null_mut();
     for _ in 0..attempts {
         // SAFETY: this has no conditions.
         memory = unsafe { malloc(size) };
+        if memory.is_null() && diagnostics::release(true, place) {
+            // The freed blocks that were kept are gone now.
+            // SAFETY: as above.
+            memory = unsafe { malloc(size) };
+        }
         if !memory.is_null() {
             break;
         }
@@ -293,6 +303,12 @@ pub unsafe extern "C" fn _Mem_Alloc(
             }
             return ptr::null_mut();
         }
+        // If the old block doesn't exist, this is only about a new one.
+        let old = if old.is_null() || diagnostics::can_use(old, place) {
+            old
+        } else {
+            ptr::null_mut()
+        };
         let pool = if !pool.is_null() {
             pool
         } else if !old.is_null() {
@@ -304,6 +320,10 @@ pub unsafe extern "C" fn _Mem_Alloc(
                 line,
             )
         };
+        if !diagnostics::has_pool(pool) {
+            let text = c"Mem_Alloc: there is no such pool (alloc at %s:%i)".as_ptr();
+            Sys_Error(text, file, line);
+        }
         let reported = developer_memoryreportlargerthanmb.value() * MEGABYTE as f32;
         if developer_memory.integer() != 0 || size as f32 >= reported {
             engine::Con_DPrintf(
@@ -315,7 +335,9 @@ pub unsafe extern "C" fn _Mem_Alloc(
                 size as f64 / MEGABYTE,
             );
         }
-        let memory = space(size, alignment).map_or(ptr::null_mut(), system_memory);
+        let space = space(size, alignment);
+        let space = space.and_then(|space| space.checked_add(diagnostics::width()));
+        let memory = space.map_or(ptr::null_mut(), |space| system_memory(space, place));
         if memory.is_null() {
             // What diagnostic builds need in addition isn't shown.
             let space = size.saturating_add(alignment + OVERHEAD);
@@ -339,6 +361,7 @@ pub unsafe extern "C" fn _Mem_Alloc(
             }
             kept = Header::size(block).min(size);
             data.copy_from_nonoverlapping(old, kept);
+            diagnostics::note_move(old, pool, place);
             _Mem_Free(old, file, line);
         }
         data.byte_add(kept).write_bytes(0, size - kept);
@@ -346,14 +369,17 @@ pub unsafe extern "C" fn _Mem_Alloc(
     }
 }
 
-/// Frees a block.
+/// Frees a block, `alone` or with its whole pool. Returns whether there was one.
 ///
 /// # Safety
 ///
-/// It must exist.
-unsafe fn free_block(block: *mut Header, place: Place) {
+/// It must exist, unless diagnostic builds find out that it doesn't.
+unsafe fn free_block(block: *mut Header, place: Place, alone: bool) -> bool {
     // SAFETY: the caller guarantees this, and the format fits the arguments.
     unsafe {
+        if !diagnostics::can_use(Header::data(block), place) {
+            return false;
+        }
         let allocated = Header::place(block);
         if let Some(side) = Header::damage(block, seed()) {
             damaged_block(side, allocated, c"free", place);
@@ -370,7 +396,7 @@ unsafe fn free_block(block: *mut Header, place: Place) {
             );
         }
         let now = moment();
-        match with(|all| all.remove(block, now)) {
+        match with(|all| all.remove(block, place, alone, now)) {
             Ok(memory) => free(memory.cast()),
             Err(_) => Sys_Error(
                 c"Mem_Free: not allocated or double freed (free at %s:%i)".as_ptr(),
@@ -379,6 +405,8 @@ unsafe fn free_block(block: *mut Header, place: Place) {
             ),
         }
     }
+    diagnostics::release(false, place);
+    true
 }
 
 /// Frees a block.
@@ -399,7 +427,7 @@ pub unsafe extern "C" fn _Mem_Free(data: *mut c_void, file: *const c_char, line:
             let text = c"Mem_Free: data is not allocated (called at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
         }
-        free_block(Header::of(data), Place { file, line });
+        free_block(Header::of(data), Place { file, line }, true);
     }
 }
 
@@ -421,13 +449,14 @@ pub unsafe extern "C" fn _Mem_AllocPool(
         if developer_memorydebug.integer() != 0 {
             _Mem_CheckSentinelsGlobal(file, line);
         }
-        let pool = system_memory(POOL_SPACE).cast::<Pool>();
+        let place = Place { file, line };
+        let pool = system_memory(POOL_SPACE, place).cast::<Pool>();
         if pool.is_null() {
             show_all();
             let text = c"Mem_AllocPool: out of memory (allocpool at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
         }
-        let (name, place) = (CStr::from_ptr(name), Place { file, line });
+        let name = CStr::from_ptr(name);
         with(|all| all.insert_pool(pool, name, flags, parent, place));
         pool
     }
@@ -442,7 +471,10 @@ unsafe fn free_blocks(pool: *mut Pool, place: Place) {
     // SAFETY: the caller guarantees this.
     unsafe {
         while let Some(block) = with(|_| Pool::block_after(pool, ptr::null_mut())) {
-            free_block(block, place);
+            if !free_block(block, place, false) {
+                let text = c"The list of blocks of a pool is damaged (noticed at %s:%i)".as_ptr();
+                Sys_Error(text, place.file, place.line);
+            }
         }
     }
 }
@@ -495,7 +527,10 @@ pub unsafe extern "C" fn _Mem_EmptyPool(pool: *mut Pool, file: *const c_char, li
     let place = Place { file, line };
     // SAFETY: the caller guarantees this, and the formats fit the arguments.
     unsafe {
-        if developer_memorydebug.integer() != 0 && !with(|all| all.has_pool(pool)) {
+        let test = developer_memorydebug.integer() != 0;
+        if test && !with(|all| all.has_pool(pool))
+            || !pool.is_null() && !diagnostics::has_pool(pool)
+        {
             let text = c"Mem_EmptyPool: pool is already free (emptypool at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
         }
@@ -537,9 +572,12 @@ pub unsafe extern "C" fn _Mem_CheckSentinels(data: *mut c_void, file: *const c_c
             let text = c"Mem_CheckSentinels: data == NULL (sentinel check at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
         }
+        let place = Place { file, line };
+        if !diagnostics::can_use(data, place) {
+            return;
+        }
         let block = Header::of(data);
         if let Some(side) = Header::damage(block, seed()) {
-            let place = Place { file, line };
             damaged_block(side, Header::place(block), c"sentinel check", place);
         }
     }
@@ -554,6 +592,7 @@ pub unsafe extern "C" fn _Mem_CheckSentinels(data: *mut c_void, file: *const c_c
 pub unsafe extern "C" fn _Mem_CheckSentinelsGlobal(file: *const c_char, line: c_int) {
     let place = Place { file, line };
     let what = c"sentinel check";
+    diagnostics::check_all(place);
     // SAFETY: the caller guarantees this, and pools and blocks have names of files.
     unsafe {
         match with(|all| all.check()) {
@@ -798,6 +837,7 @@ pub unsafe extern "C" fn Memory_Init() {
         engine::rand();
         let seed = RandomState::new().build_hasher().finish() as u32;
         SEED.store(seed, Relaxed);
+        diagnostics::set_main_thread();
         with(|all| *all = Memory::new(seed));
         FRAMES.store(Bridge_FrameCounter(), Relaxed);
         diagnostics::start();
@@ -819,6 +859,11 @@ pub unsafe extern "C" fn Memory_Init() {
 /// Only the main thread may call this, when there are no others anymore.
 #[cfg_attr(not(feature = "oracle"), unsafe(no_mangle))]
 pub unsafe extern "C" fn Memory_Shutdown() {
+    diagnostics::check_all(Place {
+        file: FILE.as_ptr(),
+        line: line!() as c_int,
+    });
+    diagnostics::at_end();
     let lock = LOCK.swap(ptr::null_mut(), Relaxed);
     if !lock.is_null() {
         // SAFETY: nothing uses it anymore.
@@ -853,85 +898,64 @@ pub unsafe extern "C" fn Memory_Init_Commands() {
     computer::measure();
 }
 
-/// Knowing where each block comes from, in builds with `DP_ALLOC_DIAG=1`.
-#[cfg(feature = "memory_diagnostics")]
-mod diagnostics {
-    use core::cell::Cell;
-    use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
-    use std::sync::LazyLock;
-    use std::time::Instant;
-
-    use dp_memory::{Moment, Tracker};
-
-    use super::{argument, engine, with};
-
-    static TRACKING: AtomicBool = AtomicBool::new(false);
-    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
-
-    /// Which thread this is. The main thread is the first one.
-    fn thread() -> u32 {
-        static THREADS: AtomicU32 = AtomicU32::new(0);
-        thread_local! {
-            static NUMBER: Cell<u32> = const { Cell::new(0) };
-        }
-        NUMBER.with(|number| {
-            if number.get() == 0 {
-                number.set(THREADS.fetch_add(1, Relaxed) + 1);
-            }
-            number.get()
-        })
-    }
-
-    pub fn add_to(moment: &mut Moment) {
-        if TRACKING.load(Relaxed) {
-            moment.thread = thread();
-            moment.time = START.elapsed().as_nanos() as u64;
-        }
-    }
-
-    /// Finds out what the user wants, before anything is allocated.
-    pub fn start() {
-        // COMMANDLINEOPTION: Memory: -memdebug MODE chooses what a diagnostic build does: count or track (default, knows where each block comes from and how long it lives)
-        let tracking = argument() != Some(b"count");
-        with(|all| all.tracker = tracking.then(Tracker::default));
-        TRACKING.store(tracking, Relaxed);
-    }
-
-    pub fn announce() {
-        let text = match argument() {
-            Some(b"count") => c"Memory diagnostics: count\n",
-            None | Some(b"track") => c"Memory diagnostics: track\n",
-            Some(_) => c"^3-memdebug: choose count or track. This is track\n",
-        };
-        // SAFETY: a string.
-        unsafe { engine::Con_Print(text.as_ptr()) };
-    }
-}
-
-/// The same in other builds.
+/// What `diagnostics.rs` does, in builds without it.
 #[cfg(not(feature = "memory_diagnostics"))]
 mod diagnostics {
-    use dp_memory::Moment;
+    use core::ffi::c_void;
+
+    use dp_memory::{Moment, Place, Pool};
 
     use super::{argument, engine};
 
     pub fn add_to(_moment: &mut Moment) {}
 
+    pub fn width() -> usize {
+        0
+    }
+
+    pub fn set_main_thread() {}
+
     pub fn start() {}
 
     pub fn announce() {
-        if argument().is_some_and(|mode| mode != b"count") {
+        if argument(c"-memdebug").is_some_and(|mode| mode != b"count") {
             let text = c"^3-memdebug only works in builds with DP_ALLOC_DIAG=1\n";
             // SAFETY: a string.
             unsafe { engine::Con_Print(text.as_ptr()) };
         }
     }
+
+    pub fn check_thread(_has_lock: bool) {}
+
+    pub fn can_use(_data: *mut c_void, _place: Place) -> bool {
+        true
+    }
+
+    pub fn has_pool(_pool: *mut Pool) -> bool {
+        true
+    }
+
+    pub unsafe fn note_move(_old: *mut c_void, _to: *mut Pool, _by: Place) {}
+
+    pub fn release(_all_blocks: bool, _place: Place) -> bool {
+        false
+    }
+
+    pub fn check_all(_place: Place) -> Option<usize> {
+        None
+    }
+
+    pub fn summary() -> Option<String> {
+        None
+    }
+
+    pub fn at_end() {}
 }
 
-/// What comes after `-memdebug` when the engine is started.
-fn argument() -> Option<&'static [u8]> {
+/// What comes after an argument when the engine is started.
+fn argument(name: &CStr) -> Option<&'static [u8]> {
     // SAFETY: a string that exists as long as the engine.
-    engine::argument(c"-memdebug").map(|mode| unsafe { CStr::from_ptr(mode) }.to_bytes())
+    engine::argument(name).map(|mode| unsafe { CStr::from_ptr(mode) }.to_bytes())
 }
 
 /// How much memory the computer has.

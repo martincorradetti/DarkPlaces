@@ -309,7 +309,7 @@ mod engine {
     #[repr(transparent)]
     pub struct OwnSetting(UnsafeCell<Setting>);
 
-    // SAFETY: the engine only changes settings while nothing else uses them.
+    // SAFETY: numbers that other threads read are read atomically. Only the main thread uses the rest.
     unsafe impl Sync for OwnSetting {}
 
     impl OwnSetting {

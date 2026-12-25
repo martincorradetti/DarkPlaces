@@ -176,29 +176,45 @@ fn debug(messages: c_int, checks: c_int, larger: f32) {
 }
 
 /// The arguments of the engine. Diagnostic builds know more about blocks, but do the same.
-struct Arguments([*const c_char; 4]);
+struct Arguments([[*const c_char; 4]; 3]);
 
 // SAFETY: constants.
 unsafe impl Sync for Arguments {}
 
-static ARGUMENTS: Arguments = Arguments([
-    c"darkplaces".as_ptr(),
-    c"-memdebug".as_ptr(),
-    c"track".as_ptr(),
-    null(),
-]);
+static ARGUMENTS: Arguments = Arguments({
+    let (name, option) = (c"darkplaces".as_ptr(), c"-memdebug".as_ptr());
+    [
+        [name, option, c"count".as_ptr(), null()],
+        [name, option, c"track".as_ptr(), null()],
+        [name, option, c"strict".as_ptr(), null()],
+    ]
+});
+
+/// What diagnostic builds can do. Others only have one mode.
+const MODES: &[usize] = if cfg!(feature = "memory_diagnostics") {
+    &[0, 1, 2]
+} else {
+    &[0]
+};
+const STRICT: usize = 2;
 
 /// Starts both versions again, without a lock.
-fn start() {
+fn start(mode: usize) {
     // SAFETY: the caller has the lock. Pools of earlier tests stay.
     unsafe {
-        if cfg!(feature = "memory_diagnostics") {
-            oracle_set_arguments(3, ARGUMENTS.0.as_ptr());
-        }
+        oracle_set_arguments(3, ARGUMENTS.0[mode].as_ptr());
         c_Memory_Init();
         Memory_Init();
         c_Memory_Shutdown();
         Memory_Shutdown();
+    }
+    #[cfg(feature = "memory_diagnostics")]
+    {
+        // The settings only count from then on.
+        // SAFETY: as above.
+        unsafe { Memory_Init_Commands() };
+        MEMORY_GO_ON.change(1.0);
+        MEMORY_REPORTS.change(1e6);
     }
     debug(0, 0, 16.0);
 }
@@ -237,6 +253,7 @@ struct ArrayPair {
 }
 
 struct Game {
+    mode: usize,
     rng: Rng,
     pools: Vec<PoolPair>,
     blocks: Vec<Block>,
@@ -532,6 +549,26 @@ impl Game {
                     unsafe { *data.cast::<u8>().offset(place) ^= bit };
                 };
                 data.into_iter().for_each(flip);
+                if self.mode == STRICT {
+                    // This repairs the block, and has other messages.
+                    let call = |functions: &Functions, data: *mut c_void| {
+                        let ended = caught(|| {
+                            // SAFETY: as below.
+                            unsafe { (functions.check)(data, file, line) }
+                        });
+                        (ended, printed())
+                    };
+                    let (ended, text) = call(&RUST, data[1]);
+                    let place = if place < 0 {
+                        "in front of"
+                    } else {
+                        "past the end of"
+                    };
+                    let wanted = format!("something was written {place} a block\n");
+                    assert!(!ended && text.contains(&wanted), "{text}");
+                    assert_eq!(call(&RUST, data[1]), (false, String::new()));
+                    return flip(data[0]);
+                }
                 let ended = self.both(|functions, i| {
                     // SAFETY: the block exists, and only these values are wrong.
                     unsafe {
@@ -606,10 +643,12 @@ fn random_requests_match() {
     let _guard = lock();
     let mut texts = String::new();
     for seed in 0..400 {
-        start();
+        let mode = MODES[seed as usize % MODES.len()];
+        start(mode);
         // SAFETY: both versions have started.
         let first = unsafe { [[c_tempmempool, tempmempool], [c_zonemempool, zonemempool]] };
         let mut game = Game {
+            mode,
             rng: Rng(seed),
             pools: first
                 .map(|pools| PoolPair {
@@ -665,7 +704,7 @@ fn random_requests_match() {
 #[test]
 fn long_lists_match() {
     let _guard = lock();
-    start();
+    start(MODES[MODES.len() - 1]);
     for count in [255, 1, 1, 255, 1, 700] {
         for i in 0..count {
             let size = 1 + i % 40;
@@ -700,7 +739,7 @@ fn long_lists_match() {
 #[test]
 fn damaged_pools_match() {
     let _guard = lock();
-    start();
+    start(MODES[MODES.len() - 1]);
     let mut texts = String::new();
     // SAFETY: the pools exist, and only their check values are changed.
     let pools = unsafe {
@@ -753,7 +792,7 @@ fn damaged_pools_match() {
 #[test]
 fn arrays_match() {
     let _guard = lock();
-    start();
+    start(MODES[MODES.len() - 1]);
     debug(1, 0, 16.0);
     let mut rng = Rng(5);
     let mut texts = String::new();
@@ -852,7 +891,7 @@ fn arrays_match() {
 #[test]
 fn commands_match() {
     let _guard = lock();
-    start();
+    start(MODES[MODES.len() - 1]);
     // Around the size that one of the commands asks for.
     for size in [5000, 5119, 5120, 5121] {
         // SAFETY: the pools exist.
@@ -900,11 +939,15 @@ fn commands_match() {
     }
     // C doesn't have these.
     let is_new = |line: &&str| {
-        let new = ["memreport", "memtop", "memframe"].map(|name| format!("command {name} for 3: "));
-        line.starts_with("Memory diagnostics: ") || new.iter().any(|new| line.starts_with(new))
+        let mut new = [
+            "report", "top", "frame", "check", "mark", "leaks", "notices",
+        ]
+        .iter();
+        line.starts_with("Memory diagnostics: ")
+            || new.any(|name| line.starts_with(&format!("command mem{name} for 3: ")))
     };
     let new = results[1].split_inclusive('\n').filter(is_new).count();
-    assert_eq!(new, 3 + usize::from(cfg!(feature = "memory_diagnostics")));
+    assert_eq!(new, 4 * (1 + usize::from(MODES.len() > 1)));
     let old = results[1]
         .split_inclusive('\n')
         .filter(|line| !is_new(line));
@@ -936,7 +979,13 @@ fn commands_match() {
 #[test]
 fn threads_wait_for_each_other() {
     let _guard = lock();
-    start();
+    for &mode in MODES {
+        use_threads(mode);
+    }
+}
+
+fn use_threads(mode: usize) {
+    start(mode);
     // SAFETY: nothing uses the pools yet. This makes the lock.
     unsafe { Memory_Init() };
     std::thread::scope(|scope| {

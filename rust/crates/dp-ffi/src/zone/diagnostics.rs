@@ -1,0 +1,549 @@
+//! What only builds with `DP_ALLOC_DIAG=1` do: they know where each block comes from, and in the
+//! strict mode, they find blocks that aren't used as they should be.
+
+use core::cell::Cell;
+use core::ffi::{CStr, c_void};
+use core::fmt::{self, Write};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed};
+use std::ffi::CString;
+use std::io::Write as _;
+use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::Instant;
+
+use dp_memory::{
+    Damage, Header, KEEP, Kind, Known, Mistake, Moment, Notice, Place, Pool, Strict, Tracker, WIDTH,
+};
+
+use super::report::{self, By, Origin, Row, Time, arguments, file, name, print, save};
+use super::{BOTH, Cmd_AddCommand, OwnSetting, argument, engine, free, moment, with};
+
+static TRACKING: AtomicBool = AtomicBool::new(false);
+static STRICT: AtomicBool = AtomicBool::new(false);
+/// The space for the check area behind each block.
+static WIDTH_NOW: AtomicUsize = AtomicUsize::new(0);
+static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+/// The thread that started the engine.
+static MAIN: AtomicU32 = AtomicU32::new(0);
+/// Whether a mistake is reported now. That allocates memory, too.
+static REPORTING: AtomicBool = AtomicBool::new(false);
+static MISTAKES: AtomicU32 = AtomicU32::new(0);
+/// Whether settings have their values.
+static HAS_SETTINGS: AtomicBool = AtomicBool::new(false);
+/// All reports so far, for the file.
+static REPORTS: Mutex<String> = Mutex::new(String::new());
+
+/// The files in the directory of the user.
+const MISTAKES_FILE: &CStr = c"memmistakes.txt";
+const LEAKS_FILE: &CStr = c"memleaks.txt";
+
+/// Whether to go on after a mistake.
+pub static MEMORY_GO_ON: OwnSetting = OwnSetting::new(
+    BOTH,
+    c"memory_go_on",
+    c"0",
+    c"with -memdebug strict: 0 stops the engine if memory isn't used as it should be, 1 only reports it, where that is possible",
+);
+/// How many mistakes to describe.
+pub static MEMORY_REPORTS: OwnSetting = OwnSetting::new(
+    BOTH,
+    c"memory_reports",
+    c"20",
+    c"with -memdebug strict: how many mistakes are reported in detail if the engine goes on",
+);
+
+/// Which thread this is. The main thread is the first one.
+fn thread() -> u32 {
+    static THREADS: AtomicU32 = AtomicU32::new(0);
+    thread_local! {
+        static NUMBER: Cell<u32> = const { Cell::new(0) };
+    }
+    NUMBER.with(|number| {
+        if number.get() == 0 {
+            number.set(THREADS.fetch_add(1, Relaxed) + 1);
+        }
+        number.get()
+    })
+}
+
+pub fn add_to(moment: &mut Moment) {
+    if TRACKING.load(Relaxed) {
+        moment.thread = thread();
+        moment.time = START.elapsed().as_nanos() as u64;
+    }
+}
+
+/// How much more space each block needs behind it.
+pub fn width() -> usize {
+    WIDTH_NOW.load(Relaxed)
+}
+
+/// A number after an argument of the engine.
+fn number(name: &CStr, default: usize, largest: usize) -> usize {
+    let text = argument(name).and_then(|text| std::str::from_utf8(text).ok());
+    let number = text.and_then(|text| text.parse().ok());
+    number.unwrap_or(default).min(largest)
+}
+
+/// Says that the thread that calls this is the main one.
+pub fn set_main_thread() {
+    MAIN.store(thread(), Relaxed);
+}
+
+/// Finds out what the user wants, before anything is allocated.
+pub fn start() {
+    // COMMANDLINEOPTION: Memory: -memdebug MODE chooses what a diagnostic build does: count, track (default, knows where each block comes from and how long it lives) or strict (also finds blocks that aren't used as they should be, slow)
+    let mode = argument(c"-memdebug");
+    let strict = mode == Some(b"strict");
+    let tracking = mode != Some(b"count");
+    // COMMANDLINEOPTION: Memory: -memkeep MB is how much freed memory -memdebug strict keeps for a while, to see if something still writes to it (default 64)
+    let keep = number(c"-memkeep", KEEP >> 20, 1 << 20) << 20;
+    // COMMANDLINEOPTION: Memory: -memwidth BYTES is how many bytes behind each block -memdebug strict watches (default 32, at least 32)
+    let width = number(c"-memwidth", WIDTH, 1 << 16).max(WIDTH);
+    with(|all| {
+        all.tracker = tracking.then(Tracker::default);
+        all.strict = strict.then(|| Strict::new(keep, width));
+    });
+    TRACKING.store(tracking, Relaxed);
+    STRICT.store(strict, Relaxed);
+    WIDTH_NOW.store(if strict { width } else { 0 }, Relaxed);
+    REPORTING.store(false, Relaxed);
+    MISTAKES.store(0, Relaxed);
+}
+
+/// Says what is chosen, and adds the settings and commands.
+pub fn announce() {
+    print(match argument(c"-memdebug") {
+        Some(b"count") => "Memory diagnostics: count\n",
+        Some(b"strict") => "Memory diagnostics: strict\n",
+        None | Some(b"track") => "Memory diagnostics: track\n",
+        Some(_) => "^3-memdebug: choose count, track or strict. This is track\n",
+    });
+    MEMORY_GO_ON.register();
+    MEMORY_REPORTS.register();
+    HAS_SETTINGS.store(true, Relaxed);
+    let commands: [(&CStr, unsafe extern "C" fn(*mut c_void), &CStr); 3] = [
+        (
+            c"memmark",
+            mark,
+            c"remembers what uses the memory now, for memleaks",
+        ),
+        (
+            c"memleaks",
+            leaks,
+            c"shows what uses more memory than at the last memmark, and how many lines of it",
+        ),
+        (
+            c"memnotices",
+            notices,
+            c"shows blocks that another part of the engine freed or that moved to another pool, and pools that several threads used",
+        ),
+    ];
+    for (name, function, description) in commands {
+        // SAFETY: C strings, and functions that can always be called for a command.
+        unsafe { Cmd_AddCommand(BOTH, name.as_ptr(), function, description.as_ptr()) };
+    }
+}
+
+/// Without a lock, only the main thread may use the memory.
+pub fn check_thread(has_lock: bool) {
+    let main = MAIN.load(Relaxed);
+    if has_lock || main == 0 || thread() == main || REPORTING.swap(true, Relaxed) {
+        return;
+    }
+    // SAFETY: the format fits.
+    unsafe {
+        engine::Sys_Error(
+            c"Memory is used by thread %u, but without a lock only the main thread can".as_ptr(),
+            thread(),
+        )
+    }
+}
+
+/// Whether a block can be used. If something is wrong with it, this reports it and only comes
+/// back if the engine can go on.
+pub fn can_use(data: *mut c_void, place: Place) -> bool {
+    if !STRICT.load(Relaxed) {
+        return true;
+    }
+    let found = with(|all| {
+        let seed = all.seed();
+        all.strict.as_ref()?.check(data.addr(), seed)
+    });
+    let Some(mistake) = found else { return true };
+    report_mistakes(&[mistake], 1, place);
+    !matches!(mistake.kind, Kind::FreedTwice | Kind::NotAllocated)
+}
+
+/// Whether a pool exists, as far as that is known.
+pub fn has_pool(pool: *mut Pool) -> bool {
+    !STRICT.load(Relaxed) || with(|all| all.has_pool(pool))
+}
+
+/// Notices if a block gets another size in another pool.
+///
+/// # Safety
+///
+/// Both must exist.
+pub unsafe fn note_move(old: *mut c_void, to: *mut Pool, by: Place) {
+    if TRACKING.load(Relaxed) {
+        // SAFETY: the caller guarantees this.
+        with(|all| unsafe { all.note_move(Header::of(old), to, by) });
+    }
+}
+
+/// Gives freed blocks back to the system, if there are too many or `all` have to go. Returns
+/// whether there were any.
+pub fn release(all_blocks: bool, place: Place) -> bool {
+    if !STRICT.load(Relaxed) {
+        return false;
+    }
+    let mut released = false;
+    let next = || {
+        with(|all| {
+            let seed = all.seed();
+            all.strict.as_mut()?.release(all_blocks, seed)
+        })
+    };
+    while let Some((memory, mistake)) = next() {
+        // SAFETY: the memory is from `malloc`, and nothing knows it anymore.
+        unsafe { free(memory.cast()) };
+        released = true;
+        if let Some(mistake) = mistake {
+            report_mistakes(&[mistake], 1, place);
+        }
+    }
+    released
+}
+
+/// Tests all blocks. Returns how many mistakes there are, or `None` if this isn't strict.
+pub fn check_all(place: Place) -> Option<usize> {
+    if !STRICT.load(Relaxed) {
+        return None;
+    }
+    let most = limit();
+    let (found, count) = with(|all| {
+        let seed = all.seed();
+        Some(all.strict.as_ref()?.check_all(most, seed))
+    })?;
+    if count > 0 {
+        report_mistakes(&found, count, place);
+    }
+    Some(count)
+}
+
+/// How many mistakes to report.
+fn limit() -> usize {
+    if HAS_SETTINGS.load(Relaxed) {
+        usize::try_from(MEMORY_REPORTS.integer())
+            .unwrap_or(0)
+            .max(1)
+    } else {
+        20
+    }
+}
+
+/// `by` in words.
+fn write_moment(out: &mut String, title: &str, place: Place, moment: Moment) -> fmt::Result {
+    let Moment {
+        frame,
+        thread,
+        time,
+    } = moment;
+    let ago = Time((START.elapsed().as_nanos() as u64).saturating_sub(time));
+    let (file, line) = (file(place), place.line);
+    writeln!(
+        out,
+        "  {title} at {file}:{line} in frame {frame} by thread {thread}, {ago} ago"
+    )
+}
+
+fn title(kind: Kind) -> &'static str {
+    match kind {
+        Kind::FreedTwice => "a block was freed again",
+        Kind::NotAllocated => "there is no block at this address",
+        Kind::WrittenInFront => "something was written in front of a block",
+        Kind::WrittenPastEnd => "something was written past the end of a block",
+        Kind::WrittenAfterFree => "something was written into a freed block",
+    }
+}
+
+/// Everything about one mistake.
+fn write_mistake(out: &mut String, mistake: &Mistake, pool: &str, place: Place) -> fmt::Result {
+    writeln!(out, "Memory mistake: {}", title(mistake.kind))?;
+    if let Some(Known {
+        address,
+        size,
+        place: made,
+        origin,
+        freed,
+    }) = mistake.block
+    {
+        writeln!(
+            out,
+            "  block {} of {size} bytes at {address:#x} in the pool {pool}",
+            origin.sequence
+        )?;
+        if mistake.kind == Kind::NotAllocated {
+            let inside = mistake.address - address;
+            writeln!(
+                out,
+                "  the address {:#x} is {inside} bytes inside of it",
+                mistake.address
+            )?;
+        }
+        write_moment(out, "allocated", made, origin.moment)?;
+        if let Some((by, moment)) = freed {
+            write_moment(out, "freed", by, moment)?;
+        }
+        if let Some(Damage {
+            offset,
+            count,
+            found,
+            shown,
+        }) = mistake.damage
+        {
+            write!(out, "  {count} bytes changed, the first one ")?;
+            if offset < 0 {
+                write!(out, "{} bytes in front of the data", -offset)?;
+            } else if offset as usize >= size {
+                write!(out, "{} bytes after the end", offset as usize - size)?;
+            } else {
+                write!(out, "at place {offset}")?;
+            }
+            write!(out, ". Now there:")?;
+            for byte in &found[..shown] {
+                write!(out, " {byte:02x}")?;
+            }
+            writeln!(out)?;
+        }
+        if !mistake.repaired {
+            writeln!(
+                out,
+                "  the list of the pool is damaged, so the engine can't go on"
+            )?;
+        }
+    } else {
+        writeln!(out, "  address {:#x}", mistake.address)?;
+    }
+    write_moment(out, "noticed", place, moment())
+}
+
+/// Reports some of `count` mistakes, and ends the engine if it shouldn't or can't go on.
+fn report_mistakes(found: &[Mistake], count: usize, place: Place) {
+    let before = MISTAKES.fetch_add(count as u32, Relaxed) as usize;
+    if REPORTING.swap(true, Relaxed) {
+        return;
+    }
+    let go_on = HAS_SETTINGS.load(Relaxed) && MEMORY_GO_ON.integer() != 0;
+    let go_on = go_on && found.iter().all(|mistake| mistake.repaired);
+    let most = if go_on {
+        limit().saturating_sub(before)
+    } else {
+        usize::MAX
+    };
+    let mut text = String::new();
+    for mistake in found.iter().take(most) {
+        let pool = mistake.block.map(|block| {
+            with(|all| {
+                let tracker = all.tracker.as_ref()?;
+                let record = tracker.records().get(block.origin.place as usize)?;
+                Some(name(&tracker.names()[record.name as usize]))
+            })
+        });
+        let pool = pool.flatten().unwrap_or_else(|| String::from("?"));
+        if write_mistake(&mut text, mistake, &pool, place).is_err() {
+            break;
+        }
+    }
+    if count > found.len() {
+        _ = writeln!(text, "and {} more", count - found.len());
+    }
+    if go_on && before < limit() && before + count >= limit() {
+        text.push_str("That is as many as memory_reports allows. Others are only counted.\n");
+    }
+    if !text.is_empty() {
+        print(&text);
+        let lock = || REPORTS.lock().unwrap_or_else(PoisonError::into_inner);
+        lock().push_str(&text);
+        // Files can only be written after the start.
+        if moment().frame > 0 {
+            let all = lock().clone();
+            save(MISTAKES_FILE, &all);
+        }
+    }
+    if !go_on {
+        let first = found.first().map_or("", |mistake| title(mistake.kind));
+        let first = CString::new(first).unwrap_or_default();
+        // SAFETY: the format fits, and names of files are constants.
+        unsafe {
+            engine::Sys_Error(
+                c"Memory mistake: %s (noticed at %s:%i)".as_ptr(),
+                first.as_ptr(),
+                if place.file.is_null() {
+                    c"unknown".as_ptr()
+                } else {
+                    place.file
+                },
+                place.line,
+            )
+        }
+    }
+    REPORTING.store(false, Relaxed);
+}
+
+/// A line for `memreport`.
+pub fn summary() -> Option<String> {
+    let (count, size) = with(|all| Some(all.strict.as_ref()?.kept()))?;
+    let mistakes = MISTAKES.load(Relaxed);
+    let size = report::Size(size as u64);
+    Some(format!(
+        "Strict: {mistakes} mistakes so far, {count} freed blocks with {size} are kept\n"
+    ))
+}
+
+/// What there is more than at the mark, or than nothing.
+fn grown(since_mark: bool) -> Option<(u32, Vec<Origin>)> {
+    let (frame, records, names) = with(|all| {
+        let tracker = all.tracker.as_ref()?;
+        let frame = if since_mark { tracker.mark()? } else { 0 };
+        Some((frame, tracker.records().to_vec(), tracker.names().to_vec()))
+    })?;
+    let mut origins = Vec::new();
+    for record in &records {
+        let (blocks, size) = if since_mark { record.marked } else { (0, 0) };
+        if record.blocks > blocks || record.size > size {
+            origins.push(Origin {
+                file: file(record.place),
+                line: record.place.line,
+                pool: name(&names[record.name as usize]),
+                row: Row {
+                    blocks: record.blocks.saturating_sub(blocks),
+                    size: record.size.saturating_sub(size),
+                    ..Row::default()
+                },
+            });
+        }
+    }
+    Some((frame, origins))
+}
+
+/// `memmark`.
+unsafe extern "C" fn mark(_command: *mut c_void) {
+    let frame = moment().frame;
+    let done = with(|all| all.tracker.as_mut().map(|tracker| tracker.set_mark(frame)));
+    print(&match done {
+        Some(()) => format!("memleaks will show what is added after frame {frame}.\n"),
+        None => String::from("This needs -memdebug track or strict.\n"),
+    });
+}
+
+/// `memleaks`.
+unsafe extern "C" fn leaks(command: *mut c_void) {
+    // SAFETY: the engine calls this for a command.
+    let arguments = unsafe { arguments(command) };
+    let lines = match &arguments[..] {
+        [] => Some(report::LINES),
+        [word] => word.parse().ok(),
+        _ => None,
+    };
+    let Some(lines) = lines else {
+        return print("usage: memleaks [lines]\n");
+    };
+    let Some((frame, origins)) = grown(true) else {
+        return print("Use memmark first. This needs -memdebug track or strict.\n");
+    };
+    let blocks: usize = origins.iter().map(|origin| origin.row.blocks).sum();
+    print(&format!("More than in frame {frame}: {blocks} blocks\n"));
+    for by in [By::Subsystem, By::Place] {
+        print(&report::text_of_rows(&origins, by, lines));
+    }
+}
+
+/// `memnotices`.
+unsafe extern "C" fn notices(_command: *mut c_void) {
+    let found = with(|all| {
+        let tracker = all.tracker.as_ref()?;
+        let notices: Vec<_> = tracker.notices().collect();
+        Some((
+            notices,
+            tracker.records().to_vec(),
+            tracker.names().to_vec(),
+        ))
+    });
+    let Some((mut notices, records, names)) = found else {
+        return print("This needs -memdebug track or strict.\n");
+    };
+    let mut lines: Vec<(u64, String)> = Vec::new();
+    for (notice, count) in notices.drain(..) {
+        let from = |record: u32| {
+            let record = &records[record as usize];
+            let (file, line) = (file(record.place), record.place.line);
+            let pool = name(&names[record.name as usize]);
+            format!("{file}:{line} ({}, pool {pool})", record.subsystem)
+        };
+        let at = |by: Place| format!("{}:{}", file(by), by.line);
+        let text = match notice {
+            Notice::FreedElsewhere { record, by } => {
+                format!("from {} freed at {}", from(record), at(by))
+            }
+            Notice::Moved { record, by, to } => {
+                let to = name(&names[to as usize]);
+                format!("from {} moved to the pool {to} at {}", from(record), at(by))
+            }
+            Notice::Shared {
+                pool,
+                first,
+                second,
+            } => {
+                let pool = name(&names[pool as usize]);
+                format!("uses of the pool {pool} of thread {first} by thread {second}")
+            }
+        };
+        lines.push((count, text));
+    }
+    lines.sort_by(|a, b| (b.0, &a.1).cmp(&(a.0, &b.1)));
+    if lines.is_empty() {
+        print("Nothing was noticed.\n");
+    }
+    for (count, text) in lines {
+        print(&format!("{count:>9} {text}\n"));
+    }
+}
+
+/// Files that keep some memory until the end, because the system frees it faster: settings,
+/// commands, the lists for blocks of the same size, and maps and models.
+const KEPT_UNTIL_THE_END: [&str; 5] = ["cmd.c", "collision.", "cvar.", "model_", "zone.rs"];
+
+/// What is left at the end, if the user wants to know.
+pub fn at_end() {
+    // COMMANDLINEOPTION: Memory: -memleaks shows at the end what wasn't freed, in builds with DP_ALLOC_DIAG=1, and writes it to memleaks.txt
+    // SAFETY: a string.
+    if unsafe { engine::Sys_CheckParm(c"-memleaks".as_ptr()) } == 0 {
+        return;
+    }
+    let Some((_, mut origins)) = grown(false) else {
+        return;
+    };
+    let is_known = |origin: &Origin| {
+        KEPT_UNTIL_THE_END
+            .iter()
+            .any(|name| origin.file.starts_with(name))
+    };
+    let all = origins
+        .iter()
+        .map(|origin| origin.row.blocks)
+        .sum::<usize>();
+    origins.retain(|origin| !is_known(origin));
+    let left = origins
+        .iter()
+        .map(|origin| origin.row.blocks)
+        .sum::<usize>();
+    let mut text = format!(
+        "Not freed at the end: {left} blocks, and {} from places that are known for it\n",
+        all - left
+    );
+    text += &report::text_of_rows(&origins, By::Place, usize::MAX);
+    save(LEAKS_FILE, &text);
+    // The console is gone already.
+    _ = std::io::stderr().write_all(text.as_bytes());
+}
