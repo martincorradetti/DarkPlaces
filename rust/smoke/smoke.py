@@ -1469,15 +1469,14 @@ defer 18 "stopdemo; startdemos; quit"
 """
 
 
-def write_data(root, client):
+def write_data(root):
     """The files the engine reads: a map, a server program and an empty config."""
     fteqcc = shutil.which("fteqcc") or shutil.which("fteqcc64")
     if not fteqcc:
         raise SystemExit("fteqcc not found (Debian/Ubuntu: apt install fteqcc)")
     game = root / "id1"
     (game / "maps").mkdir(parents=True)
-    # Shaded by random light, a pixel of a screenshot is sometimes rounded differently.
-    (game / "maps" / "smoke.bsp").write_bytes(build_map(lit=not client))
+    (game / "maps" / "smoke.bsp").write_bytes(build_map())
     (game / "maps" / "flooded.bsp").write_bytes(build_map(flooded=True))
     (game / "sound" / "smoke").mkdir(parents=True)
     for name, data in build_sounds().items():
@@ -1542,10 +1541,13 @@ def main():
         data = args.data
         if not data:
             data = Path(tmp) / "data"
-            write_data(data, args.client)
+            write_data(data)
         for index, binary in enumerate(args.executables):
             root = Path(tmp) / str(index)
             shutil.copytree(data, root)
+            if not args.client:
+                # Shaded by random light, a pixel of a screenshot is sometimes rounded differently.
+                (root / "id1" / "maps" / "smoke.bsp").write_bytes(build_map(lit=True))
             # The tasks for light that bounces are done by other threads in the second one, which
             # has to give the same results.
             lines = run(binary, root, args.client, threads=4 * index)

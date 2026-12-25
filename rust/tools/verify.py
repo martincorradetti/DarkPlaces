@@ -226,7 +226,11 @@ def check_runtime():
         raise NotRun("needs fteqcc")
     smoke = [sys.executable, RUST / "smoke/smoke.py"]
     display = shutil.which("xvfb-run")
-    with ThreadPoolExecutor() as pool:
+    with tempfile.TemporaryDirectory(prefix="dp-smoke-data-") as tmp, ThreadPoolExecutor() as pool:
+        # The same files for both, like on GitHub.
+        data = Path(tmp) / "data"
+        run(*smoke, "--write-data", data)
+        smoke += ["--data", data]
         server = pool.submit(run, *smoke, *binaries[SERVER])
         client = display and pool.submit(run, display, "-a", "-s", "-screen 0 1024x768x24", *smoke, "--client",
                                          "--screenshots", OUT / "screenshots", *binaries[CLIENT])
