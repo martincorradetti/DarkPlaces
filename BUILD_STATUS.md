@@ -40,15 +40,15 @@ Last full local run: 2026-12-25, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 66 migrated files and parts of 1 file |
-| rust | passed | no warnings, 244 unit tests |
+| lists | passed | 66 migrated files and parts of 2 files |
+| rust | passed | no warnings, 247 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations; server also with other memory systems |
-| equivalence | passed | 298 differential tests |
+| equivalence | passed | 302 differential tests |
 | runtime | passed | server identical: 1774 lines, and 5 saved games, also with other memory systems and with strict and guarded memory; client identical: 2196 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 259 benchmarks, over 10% slower: AVI, 1000 sounds +18.5%, CL_TracePoint, 64 +13.3%, CL_TraceBox, near, 64 +11.5%, EntityStateQW_ReadPlayerUpdate +10.7%, COM_InitGameType +25.2%, MSG_Write, 32 entities, Quake +24.4%, CSQC_AddRenderEdict, a frame with 8 entities C +15.5%, CL_VM_Event_Sound, without the program C +10.2%, stringlist, 500 names +55.8%, AnglesFromVectors, 256 +21.7%, Matrix4x4_ToBonePose7s, 64 +46.8%, AnimateVertices_SSE, positions +19.6%, SVVM_ExecuteProgram, numbers +52.8%, SVVM_ExecuteProgram, vectors +13.9%, SVVM_ExecuteProgram, calls of the engine C +11.4%, S_MixToBuffer, mono +15.3%, S_MixToBuffer, mono, 8 speakers +12.2%, S_MixToBuffer, no sounds, 16 bits +41.0%, S_MixToBuffer, no sounds, 8 speakers C +46.3%, S_MixToBuffer, no sounds, effects +14.5%, getsamplesfloat, Ogg, 1000 +20.0%, 1024 frames, around the end +23.1%, getsamplesfloat, 8 bits, 1000 +14.8%, getsamplesfloat, 16 bits, 1000 +17.3%, EntityFrame_WriteFrame +32.9%, EntityFrame4_WriteFrame and ack +13.3%, SV_movestep +10.8%, SVBSP 200 queries +32.6%, u8_tolower, 31 characters +57.6%, World_EntitiesInBox, small, 64 +22.8%, Mem_Alloc and Mem_Free 8 +19.7%, Mem_Alloc and Mem_Free 64 +17.6%, Mem_Realloc 1000 to 2000 +14.4% |
+| bench | passed | 261 benchmarks, over 10% slower: AVI, 1000 sounds +18.0%, CDAudio_Update +14.0%, CL_TracePoint, 64 +13.2%, CL_TraceBox, near, 64 +11.4%, EntityStateQW_ReadPlayerUpdate +12.7%, TraceLineTriangleMesh +11.8%, COM_InitGameType +18.4%, MSG_Write, 32 entities, Quake +13.7%, CSQC_AddRenderEdict, a frame with 8 entities C +16.3%, CL_VM_Event_Sound, without the program C +11.7%, stringlist, 500 names +47.0%, R_BufferData_Store, 500 times +31.5%, AnglesFromVectors, 256 +21.4%, Matrix4x4_ToBonePose7s, 64 +48.2%, AnimateVertices_SSE, positions +21.7%, AnimateVertices_SSE, with normals +10.8%, PRVM_GarbageCollection, 50 frames +12.7%, PRVM_SetTempString, 100 +12.2%, SVVM_ExecuteProgram, numbers +30.6%, SVVM_ExecuteProgram, vectors +14.0%, S_MixToBuffer, mono +15.3%, S_MixToBuffer, mono, 8 speakers +10.7%, S_MixToBuffer, no sounds, 16 bits +40.8%, S_MixToBuffer, no sounds, 8 speakers C +45.5%, S_MixToBuffer, no sounds, effects +13.8%, getsamplesfloat, Ogg, 1000 +19.6%, getsamplesfloat, 8 bits, 1000 +15.7%, getsamplesfloat, 16 bits, 1000 +17.7%, EntityFrame_WriteFrame +36.8%, EntityFrame4_WriteFrame and ack +11.2%, EntityFrameCSQC_WriteFrame +17.9%, SV_movestep +11.0%, SVBSP 200 queries +23.4%, u8_tolower, 31 characters +76.4%, World_EntitiesInBox, small, 64 +20.2%, Mem_Alloc and Mem_Free 8 +16.9%, Mem_Alloc and Mem_Free 64 +19.0%, Mem_Realloc 1000 to 2000 +10.2% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
