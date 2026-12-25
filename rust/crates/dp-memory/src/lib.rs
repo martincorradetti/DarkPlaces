@@ -30,8 +30,8 @@ use core::ptr;
 #[cfg(feature = "diagnostics")]
 pub use block::{AREA, Damage, FREED};
 pub use block::{
-    Counters, Header, Moment, NAME, OVERHEAD, Origin, POOL_SPACE, Place, Pool, Seed, Side, Summary,
-    memory_layout, space,
+    Counters, EXTRA, Header, Moment, NAME, OVERHEAD, Origin, POOL_SPACE, Place, Pool, Seed, Side,
+    Summary, memory_layout, space,
 };
 pub use frames::{Frames, GROUPS, Span, Usage};
 #[cfg(feature = "diagnostics")]
@@ -325,6 +325,27 @@ impl Memory {
             block,
             ..mistake
         })
+    }
+
+    /// Tests everything, and returns `most` mistakes and how many there are. Those that can't be
+    /// repaired come first. Without [`Memory::strict`], this is `None`.
+    #[cfg(feature = "diagnostics")]
+    pub fn check_strictly(&self, most: usize) -> Option<(std::vec::Vec<Mistake>, usize)> {
+        let strict = self.strict.as_ref()?;
+        // SAFETY: pools in the list exist.
+        Some(unsafe { strict.check_all(self.pools(), most, self.seed) })
+    }
+
+    /// Tests the links of a pool to its blocks. Without [`Memory::strict`], this knows of nothing
+    /// wrong.
+    ///
+    /// # Safety
+    ///
+    /// The pool must exist.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn check_links(&self, pool: *mut Pool) -> Option<Mistake> {
+        // SAFETY: the caller guarantees this.
+        unsafe { self.strict.as_ref()?.check_pool(pool) }
     }
 
     /// Takes a pool out of the list, so that it can be emptied and its memory given back.

@@ -50,6 +50,16 @@ const char *oracle_console(size_t *length)
 	return console_start();
 }
 
+// Something that happens with each text for the console, but not again while it runs.
+static _Thread_local struct { void (*call)(void *); void *data; } while_printing;
+static void call_while_printing(void);
+
+void oracle_while_printing(void (*call)(void *), void *data)
+{
+	while_printing.call = call;
+	while_printing.data = data;
+}
+
 void Con_Printf(const char *format, ...)
 {
 	va_list args;
@@ -62,6 +72,8 @@ void Con_Printf(const char *format, ...)
 	if (length < 0 || (size_t)length >= space)
 		abort(); // the test has to read it more often
 	console_length += length;
+	if (while_printing.call)
+		call_while_printing();
 }
 
 void Con_DPrintf(const char *format, ...)
@@ -314,6 +326,19 @@ size_t oracle_database4_size(void)
 }
 
 static _Thread_local jmp_buf abortframe;
+
+// It can catch errors by itself.
+static void call_while_printing(void)
+{
+	void (*call)(void *) = while_printing.call;
+	jmp_buf before;
+
+	memcpy(before, abortframe, sizeof(before));
+	while_printing.call = NULL;
+	call(while_printing.data);
+	while_printing.call = call;
+	memcpy(abortframe, before, sizeof(before));
+}
 
 static _Thread_local char error_text[256];
 
@@ -4000,6 +4025,14 @@ fs_offset_t FS_Tell(qfile_t *file)
 	return file->position;
 }
 
+static qbool write_less;
+
+// Whether the last byte of what is written to small files is missing.
+void oracle_write_less(qbool less)
+{
+	write_less = less;
+}
+
 // The disk can become full, so that only a part is written. If the space is negative, there is
 // enough, but the write with this number fails.
 fs_offset_t FS_Write(qfile_t *file, const void *data, size_t datasize)
@@ -4010,6 +4043,8 @@ fs_offset_t FS_Write(qfile_t *file, const void *data, size_t datasize)
 
 	if (!file->recorded) // a demo
 	{
+		if (write_less && datasize)
+			datasize--;
 		reserve_written(datasize);
 		memcpy(written.data + written.size, data, datasize);
 		written.size += datasize;

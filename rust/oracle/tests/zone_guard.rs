@@ -254,7 +254,7 @@ fn there_are_limits() {
         unsafe { data.write_bytes(1, 5000) };
     }
     // SAFETY: the area belongs to the block.
-    unsafe { more[7].add(5003).write(1) };
+    unsafe { *more[7].add(5003) ^= 1 };
     MEMORY_GO_ON.change(1.0);
     for data in blocks.into_iter().chain(more) {
         free(data);

@@ -4054,6 +4054,14 @@ pub mod zone {
         pub fn oracle_memory_layout(out: *mut usize) -> usize;
         pub fn oracle_set_arguments(count: c_int, arguments: *const *const c_char);
         pub fn oracle_written(length: *mut usize) -> *const u8;
+        /// Whether the last byte of what is written to files is missing.
+        pub fn oracle_write_less(less: bool);
+        /// Calls something with each text for the console, but not while it runs already. `None`
+        /// ends this.
+        pub fn oracle_while_printing(
+            call: Option<unsafe extern "C" fn(*mut c_void)>,
+            data: *mut c_void,
+        );
         pub fn Bridge_FrameCounter() -> *mut c_uint;
         /// The function of a command.
         pub fn oracle_known_command(name: *const c_char) -> unsafe extern "C" fn(*mut c_void);

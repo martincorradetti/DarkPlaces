@@ -12,11 +12,15 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Instant;
 
 use dp_memory::{
-    Damage, Header, KEEP, Kind, Known, Mistake, Moment, Notice, Place, Pool, Strict, Tracker, WIDTH,
+    Damage, EXTRA, Header, KEEP, Kind, Known, Mistake, Moment, Notice, Place, Pool, Strict,
+    Tracker, WIDTH,
 };
 
 use super::report::{self, By, Origin, Row, Time, arguments, file, name, print, save};
-use super::{BOTH, Cmd_AddCommand, OwnSetting, argument, engine, free, guard, moment, with};
+use super::{
+    BOTH, Cmd_AddCommand, OwnSetting, argument, developer_memory, engine, free, guard, moment,
+    not_linked, say_freed, with,
+};
 
 static TRACKING: AtomicBool = AtomicBool::new(false);
 /// Also in the guard mode.
@@ -129,6 +133,16 @@ pub fn mode() -> &'static str {
     }
 }
 
+/// Whether this is the mode strict or guard.
+pub fn is_strict() -> bool {
+    STRICT.load(Relaxed)
+}
+
+/// How much more space each block needs than in other builds, if it has no pages of its own.
+pub fn more_space() -> usize {
+    EXTRA + width()
+}
+
 /// How much more space each block needs behind it.
 pub fn width() -> usize {
     WIDTH_NOW.load(Relaxed)
@@ -163,7 +177,7 @@ pub fn start() {
     let strict = guarded || mode == b"strict";
     let tracking = mode != b"count";
     // COMMANDLINEOPTION: Memory: -memkeep MB is how much freed memory -memdebug strict keeps for a while, to see if something still writes to it (default 64)
-    let keep = number(c"-memkeep", KEEP >> 20, 1 << 20) << 20;
+    let keep = number(c"-memkeep", KEEP >> 20, 1 << 20).min(usize::MAX >> 20) << 20;
     // COMMANDLINEOPTION: Memory: -memwidth BYTES is how many bytes behind each block -memdebug strict watches (default 32, at least 32)
     let width = number(c"-memwidth", WIDTH, 1 << 16).max(WIDTH);
     // COMMANDLINEOPTION: Memory: -memguard POOLS chooses the memory pools for -memdebug guard: names with commas between them, * at the end of one for all that start like this, or only * for all
@@ -239,21 +253,82 @@ pub fn check_thread(has_lock: bool) {
     }
 }
 
-/// Whether a block can be used. If something is wrong with it, this reports it and only comes
-/// back if the engine can go on.
+/// Reports something that is wrong with a block, and only comes back if the engine can go on or if
+/// there is a report already. Returns whether the block can be used now.
+fn is_usable_after(mistake: &Mistake, place: Place) -> bool {
+    report_mistakes(&[*mistake], 1, place);
+    mistake.repaired && !matches!(mistake.kind, Kind::FreedTwice | Kind::NotAllocated)
+}
+
+/// Whether a block can be used. If something is wrong with it, this reports it.
 pub fn can_use(data: *mut c_void, place: Place) -> bool {
     if !STRICT.load(Relaxed) {
         return true;
     }
     let found = with(|all| all.check_use(data.addr()));
-    let Some(mistake) = found else { return true };
-    report_mistakes(&[mistake], 1, place);
-    !matches!(mistake.kind, Kind::FreedTwice | Kind::NotAllocated)
+    found.is_none_or(|mistake| is_usable_after(&mistake, place))
 }
 
-/// Whether a pool exists, as far as that is known.
-pub fn has_pool(pool: *mut Pool) -> bool {
-    !STRICT.load(Relaxed) || with(|all| all.has_pool(pool))
+/// Frees a block in the strict mode, if it can be used. Returns whether that is so. The block is
+/// tested and taken out of its pool in one step, because another thread may free it, too.
+pub fn free_strictly(data: *mut c_void, place: Place, alone: bool) -> bool {
+    let has_message = developer_memory.integer() != 0;
+    let now = moment();
+    loop {
+        let mut mistake = None;
+        // SAFETY: if nothing is wrong with the block, it exists.
+        let freed = with(|all| unsafe {
+            mistake = all.check_use(data.addr());
+            if mistake.is_some() {
+                return None;
+            }
+            let block = Header::of(data);
+            // Neither the block nor its pool may exist when the message is printed.
+            let message = has_message.then(|| {
+                let pool = Pool::summary(Header::pool(block)).name;
+                (pool, Header::place(block), Header::size(block))
+            });
+            Some((all.remove(block, place, alone, now), message))
+        });
+        if let Some(mistake) = mistake {
+            if !is_usable_after(&mistake, place) {
+                return false;
+            }
+            // It was repaired, so this tries again.
+        }
+        let Some((memory, message)) = freed else {
+            continue;
+        };
+        if let Some((pool, allocated, size)) = message {
+            // SAFETY: the name ends with a zero, and names of files are constants.
+            unsafe { say_freed(pool.as_ptr(), allocated, place, size) };
+        }
+        match memory {
+            // SAFETY: the memory is from `malloc` or null, and nothing knows it anymore.
+            Ok(memory) => unsafe { free(memory.cast()) },
+            Err(_) => not_linked(place),
+        }
+        return true;
+    }
+}
+
+/// Whether a pool can be used, as far as that is known. If its list is damaged, this reports it.
+pub fn has_pool(pool: *mut Pool, place: Place) -> bool {
+    if !STRICT.load(Relaxed) {
+        return true;
+    }
+    let (exists, mistake) = with(|all| {
+        if !all.has_pool(pool) {
+            return (false, None);
+        }
+        // SAFETY: the pool is in the list.
+        (true, unsafe { all.check_links(pool) })
+    });
+    if let Some(mistake) = mistake {
+        report_mistakes(&[mistake], 1, place);
+        return false;
+    }
+    exists
 }
 
 /// Notices if a block gets another size in another pool.
@@ -298,10 +373,7 @@ pub fn check_all(place: Place) -> Option<usize> {
         return None;
     }
     let most = limit();
-    let (found, count) = with(|all| {
-        let seed = all.seed();
-        Some(all.strict.as_ref()?.check_all(most, seed))
-    })?;
+    let (found, count) = with(|all| all.check_strictly(most))?;
     if count > 0 {
         report_mistakes(&found, count, place);
     }
@@ -341,6 +413,7 @@ fn title(kind: Kind) -> &'static str {
         Kind::WrittenInFront => "something was written in front of a block",
         Kind::WrittenPastEnd => "something was written past the end of a block",
         Kind::WrittenAfterFree => "something was written into a freed block",
+        Kind::DamagedPool => "the list of blocks of a pool is damaged",
     }
 }
 
@@ -393,14 +466,16 @@ fn write_mistake(out: &mut String, mistake: &Mistake, pool: &str, place: Place) 
             }
             writeln!(out)?;
         }
-        if !mistake.repaired {
-            writeln!(
-                out,
-                "  the list of the pool is damaged, so the engine can't go on"
-            )?;
-        }
+    } else if mistake.kind == Kind::DamagedPool {
+        writeln!(out, "  pool {pool} at {:#x}", mistake.address)?;
     } else {
         writeln!(out, "  address {:#x}", mistake.address)?;
+    }
+    if !mistake.repaired {
+        writeln!(
+            out,
+            "  the list of the pool is damaged, so the engine can't go on"
+        )?;
     }
     write_moment(out, "noticed", place, moment())
 }
@@ -420,14 +495,17 @@ fn report_mistakes(found: &[Mistake], count: usize, place: Place) {
     };
     let mut text = String::new();
     for mistake in found.iter().take(most) {
-        let pool = mistake.block.map(|block| {
-            with(|all| {
-                let tracker = all.tracker.as_ref()?;
-                let record = tracker.records().get(block.origin.place as usize)?;
-                Some(name(&tracker.names()[record.name as usize]))
-            })
+        let pool = with(|all| {
+            let Some(block) = mistake.block else {
+                let pool = all.pools().find(|pool| pool.addr() == mistake.address)?;
+                // SAFETY: pools in the list exist.
+                return Some(unsafe { Pool::summary(pool) }.name);
+            };
+            let tracker = all.tracker.as_ref()?;
+            let record = tracker.records().get(block.origin.place as usize)?;
+            Some(tracker.names()[record.name as usize])
         });
-        let pool = pool.flatten().unwrap_or_else(|| String::from("?"));
+        let pool = pool.map_or_else(|| String::from("?"), |pool| name(&pool));
         if write_mistake(&mut text, mistake, &pool, place).is_err() {
             break;
         }
@@ -604,7 +682,7 @@ pub fn at_end() {
     if unsafe { engine::Sys_CheckParm(c"-memleaks".as_ptr()) } == 0 {
         return;
     }
-    let Some((_, mut origins)) = grown(false) else {
+    let Some((_, origins)) = grown(false) else {
         return;
     };
     let is_known = |origin: &Origin| {
@@ -612,21 +690,16 @@ pub fn at_end() {
             .iter()
             .any(|name| origin.file.starts_with(name))
     };
-    let all = origins
-        .iter()
-        .map(|origin| origin.row.blocks)
-        .sum::<usize>();
-    origins.retain(|origin| !is_known(origin));
-    let left = origins
-        .iter()
-        .map(|origin| origin.row.blocks)
-        .sum::<usize>();
+    let (known, others): (Vec<_>, Vec<_>) = origins.into_iter().partition(is_known);
+    let [known_blocks, left] =
+        [&known, &others].map(|part| part.iter().map(|origin| origin.row.blocks).sum::<usize>());
     let mut text = format!(
-        "Not freed at the end: {left} blocks, and {} from places that are known for it\n",
-        all - left
+        "Not freed at the end: {left} blocks, and {known_blocks} from places that are known for it\n"
     );
-    text += &report::text_of_rows(&origins, By::Place, usize::MAX);
-    save(LEAKS_FILE, &text);
+    text += &report::text_of_rows(&others, By::Place, usize::MAX);
     // The console is gone already.
     _ = std::io::stderr().write_all(text.as_bytes());
+    text += "\nFrom places that are known for it:\n";
+    text += &report::text_of_rows(&known, By::Place, usize::MAX);
+    save(LEAKS_FILE, &text);
 }

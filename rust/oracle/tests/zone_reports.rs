@@ -183,6 +183,108 @@ fn reports_say_what_was_allocated() {
     let report = command(&[c"memreport"]);
     assert!(report.contains("All pools: 0 B in 0 blocks, at most 3.0 MB, 16 blocks"));
     assert!(report.contains("  sound\n") && !report.contains("  maps/a.bsp\n"));
+
+    // Three pools, and what the blocks need besides their data. Diagnostic builds need more.
+    let blocks = [1, 2].map(|line| block(sound, 10, c"end.c", line));
+    let size = 3 * 216 + 2 * (10 + 16 + 60 + if TRACKING { 32 } else { 0 });
+    let report = command(&[c"memreport"]);
+    let wanted = format!("All pools with headers: {size} B\n");
+    assert!(report.contains(&wanted), "no {wanted} in {report}");
+    blocks.into_iter().for_each(free);
+
+    // The disk can be full.
+    // SAFETY: this has no conditions.
+    unsafe { oracle_write_less(true) };
+    let printed = command(&[c"memreport", c"file"]);
+    // SAFETY: as above.
+    unsafe { oracle_write_less(false) };
+    assert!(printed.ends_with("^1memreport.txt can't be written.\n"));
+
+    lists_can_change();
+}
+
+/// Something that happens when this many texts were printed.
+struct Later {
+    left: usize,
+    call: Box<dyn FnMut()>,
+}
+
+/// Does something while something else is printed, after this many texts, and returns all texts.
+fn while_printing(left: usize, call: impl FnMut() + 'static, prints: impl FnOnce()) -> String {
+    unsafe extern "C" fn run(later: *mut c_void) {
+        // SAFETY: the function below passes this.
+        let later = unsafe { &mut *later.cast::<Later>() };
+        if later.left == 1 {
+            (later.call)();
+        }
+        later.left = later.left.saturating_sub(1);
+    }
+    let call = Box::new(call);
+    let mut later = Later { left, call };
+    // SAFETY: this exists until it isn't called anymore.
+    unsafe { oracle_while_printing(Some(run), (&raw mut later).cast()) };
+    prints();
+    // SAFETY: this has no conditions.
+    unsafe { oracle_while_printing(None, null_mut()) };
+    assert_eq!(later.left, 0);
+    String::from_utf8(console()).unwrap()
+}
+
+/// Whether something ends the engine.
+fn ends<F: FnMut()>(mut call: F) -> bool {
+    unsafe extern "C" fn run<F: FnMut()>(call: *mut c_void) {
+        // SAFETY: the line below passes its own closure.
+        unsafe { (*call.cast::<F>())() }
+    }
+    // SAFETY: an error only skips frames without destructors.
+    unsafe { oracle_catch_with(run::<F>, (&raw mut call).cast()) }
+}
+
+/// Blocks and pools can go away while they are listed.
+fn lists_can_change() {
+    let pool = || {
+        // SAFETY: a string.
+        unsafe { _Mem_AllocPool(c"busy".as_ptr(), 0, null_mut(), c"busy.c".as_ptr(), 1) }
+    };
+    let fill = |pool| (0..600).map(move |i| block(pool, 10, c"busy.c", i));
+    // The newest pool comes first, after two lines, and its newest block. The list is copied in
+    // pieces of 256 blocks.
+    let first = pool();
+    let blocks: Vec<_> = fill(first).collect();
+    let last = blocks[600 - 256];
+    let text = while_printing(10, move || free(last), || Mem_PrintList(0));
+    let lines = text.lines().filter(|line| line.contains("at busy.c:"));
+    let lines: Vec<_> = lines.collect();
+    // It continues with the number of blocks, so that one of them is missing.
+    assert_eq!(lines.len(), 599);
+    assert!(lines[255].ends_with(":344") && lines[256].ends_with(":342"));
+    assert!(lines[598].ends_with(":0"));
+
+    let mut second = pool();
+    fill(second).for_each(drop);
+    let gone = move || {
+        // SAFETY: the pool exists.
+        unsafe { _Mem_FreePool(&raw mut second, c"busy.c".as_ptr(), 2) };
+        // Something else gets its memory.
+        let others: Vec<_> = (25..40).map(|words| vec![1_u8; 8 * words]).collect();
+        assert_eq!(std::hint::black_box(others).len(), 15);
+    };
+    let text = while_printing(10, gone, || Mem_PrintList(0));
+    let pools: Vec<_> = text.split(" busy (").collect();
+    assert_eq!(pools.len(), 3, "{text}");
+    let count = |text: &str| text.matches("at busy.c:").count();
+    assert_eq!((count(pools[1]), count(pools[2])), (256, 599));
+
+    // If there is no memory left, all is listed twice, but not again if the lists need some.
+    let much = move || {
+        block(first, usize::MAX / 4, c"much.c", 1);
+    };
+    let again = move || assert!(ends(much));
+    // Windows gets this many more chances to find some.
+    let sleeps = if cfg!(windows) { 500 } else { 0 };
+    let text = while_printing(sleeps + 10, again, || assert!(ends(much)));
+    assert_eq!(text.matches("memory pool list:\n").count(), 2, "{text}");
+    assert_eq!(text.matches("out of memory").count(), 2);
 }
 
 #[test]

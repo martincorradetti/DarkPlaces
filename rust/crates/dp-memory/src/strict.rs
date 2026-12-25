@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::vec::Vec;
 
-use crate::block::{Copied, Damage, Header, Moment, Origin, Place, Seed};
+use crate::block::{Copied, Damage, Header, Moment, Origin, Place, Pool, Seed};
 use crate::tracker::Table;
 
 /// What is wrong.
@@ -23,6 +23,8 @@ pub enum Kind {
     WrittenPastEnd,
     /// Something was written into a freed block.
     WrittenAfterFree,
+    /// The links of a pool to its first or last block are wrong. The address is that of the pool.
+    DamagedPool,
 }
 
 /// What is known about a block.
@@ -217,7 +219,7 @@ impl Strict {
     ///
     /// The block must exist, but not be in a pool anymore.
     pub(crate) unsafe fn free(&mut self, header: *mut Header, by: Place, moment: Moment) -> bool {
-        let Some((header, copy)) = self.blocks.remove(&header.addr()) else {
+        let Some((header, mut copy)) = self.blocks.remove(&header.addr()) else {
             return false;
         };
         if copy.size() > self.keep {
@@ -225,7 +227,7 @@ impl Strict {
         }
         // SAFETY: the caller guarantees this.
         unsafe {
-            copy.fill(header);
+            copy.retire(header);
             copy.close(header);
             copy.close_all(header);
         }
@@ -276,7 +278,7 @@ impl Strict {
     /// which can be given back to the system, and what was wrong with it.
     pub fn release(&mut self, all: bool, seed: Seed) -> Option<(*mut u8, Option<Mistake>)> {
         // Many tiny blocks need much more space than their data.
-        let many = self.kept_size + self.kept.len() * 128 > self.keep;
+        let many = self.kept_size + self.kept.len() * (128 + self.width) > self.keep;
         if !many && !all {
             return None;
         }
@@ -290,8 +292,37 @@ impl Strict {
         Some((kept.copy.base(), mistake))
     }
 
-    /// Tests everything, and returns the first `most` mistakes and how many there are.
-    pub fn check_all(&self, most: usize, seed: Seed) -> (Vec<Mistake>, usize) {
+    /// Tests the links of a pool to its blocks.
+    ///
+    /// # Safety
+    ///
+    /// The pool must exist.
+    pub(crate) unsafe fn check_pool(&self, pool: *mut Pool) -> Option<Mistake> {
+        // SAFETY: the caller guarantees this, and blocks in the table exist.
+        let linked = unsafe { Pool::is_linked(pool, |header| self.blocks.contains_key(&header)) };
+        (!linked).then_some(Mistake {
+            kind: Kind::DamagedPool,
+            address: pool.addr(),
+            block: None,
+            damage: None,
+            repaired: false,
+        })
+    }
+
+    /// Tests everything, and returns `most` mistakes and how many there are. Those that can't be
+    /// repaired come first, so that they are never left out.
+    ///
+    /// # Safety
+    ///
+    /// The pools must be all that exist.
+    pub(crate) unsafe fn check_all(
+        &self,
+        pools: impl Iterator<Item = *mut Pool>,
+        most: usize,
+        seed: Seed,
+    ) -> (Vec<Mistake>, usize) {
+        // SAFETY: the caller guarantees this.
+        let pools = pools.filter_map(|pool| unsafe { self.check_pool(pool) });
         let blocks = self.blocks.values();
         // SAFETY: blocks in the table exist.
         let blocks =
@@ -300,11 +331,19 @@ impl Strict {
         let kept = kept.filter_map(|kept| Self::check_kept(kept, seed));
         let mut found = Vec::new();
         let mut count = 0;
-        for mistake in blocks.chain(kept) {
-            if count < most {
-                found.push(mistake);
-            }
+        let mut not_repaired = 0;
+        for mistake in pools.chain(blocks).chain(kept) {
             count += 1;
+            let place = if mistake.repaired {
+                found.len()
+            } else {
+                not_repaired += 1;
+                not_repaired - 1
+            };
+            if place < most {
+                found.insert(place, mistake);
+                found.truncate(most);
+            }
         }
         (found, count)
     }

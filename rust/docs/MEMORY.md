@@ -23,7 +23,7 @@ These need a build with `DP_ALLOC_DIAG=1`:
 
 The user, the console of a server and `rcon` can use these. Other players can't.
 
-- **Size** is what the engine asked for. Headers and alignment come on top, as "actual" in `memlist`. In C, "actual" also grows with each block that is freed; here it is what the system really gave.
+- **Size** is what the engine asked for. Headers and alignment come on top, as "actual" in `memlist` and "with headers" in `memreport`. In C, "actual" also grows with each block that is freed; here it is what the system really gave.
 - **Parts of the engine** come from the name of the file that allocates. Some files allocate for others, such as `fs.c` and `zone.c` itself. There, the pool decides. The lists are in [subsystem.rs](../crates/dp-memory/src/subsystem.rs).
 - **Frames:** nobody says when a frame ends, so it is over when something is allocated in a later one. With `sv_threaded 1`, blocks of the server count for the frame that the client is in.
 - **Rust code** uses memory outside of the pools, for example for lists that only it needs. This is only counted, without places. The lists of these commands are in there, too.
@@ -37,13 +37,13 @@ The user, the console of a server and `rcon` can use these. Other players can't.
 | `DP_ALLOC_DIAG=1` | `strict` | Also whether blocks are used as they should be |
 | `DP_ALLOC_DIAG=1` | `guard` | The same, and for some pools also the instruction that uses memory it shouldn't, even if it only reads |
 
-`-memdebug` and one of these words on the command line chooses the mode. A diagnostic build needs 32 bytes more for each block, in all modes. `memlist` doesn't show these.
+`-memdebug` and one of these words on the command line chooses the mode. A diagnostic build needs 32 bytes more for each block, in all modes, and the area behind it in the mode `strict`. `memlist` doesn't show these, but "with headers" in `memreport` has them. Neither has the pages of the mode `guard`.
 
 `DP_ALLOC_DIAG=1` needs the Rust version, so either `DP_RUST=enabled` or `DP_ALLOC=rust`.
 
 Without a lock, which is so if the engine has no threads, only the main thread may use the memory. Diagnostic builds stop if another one does.
 
-`-memleaks` on the command line of a diagnostic build shows what still exists when the engine ends, and writes it to `memleaks.txt`. Settings, commands, maps and models are kept until then on purpose, so they are only counted. The list of these files is `KEPT_UNTIL_THE_END` in `diagnostics.rs`.
+`-memleaks` on the command line of a diagnostic build shows what still exists when the engine ends, and writes it to `memleaks.txt`. Settings, commands, maps and models are kept until then on purpose, so they are only counted at first. The file lists them separately at its end, because something new there could be a leak, too. The list of these files is `KEPT_UNTIL_THE_END` in `diagnostics.rs`.
 
 ## Strict mode
 
@@ -53,13 +53,13 @@ The strict mode knows all blocks from a table of its own, so it doesn't have to 
 |---|---|
 | A block is freed or resized a second time | At once, while the first one is kept. Later, the address is just unknown |
 | An address is freed that no block has, for example one inside of a block | At once |
-| Something was written in front of a block or past its end, up to the width of the area | When the block is freed or resized, by `memcheck`, or at the end |
+| Something was written in front of a block or past its end, up to the width of the area, or over what connects a pool with its blocks | When the block is freed or resized, by `memcheck`, or at the end |
 | Something was written into a freed block | When the block is given back to the system, by `memcheck`, or at the end |
 
 - Each block has an area of 32 bytes behind it with a pattern. `-memwidth BYTES` makes it wider.
-- Freed blocks are filled with another pattern and kept, so that nothing else gets their place. `-memkeep MB` says how many of them, 64 MB if it isn't there. The oldest go first, and larger blocks than that aren't kept.
-- A report has the block, its pool and size, how far away the change is and what is there now, and where, when and in which thread the block was allocated and freed, and the mistake was noticed. It is printed, and is in `memmistakes.txt` in the directory of the user.
-- Then the engine stops. With `memory_go_on 1` it goes on: a wrong free is ignored, and what was changed is repaired. If the list of the pool is damaged, it stops anyway. `memory_reports` is how many mistakes are described then, 20 if nothing else is set. Others are counted. Both settings can be changed at any time.
+- Freed blocks are filled with another pattern and kept, so that nothing else gets their place. `-memkeep MB` says how many of them, 64 MB if it isn't there. The oldest go first, and larger blocks than that aren't kept. Each one counts with its area and 128 bytes more.
+- A report has the block, its pool and size, how far away the change is and what is there now, and where, when and in which thread the block was allocated and freed, and the mistake was noticed. It is printed, and is in `memmistakes.txt` in the directory of the user. This file can only be written after the start, so if the engine stops before its first frame, the report is only printed.
+- Then the engine stops. With `memory_go_on 1` it goes on: a wrong free is ignored, and what was changed is repaired. If a block that is gone gets another size, there is a new one, but the engine stops if that call doesn't name the pool. If the list of the pool is damaged, it stops anyway, and nothing follows the wrong links until it has ended. `memory_reports` is how many mistakes are described then, 20 if nothing else is set. Others are counted. So are those that another thread makes, or the report itself, while one is written, whatever the setting says. Both settings can be changed at any time.
 
 It doesn't find anything that is only read, such as data that was never written or that is freed already, although the pattern `dd` often shows the latter. It doesn't find writes that miss the areas, or memory that isn't from the pools, or which line wrote something. The guard mode and AddressSanitizer do.
 

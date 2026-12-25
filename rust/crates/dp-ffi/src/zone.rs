@@ -322,7 +322,7 @@ pub unsafe extern "C" fn _Mem_Alloc(
                 line,
             )
         };
-        if !diagnostics::has_pool(pool) {
+        if !diagnostics::has_pool(pool, place) {
             let text = c"Mem_Alloc: there is no such pool (alloc at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
         }
@@ -374,43 +374,68 @@ pub unsafe extern "C" fn _Mem_Alloc(
     }
 }
 
-/// Frees a block, `alone` or with its whole pool. Returns whether there was one.
+/// Prints that a block is freed, if the user wants to know it.
 ///
 /// # Safety
 ///
-/// It must exist, unless diagnostic builds find out that it doesn't.
-unsafe fn free_block(block: *mut Header, place: Place, alone: bool) -> bool {
-    // SAFETY: the caller guarantees this, and the format fits the arguments.
+/// The name must be a string, and both places must have names of files.
+unsafe fn say_freed(pool: *const c_char, allocated: Place, place: Place, size: usize) {
+    // SAFETY: the format fits the arguments, and the caller guarantees the rest.
     unsafe {
-        if !diagnostics::can_use(Header::data(block), place) {
-            return false;
+        engine::Con_DPrintf(
+            c"Mem_Free: pool %s, alloc %s:%i, free %s:%i, size %i bytes\n".as_ptr(),
+            pool,
+            allocated.file,
+            allocated.line,
+            place.file,
+            place.line,
+            size as c_int,
+        );
+    }
+}
+
+/// Ends the engine because the neighbours of a block don't know it.
+fn not_linked(place: Place) -> ! {
+    // SAFETY: the format fits, and names of files are constants.
+    unsafe {
+        Sys_Error(
+            c"Mem_Free: not allocated or double freed (free at %s:%i)".as_ptr(),
+            place.file,
+            place.line,
+        )
+    }
+}
+
+/// Frees the block with this data, `alone` or with its whole pool. Returns whether there was one.
+///
+/// # Safety
+///
+/// It must exist, unless this is the strict mode.
+unsafe fn free_block(data: *mut c_void, place: Place, alone: bool) -> bool {
+    if diagnostics::is_strict() {
+        let was_freed = diagnostics::free_strictly(data, place, alone);
+        if was_freed {
+            diagnostics::release(false, place);
         }
+        return was_freed;
+    }
+    // SAFETY: the caller guarantees this.
+    unsafe {
+        let block = Header::of(data);
         let allocated = Header::place(block);
         if let Some(side) = Header::damage(block, seed()) {
             damaged_block(side, allocated, c"free", place);
         }
         if developer_memory.integer() != 0 {
-            engine::Con_DPrintf(
-                c"Mem_Free: pool %s, alloc %s:%i, free %s:%i, size %i bytes\n".as_ptr(),
-                Pool::name(Header::pool(block)),
-                allocated.file,
-                allocated.line,
-                place.file,
-                place.line,
-                Header::size(block) as c_int,
-            );
+            let pool = Pool::name(Header::pool(block));
+            say_freed(pool, allocated, place, Header::size(block));
         }
         let now = moment();
         match with(|all| all.remove(block, place, alone, now)) {
             Ok(memory) => free(memory.cast()),
-            Err(_) => Sys_Error(
-                c"Mem_Free: not allocated or double freed (free at %s:%i)".as_ptr(),
-                place.file,
-                place.line,
-            ),
+            Err(_) => not_linked(place),
         }
     }
-    diagnostics::release(false, place);
     true
 }
 
@@ -428,11 +453,13 @@ pub unsafe extern "C" fn _Mem_Free(data: *mut c_void, file: *const c_char, line:
             engine::Con_DPrintf(text, file, line);
             return;
         }
-        if developer_memorydebug.integer() != 0 && !with(|all| all.contains(data.addr())) {
+        // The strict mode knows more about such an address.
+        let test = developer_memorydebug.integer() != 0 && !diagnostics::is_strict();
+        if test && !with(|all| all.contains(data.addr())) {
             let text = c"Mem_Free: data is not allocated (called at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
         }
-        free_block(Header::of(data), Place { file, line }, true);
+        free_block(data, Place { file, line }, true);
     }
 }
 
@@ -476,7 +503,7 @@ unsafe fn free_blocks(pool: *mut Pool, place: Place) {
     // SAFETY: the caller guarantees this.
     unsafe {
         while let Some(block) = with(|_| Pool::block_after(pool, ptr::null_mut())) {
-            if !free_block(block, place, false) {
+            if !free_block(Header::data(block), place, false) {
                 let text = c"The list of blocks of a pool is damaged (noticed at %s:%i)".as_ptr();
                 Sys_Error(text, place.file, place.line);
             }
@@ -534,7 +561,7 @@ pub unsafe extern "C" fn _Mem_EmptyPool(pool: *mut Pool, file: *const c_char, li
     unsafe {
         let test = developer_memorydebug.integer() != 0;
         if test && !with(|all| all.has_pool(pool))
-            || !pool.is_null() && !diagnostics::has_pool(pool)
+            || !pool.is_null() && !diagnostics::has_pool(pool, place)
         {
             let text = c"Mem_EmptyPool: pool is already free (emptypool at %s:%i)".as_ptr();
             Sys_Error(text, file, line);
@@ -597,7 +624,10 @@ pub unsafe extern "C" fn _Mem_CheckSentinels(data: *mut c_void, file: *const c_c
 pub unsafe extern "C" fn _Mem_CheckSentinelsGlobal(file: *const c_char, line: c_int) {
     let place = Place { file, line };
     let what = c"sentinel check";
-    diagnostics::check_all(place);
+    if diagnostics::check_all(place).is_some_and(|count| count > 0) {
+        // The list of a pool can be damaged if this is a part of ending the engine.
+        return;
+    }
     // SAFETY: the caller guarantees this, and pools and blocks have names of files.
     unsafe {
         match with(|all| all.check()) {
@@ -940,8 +970,20 @@ mod diagnostics {
         true
     }
 
-    pub fn has_pool(_pool: *mut Pool) -> bool {
+    pub fn has_pool(_pool: *mut Pool, _place: Place) -> bool {
         true
+    }
+
+    pub fn is_strict() -> bool {
+        false
+    }
+
+    pub fn free_strictly(_data: *mut c_void, _place: Place, _alone: bool) -> bool {
+        true
+    }
+
+    pub fn more_space() -> usize {
+        0
     }
 
     pub unsafe fn note_move(_old: *mut c_void, _to: *mut Pool, _by: Place) {}

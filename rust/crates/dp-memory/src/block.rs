@@ -40,6 +40,30 @@ pub struct Link {
     next: *mut Link,
 }
 
+#[cfg(feature = "diagnostics")]
+impl Link {
+    /// Whether the neighbours are parts of blocks or the pool, whose own link is `ring`, and know
+    /// this one, too. `known` knows the addresses of all headers.
+    ///
+    /// # Safety
+    ///
+    /// `this` and `ring` must exist, and so must all headers that are known.
+    unsafe fn is_right(this: *mut Self, ring: *mut Self, known: impl Fn(usize) -> bool) -> bool {
+        let is_link = |link: *mut Self| {
+            let header = link.addr().wrapping_sub(offset_of!(Header, link));
+            link == ring || known(header)
+        };
+        // SAFETY: the neighbours are only looked at if they exist.
+        unsafe {
+            let Self { previous, next } = *this;
+            is_link(previous)
+                && is_link(next)
+                && (*previous).next == this
+                && (*next).previous == this
+        }
+    }
+}
+
 /// Where C or Rust code asked for something, for messages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Place {
@@ -134,8 +158,9 @@ pub struct Origin {
     pub guarded: u32,
 }
 
-/// The space for an [`Origin`], which keeps the data aligned as without it.
-const EXTRA: usize = if cfg!(feature = "diagnostics") {
+/// The space for an [`Origin`], which keeps the data aligned as without it. Each block needs this in
+/// addition to [`OVERHEAD`].
+pub const EXTRA: usize = if cfg!(feature = "diagnostics") {
     size_of::<Origin>().next_multiple_of(16)
 } else {
     0
@@ -401,7 +426,7 @@ impl Header {
     ///
     /// See the rules of the module.
     pub unsafe fn is_linked(this: *mut Self) -> bool {
-        // SAFETY: neighbours in a ring are always valid.
+        // SAFETY: neighbours in a ring are valid. The strict mode tests that before.
         unsafe {
             let link = &raw mut (*this).link;
             let Link { previous, next } = *link;
@@ -540,6 +565,21 @@ impl Pool {
                 return Some(Side::Front);
             }
             ((*this).check_end != seed.at(&raw const (*this).check_end)).then_some(Side::End)
+        }
+    }
+
+    /// Whether the first and the last block know the pool. If not, it can't be used anymore.
+    /// `known` knows the addresses of all headers.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn is_linked(this: *mut Self, known: impl Fn(usize) -> bool) -> bool {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            let ring = &raw mut (*this).ring;
+            Link::is_right(ring, ring, known)
         }
     }
 
@@ -698,6 +738,8 @@ pub struct Copied {
     /// How wide the check area is, which comes next. For a block with pages of its own, it is all
     /// that comes after the data.
     width: usize,
+    /// Whether it is in no pool anymore. Then its links are null.
+    is_freed: bool,
 }
 
 /// How many bytes a block with pages of its own uses from the start of its data up to the page
@@ -772,6 +814,7 @@ impl Copied {
                     origin: Header::origin(this),
                     shift: 0,
                     width: rest,
+                    is_freed: false,
                 };
             }
             let shift = Header::end(this).add(1).cast::<u8>();
@@ -781,6 +824,7 @@ impl Copied {
                 origin: Header::origin(this),
                 shift: *shift,
                 width,
+                is_freed: false,
             }
         }
     }
@@ -864,11 +908,19 @@ impl Copied {
         }
     }
 
-    /// Writes the header, except for the links, and what is in front of it.
+    /// Writes the header and what is in front of it. The links of a block in a pool stay as they
+    /// are.
     unsafe fn write_front(&self, this: *mut Header) {
         // SAFETY: the caller has a block that existed with this header.
         unsafe {
-            let link = (*this).link;
+            let link = if self.is_freed {
+                Link {
+                    previous: ptr::null_mut(),
+                    next: ptr::null_mut(),
+                }
+            } else {
+                (*this).link
+            };
             this.write(Header {
                 link,
                 ..self.header
@@ -886,17 +938,12 @@ impl Copied {
     pub unsafe fn is_linked(&self, this: *mut Header, known: impl Fn(usize) -> bool) -> bool {
         // SAFETY: the neighbours are only looked at if they are parts of blocks or the pool.
         unsafe {
-            let ring = (&raw const (*self.header.pool).ring).addr();
-            let Link { previous, next } = (*this).link;
-            let is_link = |link: *mut Link| {
-                let header = link.addr().wrapping_sub(offset_of!(Header, link));
-                link.addr() == ring || known(header)
-            };
-            is_link(previous) && is_link(next) && Header::is_linked(this)
+            let ring = &raw mut (*self.header.pool).ring;
+            Link::is_right(&raw mut (*this).link, ring, known)
         }
     }
 
-    /// What is wrong in front of the data and after it, except for the links.
+    /// What is wrong in front of the data and after it, except for the links of a block in a pool.
     ///
     /// # Safety
     ///
@@ -952,6 +999,20 @@ impl Copied {
         }
     }
 
+    /// Says that the block was just taken out of its pool, and fills its data.
+    ///
+    /// # Safety
+    ///
+    /// As for [`Copied::damage`].
+    pub unsafe fn retire(&mut self, this: *mut Header) {
+        self.is_freed = true;
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            self.write_front(this);
+            self.fill(this);
+        }
+    }
+
     /// Fills the data of a block that isn't used anymore.
     ///
     /// # Safety
@@ -999,7 +1060,7 @@ pub struct Summary {
 }
 
 /// The sizes and offsets of [`Header`] and [`Pool`], to compare them with C.
-pub fn memory_layout() -> [usize; 19] {
+pub const fn memory_layout() -> [usize; 19] {
     [
         size_of::<Header>(),
         offset_of!(Header, link),

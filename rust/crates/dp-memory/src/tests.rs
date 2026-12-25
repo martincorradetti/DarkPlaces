@@ -86,6 +86,13 @@ const HERE: Place = Place {
     line: 7,
 };
 
+/// How much there is in front of the data in diagnostic builds.
+#[cfg(feature = "diagnostics")]
+const FRONT: usize = EXTRA + size_of::<Header>();
+/// How far the links are in front of the data.
+#[cfg(feature = "diagnostics")]
+const LINKS: usize = size_of::<Header>() - memory_layout()[1];
+
 #[test]
 fn blocks_are_aligned_and_apart() {
     let mut all = Checked::new(0x1234_5678);
@@ -399,9 +406,9 @@ fn strict_mode_finds_mistakes() {
                 assert!(mistake.repaired && mistake.block.unwrap().size == size);
                 assert!(check(&pools, data.addr()).is_none());
             }
-            for i in 1..=88 {
+            for i in 1..=FRONT {
                 // The links are only right or wrong as a whole.
-                if (33..=48).contains(&i) {
+                if (LINKS - 2 * size_of::<usize>() + 1..=LINKS).contains(&i) {
                     continue;
                 }
                 *data.sub(i) ^= 1;
@@ -416,7 +423,7 @@ fn strict_mode_finds_mistakes() {
         let damage = check(&pools, second.addr()).unwrap().damage.unwrap();
         assert_eq!((damage.count, damage.found), (20, [1; 16]));
         // Wrong links can't be repaired.
-        let link = second.sub(48).cast::<*mut c_void>();
+        let link = second.sub(LINKS).cast::<*mut c_void>();
         let right = link.read();
         link.write(ptr::without_provenance_mut(64));
         let mistake = check(&pools, second.addr()).unwrap();
@@ -443,11 +450,16 @@ fn strict_mode_finds_mistakes() {
         let freed = check(&pools, second.addr()).unwrap().block.unwrap().freed;
         assert_eq!(freed, Some((OTHER, moment)));
         assert_eq!(kind(&pools, second.addr() + 1), Kind::NotAllocated);
-        let all = |pools: &Checked| {
-            let strict = pools.memory.strict.as_ref().unwrap();
-            strict.check_all(10, seed)
-        };
+        let all = |pools: &Checked| pools.memory.check_strictly(10).unwrap();
         assert_eq!(all(&pools).1, 0);
+        // The links of a freed block are checked, too, and all other bytes around it.
+        for i in (1..=FRONT).map(|i| -(i as isize)).chain(100..145) {
+            *second.offset(i) ^= 1;
+            let (found, count) = all(&pools);
+            assert_eq!((found[0].kind, count), (Kind::WrittenAfterFree, 1), "{i}");
+            assert_eq!(found[0].damage.unwrap().offset, i);
+            assert_eq!(all(&pools).1, 0);
+        }
         *second.add(50) = 0;
         *first.add(10) ^= 1;
         let (found, count) = all(&pools);
@@ -478,9 +490,28 @@ fn strict_mode_finds_mistakes() {
         let known = check(&pools, large.addr()).unwrap();
         assert_eq!(known.kind, Kind::FreedTwice);
         assert_eq!(known.block.unwrap().size, 200);
+        let another = block(&mut pools, 1, 1);
+        pools.free(Header::of(another.cast()));
+        for (data, size) in [(large, 200), (another, 1)] {
+            let known = check(&pools, data.addr()).unwrap();
+            assert_eq!(known.kind, Kind::FreedTwice);
+            assert_eq!(known.block.unwrap().size, size);
+        }
         let strict = pools.memory.strict.as_mut().unwrap();
         let (memory, mistake) = strict.release(false, seed).unwrap();
-        assert!(mistake.is_none() && strict.kept() == (0, 0));
+        assert!(mistake.is_none() && strict.kept() == (1, 1));
+        pools.give(memory);
+        // Tiny blocks need more than their size: 128 bytes and the check area.
+        let strict = pools.memory.strict.as_mut().unwrap();
+        assert!(strict.release(false, seed).is_none());
+        let another = block(&mut pools, 1, 1);
+        pools.free(Header::of(another.cast()));
+        let strict = pools.memory.strict.as_mut().unwrap();
+        let (memory, _) = strict.release(false, seed).unwrap();
+        pools.give(memory);
+        let strict = pools.memory.strict.as_mut().unwrap();
+        assert!(strict.release(false, seed).is_none());
+        let (memory, _) = strict.release(true, seed).unwrap();
         pools.give(memory);
         // One that is too large isn't kept at all.
         let large = block(&mut pools, 301, 16);
@@ -502,6 +533,62 @@ fn strict_mode_finds_mistakes() {
         pools.memory.remove_pool(pool).unwrap();
     }
     pools.give(pool.cast());
+}
+
+#[cfg(feature = "diagnostics")]
+#[test]
+fn damaged_lists_are_found_first() {
+    let mut pools = Checked::new(12);
+    pools.memory.tracker = Some(Tracker::default());
+    pools.memory.strict = Some(Strict::new(0, 0));
+    let pool = pools.pool(c"one", 0);
+    let empty = pools.pool(c"empty", 0);
+    let blocks: Vec<_> = (0..20)
+        .map(|_| pools.block(pool, 5, 16).cast::<u8>())
+        .collect();
+    let all = |pools: &Checked, most| pools.memory.check_strictly(most).unwrap();
+    assert_eq!(all(&pools, 1).1, 0);
+    // SAFETY: all of this is in the memory of the blocks and pools.
+    unsafe {
+        // Wrong links aren't followed, whatever is there.
+        for most in [1, 2, 3, 30] {
+            for data in &blocks {
+                *data.add(6) ^= 1;
+            }
+            let link = blocks[10].sub(LINKS).cast::<*mut c_void>();
+            let right = link.read();
+            link.write(ptr::without_provenance_mut(64));
+            let (found, count) = all(&pools, most);
+            assert_eq!((found.len(), count), (most.min(20), 20));
+            // Only this block has wrong links, so its neighbours aren't known by it.
+            let broken = found.iter().filter(|one| !one.repaired).count();
+            assert!(broken >= 1 && !found[0].repaired);
+            assert!(found[broken..].iter().all(|one| one.repaired));
+            link.write(right);
+            assert_eq!(all(&pools, most).1, 0);
+        }
+        for (pool, is_empty) in [(pool, false), (empty, true)] {
+            for i in 0..2 {
+                let link = pool.byte_add(memory_layout()[8]).cast::<*mut c_void>();
+                let link = link.add(i);
+                let old = link.read();
+                // Another block of the pool is wrong, too.
+                let other = blocks[7].sub(LINKS).cast();
+                for wrong in [ptr::without_provenance_mut(64), other, ptr::null_mut()] {
+                    link.write(wrong);
+                    let (found, _) = all(&pools, 1);
+                    assert_eq!(found[0].kind, Kind::DamagedPool);
+                    assert_eq!((found[0].address, found[0].repaired), (pool.addr(), false));
+                    assert!(pools.memory.check_links(pool).is_some());
+                }
+                link.write(old);
+                assert!(pools.memory.check_links(pool).is_none());
+            }
+            assert_eq!(Pool::summary(pool).is_empty, is_empty);
+        }
+    }
+    assert_eq!(all(&pools, 1).1, 0);
+    pools.end();
 }
 
 /// Pages that are only marked as closed, for the tests of [`Guard`].
@@ -644,14 +731,29 @@ fn guarded_blocks_have_their_own_pages() {
     // The data ends as close to the closed page as the alignment allows.
     let mut line = 0;
     let mut last = 0;
-    for size in [1, 8, 13, 100, PAGE - 88, PAGE - 87, PAGE, 3 * PAGE + 5] {
+    for size in [
+        1,
+        8,
+        13,
+        100,
+        PAGE - FRONT,
+        PAGE - FRONT + 1,
+        PAGE,
+        3 * PAGE + 5,
+    ] {
         for alignment in [1, 2, 16, 64, PAGE] {
             line += 1;
             let data = make(&mut all, size, alignment, line).unwrap();
-            assert_eq!(data.addr() % alignment.max(8), 0);
-            let end = data.addr() + size.next_multiple_of(alignment.max(8));
+            assert_eq!(data.addr() % alignment.max(align_of::<Origin>()), 0);
+            let end = data.addr() + size.next_multiple_of(alignment.max(align_of::<Origin>()));
             assert!(end % PAGE == 0 && is_closed(end) && !is_closed(end - 1));
-            for address in [data.addr() - 88, data.addr(), end - 1, end, end + PAGE - 1] {
+            for address in [
+                data.addr() - FRONT,
+                data.addr(),
+                end - 1,
+                end,
+                end + PAGE - 1,
+            ] {
                 let found = find(address).unwrap();
                 assert_eq!(found.block.address, data.addr());
                 assert_eq!((found.block.size, found.block.place.line), (size, line));
@@ -660,7 +762,7 @@ fn guarded_blocks_have_their_own_pages() {
             }
             assert_eq!(all.memory.check(), Ok(()));
             // The rest of the page is checked.
-            if size % alignment.max(8) != 0 {
+            if size % alignment.max(align_of::<Origin>()) != 0 {
                 // SAFETY: this is in the page of the block.
                 unsafe { data.cast::<u8>().add(size).write(1) };
                 let block = header(data);

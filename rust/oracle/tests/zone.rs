@@ -216,6 +216,12 @@ const MODES: &[usize] = if cfg!(feature = "memory_diagnostics") {
 } else {
     &[0]
 };
+/// How often the random requests start again. The other modes make them slower.
+const ROUNDS: u64 = if cfg!(feature = "memory_diagnostics") {
+    100
+} else {
+    400
+};
 /// This one and those after it find mistakes.
 const STRICT: usize = 2;
 const GUARD: usize = 3;
@@ -676,7 +682,7 @@ fn expect(texts: &str, wanted: &[&str]) {
 fn random_requests_match() {
     let _guard = lock();
     let mut texts = String::new();
-    for seed in 0..400 {
+    for seed in 0..ROUNDS {
         let mode = MODES[seed as usize % MODES.len()];
         start(mode);
         // SAFETY: both versions have started.

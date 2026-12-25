@@ -361,6 +361,7 @@ fn write_report(out: &mut String) -> fmt::Result {
         (all.counters(), all.total(), pools.collect::<Vec<Summary>>())
     });
     write_counters(out, "All pools", size, counters)?;
+    let real_size = real_size.wrapping_add(counters.blocks * diagnostics::more_space());
     writeln!(out, "All pools with headers: {}", Size(real_size as u64))?;
     let (size, counters) = RUST_MEMORY.counters();
     write_counters(out, "Rust code outside of pools", size, counters)?;
