@@ -7,6 +7,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 
 pub mod maps;
 pub mod places;
+pub mod scripts;
 pub mod skeletons;
 pub mod solids;
 pub mod updates;
@@ -1659,6 +1660,219 @@ pub mod prvm_edict_strings {
         pub fn Host_Error(format: *const c_char, ...) -> !;
         /// Whether both versions print wrong numbers, and much more for developers.
         pub fn oracle_text_settings(debug: bool, insane: bool);
+    }
+}
+
+/// The functions of `prvm_edict.c` that load QuakeC programs, and find what they have forgotten.
+pub mod prvm_edict_loader {
+    use super::*;
+    use dp_ffi::cvar::{Setting, Settings};
+    use dp_ffi::program::Program;
+    use dp_ffi::prvm_edict::Required;
+
+    /// A function that checks a program.
+    pub type Check = unsafe extern "C" fn(*mut Program, *const c_char);
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static mut c_prvm_prog_list: [Program; 3];
+        pub static c_prvm_type_size: [c_int; 8];
+        pub static c_prvm_badvalue: [f32; 3];
+        pub static mut c_prvm_runawaycheck: bool;
+        pub static mut c_prvm_language: Setting;
+        pub static mut c_prvm_leaktest: Setting;
+        pub static mut c_prvm_leaktest_follow_targetname: Setting;
+        pub static mut c_prvm_leaktest_ignore_classnames: Setting;
+        pub static mut c_prvm_garbagecollection_enable: Setting;
+        pub static mut c_prvm_garbagecollection_notify: Setting;
+        pub static mut c_prvm_garbagecollection_scan_limit: Setting;
+        pub static mut c_prvm_garbagecollection_strings: Setting;
+
+        pub fn c_PRVM_Init();
+        pub fn c_PRVM_Prog_Init(prog: *mut Program, cmd: *mut c_void);
+        pub fn c_PRVM_Prog_Reset(prog: *mut Program);
+        pub fn c_PRVM_Prog_Load(
+            prog: *mut Program,
+            filename: *const c_char,
+            data: *mut u8,
+            size: i64,
+            check: Check,
+            numrequiredfields: c_int,
+            required_field: *const Required,
+            numrequiredglobals: c_int,
+            required_global: *const Required,
+        );
+        pub fn c_PRVM_MEM_IncreaseEdicts(prog: *mut Program);
+        pub fn c_PRVM_GarbageCollection(prog: *mut Program);
+        pub fn c_PRVM_EDICT_NUM_ERROR(
+            prog: *mut Program,
+            n: c_uint,
+            filename: *const c_char,
+            fileline: c_int,
+        ) -> c_uint;
+
+        /// Starts a test at this time, with frames that take that long.
+        pub fn oracle_loader_start(now: f64, frametime: f32);
+        // What C (0) and Rust (1) use.
+        pub fn oracle_loader_console(version: c_int) -> *mut c_void;
+        pub fn oracle_loader_settings(version: c_int) -> *mut Settings;
+        pub fn oracle_loader_pool(version: c_int) -> *mut c_void;
+        pub fn oracle_program_memory(version: c_int, bytes: *mut usize, release: bool) -> usize;
+        /// Prints everything of a program.
+        pub fn oracle_print_program(prog: *const Program);
+        pub fn oracle_print_loader_settings(version: c_int);
+        /// Prints the settings of the virtual machine, and whether they are known.
+        pub fn oracle_print_machine_settings(version: c_int);
+        /// A function that checks programs, and what it does.
+        pub fn oracle_check_program(prog: *mut Program, filename: *const c_char);
+        pub fn oracle_loader_check(flag: c_int, refuse: bool);
+        /// Only prints.
+        pub fn oracle_program_event(prog: *mut Program);
+        /// Makes texts and entities, as if the program had run.
+        pub fn oracle_fill_program(prog: *mut Program, seed: c_uint, wild: bool);
+        /// Runs the 20 commands that were added last, without any words after their names.
+        pub fn oracle_run_commands();
+    }
+}
+
+/// The functions of `prvm_edict.c` for entities and global variables.
+pub mod prvm_edict_entities {
+    use super::*;
+    use dp_ffi::program::{Definition, Entity, Function, Program, Value};
+    use dp_ffi::prvm_edict::*;
+
+    functions! {
+        c_PRVM_ED_FindFieldOffset PRVM_ED_FindFieldOffset(prog: *mut Program, field: *const c_char) -> c_int;
+        c_PRVM_ED_FindGlobalOffset PRVM_ED_FindGlobalOffset(prog: *mut Program, global: *const c_char) -> c_int;
+        c_PRVM_ED_FindFunctionOffset PRVM_ED_FindFunctionOffset(prog: *mut Program, function: *const c_char) -> c_uint;
+        c_PRVM_ProgFromString PRVM_ProgFromString(str: *const c_char) -> *mut Program;
+        c_PRVM_FriendlyProgFromString PRVM_FriendlyProgFromString(str: *const c_char) -> *mut Program;
+        c_PRVM_ED_ClearEdict PRVM_ED_ClearEdict(prog: *mut Program, e: *mut Entity);
+        c_PRVM_AllocationOrigin PRVM_AllocationOrigin(prog: *mut Program) -> *const c_char;
+        c_PRVM_ED_CanAlloc PRVM_ED_CanAlloc(prog: *mut Program, e: *mut Entity) -> bool;
+        c_PRVM_ED_Alloc PRVM_ED_Alloc(prog: *mut Program) -> *mut Entity;
+        c_PRVM_ED_Free PRVM_ED_Free(prog: *mut Program, ed: *mut Entity);
+        c_PRVM_ED_FieldAtOfs PRVM_ED_FieldAtOfs(prog: *mut Program, ofs: c_uint) -> *mut Definition;
+        c_PRVM_ED_FindField PRVM_ED_FindField(prog: *mut Program, name: *const c_char) -> *mut Definition;
+        c_PRVM_ED_FindGlobal PRVM_ED_FindGlobal(prog: *mut Program, name: *const c_char) -> *mut Definition;
+        c_PRVM_ED_FindGlobalEval PRVM_ED_FindGlobalEval(prog: *mut Program, name: *const c_char) -> *mut Value;
+        c_PRVM_ED_FindFunction PRVM_ED_FindFunction(prog: *mut Program, name: *const c_char) -> *mut Function;
+        c_PRVM_UglyValueString PRVM_UglyValueString(prog: *mut Program, r#type: c_uint, val: *mut Value, line: *mut c_char, linelength: usize) -> *mut c_char;
+        c_PRVM_GlobalString PRVM_GlobalString(prog: *mut Program, ofs: c_int, line: *mut c_char, linelength: usize) -> *mut c_char;
+        c_PRVM_GlobalStringNoContents PRVM_GlobalStringNoContents(prog: *mut Program, ofs: c_int, line: *mut c_char, linelength: usize) -> *mut c_char;
+        c_PRVM_ED_Print PRVM_ED_Print(prog: *mut Program, ed: *mut Entity, wildcard_fieldname: *const c_char);
+        c_PRVM_ED_Write PRVM_ED_Write(prog: *mut Program, f: *mut c_void, ed: *mut Entity);
+        c_PRVM_ED_PrintNum PRVM_ED_PrintNum(prog: *mut Program, ent: c_int, wildcard_fieldname: *const c_char);
+        c_PRVM_ED_WriteGlobals PRVM_ED_WriteGlobals(prog: *mut Program, f: *mut c_void);
+        c_PRVM_ED_ParseGlobals PRVM_ED_ParseGlobals(prog: *mut Program, data: *const c_char);
+        c_PRVM_ED_ParseEpair PRVM_ED_ParseEpair(prog: *mut Program, ent: *mut Entity, key: *mut Definition, s: *const c_char, parsebackslash: bool) -> bool;
+        c_PRVM_ED_ParseEdict PRVM_ED_ParseEdict(prog: *mut Program, data: *const c_char, ent: *mut Entity, saveload: bool) -> *const c_char;
+        c_PRVM_ED_CallPrespawnFunction PRVM_ED_CallPrespawnFunction(prog: *mut Program, ent: *mut Entity);
+        c_PRVM_ED_CallSpawnFunction PRVM_ED_CallSpawnFunction(prog: *mut Program, ent: *mut Entity, data: *const c_char, start: *const c_char) -> bool;
+        c_PRVM_ED_CallPostspawnFunction PRVM_ED_CallPostspawnFunction(prog: *mut Program, ent: *mut Entity);
+        c_PRVM_ED_LoadFromFile PRVM_ED_LoadFromFile(prog: *mut Program, data: *const c_char);
+        c_PRVM_Breakpoint PRVM_Breakpoint(prog: *mut Program, stack_index: c_int, text: *const c_char);
+        c_PRVM_Watchpoint PRVM_Watchpoint(prog: *mut Program, stack_index: c_int, text: *const c_char, r#type: c_uint, o: *mut Value, n: *mut Value);
+        c_PRVM_UpdateBreakpoints PRVM_UpdateBreakpoints(prog: *mut Program);
+        c_PRVM_ED_PrintEdicts_f PRVM_ED_PrintEdicts_f(cmd: *mut c_void);
+        c_PRVM_ED_PrintEdict_f PRVM_ED_PrintEdict_f(cmd: *mut c_void);
+        c_PRVM_ED_Count_f PRVM_ED_Count_f(cmd: *mut c_void);
+        c_PRVM_GameCommand_Server_f PRVM_GameCommand_Server_f(cmd: *mut c_void);
+        c_PRVM_GameCommand_Client_f PRVM_GameCommand_Client_f(cmd: *mut c_void);
+        c_PRVM_GameCommand_Menu_f PRVM_GameCommand_Menu_f(cmd: *mut c_void);
+        c_PRVM_ED_EdictGet_f PRVM_ED_EdictGet_f(cmd: *mut c_void);
+        c_PRVM_ED_GlobalGet_f PRVM_ED_GlobalGet_f(cmd: *mut c_void);
+        c_PRVM_ED_EdictSet_f PRVM_ED_EdictSet_f(cmd: *mut c_void);
+        c_PRVM_Fields_f PRVM_Fields_f(cmd: *mut c_void);
+        c_PRVM_Globals_f PRVM_Globals_f(cmd: *mut c_void);
+        c_PRVM_Global_f PRVM_Global_f(cmd: *mut c_void);
+        c_PRVM_GlobalSet_f PRVM_GlobalSet_f(cmd: *mut c_void);
+        c_PRVM_Breakpoint_f PRVM_Breakpoint_f(cmd: *mut c_void);
+        c_PRVM_GlobalWatchpoint_f PRVM_GlobalWatchpoint_f(cmd: *mut c_void);
+        c_PRVM_EdictWatchpoint_f PRVM_EdictWatchpoint_f(cmd: *mut c_void);
+    }
+
+    /// `entitygame_t` in `engine.c`, a program that a test has made up.
+    #[repr(C)]
+    #[derive(Debug)]
+    pub struct Game {
+        /// The texts of the program.
+        pub strings: *const c_char,
+        /// How long they are.
+        pub strings_size: c_int,
+        /// The fields of entities.
+        pub fields: *mut Definition,
+        /// How many there are.
+        pub field_count: c_int,
+        /// The global variables.
+        pub globals: *mut Definition,
+        /// How many have a name.
+        pub global_count: c_int,
+        /// The functions. The first one is nothing.
+        pub functions: *mut Function,
+        /// How many there are.
+        pub function_count: c_int,
+        /// How many numbers an entity has.
+        pub entity_size: c_int,
+        /// How many numbers the global variables have, 64 at most.
+        pub globals_size: c_int,
+        /// How many entities are in use, have memory, can exist, and are always in use.
+        pub entities: [c_int; 4],
+        /// Where the class of an entity is.
+        pub class_name: c_int,
+        /// The variable that says whether names of functions need a prefix.
+        pub prefix: c_int,
+        /// `GameCommand`, and the functions that are called if there is none for an entity,
+        /// after, and before that.
+        pub known: [c_int; 4],
+        /// How many functions wait, up to 4.
+        pub depth: c_int,
+        /// For what the functions do.
+        pub seed: c_uint,
+        /// Whether the program looks for leaks.
+        pub leaks: bool,
+        /// Whether some functions fail.
+        pub errors: bool,
+        /// Whether the next entity is the world.
+        pub world: bool,
+        /// The functions of the version that runs.
+        pub make: unsafe extern "C" fn(*mut Program) -> *mut Entity,
+        /// The other one.
+        pub remove: unsafe extern "C" fn(*mut Program, *mut Entity),
+    }
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        /// Like `oracle_model_layout`.
+        pub fn oracle_definition_layout(out: *mut usize) -> usize;
+        /// Prepares a program. Its functions do random things.
+        pub fn oracle_entity_game(number: c_int, game: *const Game) -> *mut Program;
+        /// From now on they do nothing.
+        pub fn oracle_quiet_entities();
+        pub fn oracle_entity_settings(
+            realtime: f64,
+            time: f64,
+            developer: c_int,
+            parsing: c_int,
+            dump: bool,
+            startup: f32,
+            never: bool,
+            noescapes: *const c_char,
+        );
+        /// A command with these words. Without any, there is only one setting afterwards.
+        pub fn oracle_entity_command(
+            argc: c_int,
+            argv: *const *const c_char,
+            args: *const c_char,
+        ) -> *mut c_void;
+        /// Prints everything about a program's entities and variables.
+        pub fn oracle_print_entities(prog: *const Program);
+        /// Calls a function that may leave with an error. Returns whether it did.
+        pub fn oracle_catch_call(call: unsafe extern "C" fn()) -> bool;
+        /// What the last error said.
+        pub fn oracle_error() -> *const c_char;
+        /// What was written to files since the last call.
+        pub fn oracle_written(length: *mut usize) -> *const u8;
     }
 }
 

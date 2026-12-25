@@ -40,15 +40,15 @@ Last full local run: 2026-12-25, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 64 migrated files and parts of 2 files |
-| rust | passed | no warnings, 208 unit tests |
+| lists | passed | 65 migrated files and parts of 1 file |
+| rust | passed | no warnings, 225 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations |
-| equivalence | passed | 235 differential tests |
+| equivalence | passed | 259 differential tests |
 | runtime | passed | server identical: 1774 lines, and 5 saved games; client identical: 2196 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 241 benchmarks, over 10% slower: CL_Cache_TraceLineSurfaces, 64 +17.7%, COM_InitGameType +12.5%, MSG_Write, 32 entities, Quake +30.3%, CSQC_AddRenderEdict, a frame with 8 entities C +27.0%, CL_VM_Event_Sound, without the program C +12.0%, stringlist, 500 names +58.1%, AnglesFromVectors, 256 +22.5%, Matrix4x4_ToBonePose7s, 64 +48.0%, AnimateVertices_SSE, positions +25.8%, BSP FindBoxClusters, large +37.2%, Palette_Init +20.0%, PHYS_NudgeOutOfSolid, free +11.6%, PHYS_NudgeOutOfSolid, stuck +14.7%, SVVM_ExecuteProgram, numbers +22.9%, SVVM_ExecuteProgram, calls of the engine C +12.2%, S_MixToBuffer, mono, 8 speakers +16.4%, S_MixToBuffer, no sounds, 16 bits +36.5%, S_MixToBuffer, no sounds, 8 speakers C +40.3%, S_MixToBuffer, no sounds, effects +16.8%, getsamplesfloat, Ogg, 1000 +24.4%, getsamplesfloat, 8 bits, 1000 +18.7%, getsamplesfloat, 16 bits, 1000 +20.5%, EntityFrame_WriteFrame +29.8%, EntityFrameCSQC_WriteFrame +10.2%, SVBSP 200 queries +15.7%, u8_strlen, mixed +12.4%, u8_tolower, 31 characters +106.3% |
+| bench | passed | 251 benchmarks, over 10% slower: AVI, 1000 sounds +16.2%, CL_TraceBox, far, 64 +10.4%, EntityStateQW_ReadPlayerUpdate +10.8%, COM_InitGameType +19.1%, InfoString_GetValue last key +13.4%, CSQC_AddRenderEdict, a frame with 8 entities C +12.8%, CL_VM_Event_Sound, without the program C +12.4%, stringlist, 500 names +44.6%, AnglesFromVectors, 256 +21.3%, Matrix4x4_ToBonePose7s, 64 +48.3%, AnimateVertices_SSE, positions +24.1%, PHYS_NudgeOutOfSolid, stuck +10.1%, PRVM_GarbageCollection, 50 frames +13.7%, SVVM_ExecuteProgram, numbers +52.1%, SVVM_ExecuteProgram, vectors +15.6%, S_MixToBuffer, mono +16.8%, S_MixToBuffer, mono, 8 speakers +10.7%, S_MixToBuffer, no sounds, 16 bits +40.7%, S_MixToBuffer, no sounds, 8 speakers C +45.2%, S_MixToBuffer, no sounds, effects +14.3%, getsamplesfloat, Ogg, 1000 +20.0%, 1024 frames, around the end +20.1%, getsamplesfloat, 16 bits, 1000 +18.0%, EntityFrame_WriteFrame +35.3%, EntityFrame4_WriteFrame and ack +13.7%, EntityFrameCSQC_WriteFrame +12.3%, SV_movestep +11.0%, SVBSP 200 queries +23.8%, u8_strlen, mixed +17.7%, u8_tolower, 31 characters +76.9%, World_EntitiesInBox, small, 64 +21.1%, World_EntitiesInBox, large, 64 +39.9% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -110,6 +110,8 @@ Written by `rust/tools/verify.py --write-status`.
 | `model_brush.c`, traces | 9 | 2 | Players, objects and shots in the map of the test, on the server and the client. A box that is too small makes the test fail |
 | `model_brush.c`, places | 5 | 11 | Everything the server and the client look for in the map, and light and visibility at 100 places on the server. Lost parts of the tree or a slightly wrong light make the test fail |
 | `prvm_edict.c`, texts | 5 | 4 | All texts that the programs of the test use. The server's program also keeps up to 200 texts, forgets some and uses their places again. If a list loses one text when it grows, the test fails. Losing temporary texts when their buffer grows isn't noticed |
+| `prvm_edict.c`, loader | 18 | 22 | All programs of the test. On the server, one is also loaded with a translation, with the lines and columns of its statements, and while a file for translators is written. It forgets a text and entities, and the messages about them are compared. Leaving out the columns, the values of settings, the translations or a reason to keep an entity makes the test fail, and so does a wrong place of a field |
+| `prvm_edict.c`, entities | 6 | 48 | The entities of the map, also with angles, backslashes, comments, unknown keys and missing functions, and about 45 commands that print, read, change and watch entities and variables. An angle in the wrong direction makes the test fail |
 | `prvm_exec.c` | 5 | 5 | All QuakeC programs of the test. One also calculates, divides by zero, changes the world, calls itself forever and never ends, on the server and the client. Its instructions, statistics, breakpoints and coverage are printed and compared |
 | `cvar.c` | 5 | 7 | About 60 commands that show, make, change, save, reset and delete settings, some of them also used by the QuakeC program, on the server and the client. The messages and the saved files are compared |
 | `thread_sdl.c` | 1 | 3 | Four threads that calculate light, only in the Rust version, and the locks of the engine, client only. If a lock isn't given back, the test doesn't end. Nothing in the engine uses condition variables, barriers and shared numbers |
@@ -128,7 +130,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 54 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 56 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -180,6 +182,8 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `model_brush.c`, traces | A box that is too small | Yes, in one of the simulations. The runtime test notices it, too |
 | `model_brush.c`, places | Parts of the tree are left out when a box is searched | Yes, in six of nine simulations and playbacks. The runtime test notices it, too |
 | `prvm_edict.c`, texts | The last character of temporary texts is missing | No, the games of the demos hardly use them |
+| `prvm_edict.c`, loader | The places of two fields are swapped | Yes, the simulations end with an error. The runtime test notices it, too |
+| `prvm_edict.c`, entities | An angle is stored in the wrong direction | Yes, in three of nine simulations and playbacks. The runtime test notices it, too |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

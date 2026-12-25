@@ -3315,8 +3315,6 @@ unsigned int PRVM_EDICT_NUM_ERROR(prvm_prog_t *prog, unsigned int n, const char 
 
 #define PRVM_KNOWNSTRINGBASE 0x40000000
 
-// replaced by rust/crates/dp-ffi/src/prvm_edict_strings.rs
-#ifndef DP_RUST_PRVM_EDICT_STRINGS
 const char *PRVM_GetString(prvm_prog_t *prog, int num)
 {
 	if (num < 0)
@@ -3539,7 +3537,6 @@ void PRVM_FreeString(prvm_prog_t *prog, int num)
 	else
 		prog->error_cmd("PRVM_FreeString %s: invalid string offset %i", prog->name, num);
 }
-#endif // DP_RUST_PRVM_EDICT_STRINGS
 
 static qbool PRVM_IsStringReferenced(prvm_prog_t *prog, string_t string)
 {

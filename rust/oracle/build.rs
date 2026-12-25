@@ -548,6 +548,97 @@ const FILES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "prvm_edict.c",
+        &[
+            "PRVM_EDICT_NUM_ERROR",
+            "PRVM_GarbageCollection",
+            "PRVM_Init",
+            "PRVM_LeakTest",
+            "PRVM_MEM_IncreaseEdicts",
+            "PRVM_Prog_Init",
+            "PRVM_Prog_Load",
+            "PRVM_Prog_Reset",
+            "prvm_badvalue",
+            "prvm_prog_list",
+            "prvm_runawaycheck",
+            "prvm_type_size",
+            "prvm_language",
+            "prvm_traceqc",
+            "prvm_statementprofiling",
+            "prvm_timeprofiling",
+            "prvm_coverage",
+            "prvm_backtraceforwarnings",
+            "prvm_leaktest",
+            "prvm_leaktest_follow_targetname",
+            "prvm_leaktest_ignore_classnames",
+            "prvm_errordump",
+            "prvm_breakpointdump",
+            "prvm_reuseedicts_startuptime",
+            "prvm_reuseedicts_neverinsameframe",
+            "prvm_garbagecollection_enable",
+            "prvm_garbagecollection_notify",
+            "prvm_garbagecollection_scan_limit",
+            "prvm_garbagecollection_strings",
+            "prvm_stringdebug",
+            "sv_entfields_noescapes",
+            "prvm_gameplayfix_div0is0",
+            "PRVM_AllocationOrigin",
+            "PRVM_Breakpoint",
+            "PRVM_Breakpoint_f",
+            "PRVM_ED_Alloc",
+            "PRVM_ED_CallPostspawnFunction",
+            "PRVM_ED_CallPrespawnFunction",
+            "PRVM_ED_CallSpawnFunction",
+            "PRVM_ED_CanAlloc",
+            "PRVM_ED_ClearEdict",
+            "PRVM_ED_Count_f",
+            "PRVM_ED_EdictGet_f",
+            "PRVM_ED_EdictSet_f",
+            "PRVM_ED_FieldAtOfs",
+            "PRVM_ED_FindField",
+            "PRVM_ED_FindFieldOffset",
+            "PRVM_ED_FindFunction",
+            "PRVM_ED_FindFunctionOffset",
+            "PRVM_ED_FindGlobal",
+            "PRVM_ED_FindGlobalEval",
+            "PRVM_ED_FindGlobalOffset",
+            "PRVM_ED_Free",
+            "PRVM_ED_GlobalGet_f",
+            "PRVM_ED_LoadFromFile",
+            "PRVM_ED_ParseEdict",
+            "PRVM_ED_ParseEpair",
+            "PRVM_ED_ParseGlobals",
+            "PRVM_ED_Print",
+            "PRVM_ED_PrintEdict_f",
+            "PRVM_ED_PrintEdicts_f",
+            "PRVM_ED_PrintNum",
+            "PRVM_ED_Write",
+            "PRVM_ED_WriteGlobals",
+            "PRVM_EdictWatchpoint_f",
+            "PRVM_Fields_f",
+            "PRVM_FriendlyProgFromString",
+            "PRVM_GameCommand_Client_f",
+            "PRVM_GameCommand_Menu_f",
+            "PRVM_GameCommand_Server_f",
+            "PRVM_GlobalSet_f",
+            "PRVM_GlobalString",
+            "PRVM_GlobalStringNoContents",
+            "PRVM_GlobalWatchpoint_f",
+            "PRVM_Global_f",
+            "PRVM_Globals_f",
+            "PRVM_ProgFromString",
+            "PRVM_UglyValueString",
+            "PRVM_UpdateBreakpoints",
+            "PRVM_Watchpoint",
+            "PRVM_AllocString",
+            "PRVM_ChangeEngineString",
+            "PRVM_FreeString",
+            "PRVM_GetString",
+            "PRVM_SetEngineString",
+            "PRVM_SetTempString",
+        ],
+    ),
+    (
         "prvm_exec.c",
         &[
             "PRVM_PrintFunctionStatements",
@@ -851,23 +942,15 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
             "Mod_CollisionBIH_TracePoint_Mesh",
         ],
     ),
-    (
-        "prvm_edict.c",
-        "prvm_edict_strings",
-        &[
-            "PRVM_AllocString",
-            "PRVM_ChangeEngineString",
-            "PRVM_FreeString",
-            "PRVM_GetString",
-            "PRVM_SetEngineString",
-            "PRVM_SetTempString",
-        ],
-    ),
 ];
 
-/// The part whose Rust version is also used by the C code of other files, so that both versions
-/// of those files give programs their texts in the same way.
-const USED_BY_ALL: &str = "prvm_edict_strings";
+/// The file whose functions and variables only get other names in itself. The C code of the other
+/// files uses the Rust version, so that both versions of them give programs their texts in the same
+/// way, and have the same programs and settings. Of some functions, `engine.c` has its own versions
+/// for the tests of other files; in the oracle, the Rust versions of these aren't exported.
+const USED_BY_ALL: &str = "prvm_edict.c";
+/// `sv_save.c` compares the program with those in the list that all files use.
+const SAVE: &str = "#undef SV_Savegame_to\n#define SV_Savegame_to oracle_save_program\n";
 
 /// Parts of files that the C code needs, when the rest of the file would need half
 /// of the engine: from the first text up to the next occurrence of the second.
@@ -977,6 +1060,23 @@ const SETTINGS: [&str; 5] = [
     "Cvar_UpdateAllAutoCvars",
 ];
 
+/// Makes functions visible to the tests that only their file uses.
+fn visible(code: &str, symbols: &[&str]) -> String {
+    let mut code = code.to_owned();
+    for symbol in symbols {
+        let named = format!(" {symbol}(");
+        let named = [named.clone(), named.replacen(' ', " *", 1)];
+        let lines = code
+            .split_inclusive('\n')
+            .map(|line| match line.strip_prefix("static ") {
+                Some(rest) if named.iter().any(|name| line.contains(name)) => rest,
+                _ => line,
+            });
+        code = lines.collect();
+    }
+    code
+}
+
 fn main() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut build = cc::Build::new();
@@ -1070,6 +1170,19 @@ fn main() {
             let path = Path::new(&out).join(file);
             std::fs::write(&path, [option, &text].concat()).unwrap();
             build.file(path);
+        } else if *file == USED_BY_ALL {
+            let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            let names = symbols
+                .iter()
+                .map(|symbol| format!("#define {symbol} c_{symbol}\n"));
+            let path = Path::new(&out).join(file);
+            std::fs::write(
+                &path,
+                names.collect::<String>() + SAVE + &visible(&text, symbols),
+            )
+            .unwrap();
+            build.file(path);
+            continue;
         } else {
             build.file(path);
         }
@@ -1088,11 +1201,9 @@ fn main() {
             code += &[line, "\n"].concat();
         }
         // Tests of other files have their own versions of some of these functions. They, and
-        // the C files that call them, get other names, except for one part.
+        // the C files that call them, get other names.
         for symbol in *symbols {
-            if *part != USED_BY_ALL {
-                build.define(symbol, format!("oracle_{symbol}").as_str());
-            }
+            build.define(symbol, format!("oracle_{symbol}").as_str());
             code += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");
         }
         code += &format!("#include \"{part}.h\"\n");
@@ -1106,18 +1217,7 @@ fn main() {
                 .map_or(part, |(part, _)| part);
             code += part;
         }
-        // Functions that only the file itself uses aren't visible to the tests.
-        for symbol in *symbols {
-            let named = format!(" {symbol}(");
-            let named = [named.clone(), named.replacen(' ', " *", 1)];
-            let lines = code
-                .split_inclusive('\n')
-                .map(|line| match line.strip_prefix("static ") {
-                    Some(rest) if named.iter().any(|name| line.contains(name)) => rest,
-                    _ => line,
-                });
-            code = lines.collect();
-        }
+        let code = visible(&code, symbols);
         let path = Path::new(&out).join(format!("{part}.c"));
         std::fs::write(&path, code).unwrap();
         build.file(path);

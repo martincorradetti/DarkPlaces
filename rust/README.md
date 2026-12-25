@@ -23,6 +23,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, finding those in the tree of a model, the rooms of a map and what is near a place, a cache for traces, the grid for finding objects, which of them get in the way. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
+| `crates/dp-script` | The files of QuakeC programs, the lines of their statements, and translations. No `unsafe`, no dependencies. |
 | `crates/dp-text` | UTF-8 text, color codes, upper and lower case, info strings of players and servers, file name patterns, the characters of Windows, the games that the engine knows by name, and how saved games are written. No `unsafe`, no dependencies. |
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, the updates of Quake's and DarkPlaces' protocols, the entities that games send to client programs, the messages in demos, and how fast demos are played. No `unsafe`. Needs `dp-math`, for bones. |
 | `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD), sprites, videos, and AVI files that the engine records. No `unsafe`, no dependencies. |
@@ -108,9 +109,11 @@ it after `#else // DP_RUST_MODEL_BRUSH_TRACE` without `static`, and export it un
 `oracle/build.rs` lists the exported functions in `MIGRATED_PARTS` and only compiles what is
 between these lines. What this needs from the rest of the file is in a header with the name of
 the module in `oracle/src`. The tests of other files have their own versions of the exported
-functions, unless `USED_BY_ALL` names the part: then both versions of those files use the Rust one.
-`BSDmakefile` and `makefile.inc` don't change. Everything else is the
-same as for a whole file.
+functions. `BSDmakefile` and `makefile.inc` don't change. Everything else is the same as for a
+whole file.
+
+When all parts of a file are replaced, make them modules of one, such as `prvm_edict`, move the
+name to `MIGRATED`, and remove the lines from the C file again.
 
 If the Rust version of one file calls that of another directly, `DP_RUST` has to select both. For
 `model_brush_trace` the makefile adds `collision`.

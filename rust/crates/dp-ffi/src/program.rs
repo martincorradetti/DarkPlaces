@@ -34,6 +34,16 @@ pub struct ExpandableArray {
     arrays: *mut c_void,
 }
 
+/// `mdef_t`: a variable of a program, or a field of its entities.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Definition {
+    /// What it contains (`etype_t`), and whether saved games have it.
+    pub kind: u32,
+    pub place: u32,
+    pub name: c_int,
+}
+
 /// `mstatement_t`: an instruction and what it works on, which are global variables or places to
 /// go to.
 #[repr(C)]
@@ -114,7 +124,8 @@ pub struct Buffer {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Program {
-    load_time: f64,
+    /// When it was loaded.
+    pub load_time: f64,
     /// When the program had finished its preparations.
     pub ready_time: f64,
     /// When `prvm_callprofile` was used for the last time.
@@ -124,17 +135,22 @@ pub struct Program {
     pub functions_covered: c_int,
     pub strings: *mut c_char,
     pub strings_size: c_int,
-    definitions: [*mut c_void; 2],
+    /// The fields of its entities, and its global variables.
+    pub field_definitions: *mut Definition,
+    pub global_definitions: *mut Definition,
     pub statements: *mut Statement,
     /// How many numbers the fields of an entity have.
     pub entity_size: c_int,
     /// How many those of all entities have.
     pub entity_area: c_int,
-    sizes_in_file: [c_int; 9],
+    /// Version and checksum of the file, and what it has: statements, names of global variables
+    /// and of fields, functions, texts, global variables, and numbers of an entity.
+    pub(crate) sizes_in_file: [c_int; 9],
     pub statement_count: c_int,
-    definition_counts: [c_int; 2],
+    pub global_definition_count: c_int,
+    pub field_definition_count: c_int,
     pub function_count: c_int,
-    string_count: c_int,
+    pub(crate) string_count: c_int,
     pub global_count: c_int,
     /// Where each statement is in the source code, or null.
     pub lines: *mut c_int,
@@ -142,7 +158,7 @@ pub struct Program {
     /// How often each statement was run, if a setting says so.
     pub statement_counts: *mut f64,
     pub statements_covered: c_int,
-    explicit_profile: *mut f64,
+    pub(crate) explicit_profile: *mut f64,
     pub explicit_covered: c_int,
     /// How often the program calls `coverage()`.
     pub explicit_count: c_int,
@@ -164,7 +180,8 @@ pub struct Program {
     string_hash: *mut c_void,
     /// Lists of texts.
     pub string_buffers: ExpandableArray,
-    garbage_collection: [c_int; 5],
+    /// `prvm_prog_garbagecollection_state_t`: how far the search for unused texts is.
+    pub(crate) garbage_collection: [c_int; 5],
     /// The memory pool for everything that belongs to it.
     pub pool: *mut c_void,
     pub builtins: *mut Option<Builtin>,
@@ -194,11 +211,13 @@ pub struct Program {
     /// Global variables of the functions that wait, if others use the same ones.
     pub locals: [c_int; LOCALS],
     pub locals_used: c_int,
-    crc: c_ushort,
-    files: [[*mut c_void; OPEN_FILES]; 2],
-    searches: [[*mut c_void; OPEN_SEARCHES]; 2],
+    /// The checksum of the file.
+    pub(crate) crc: c_ushort,
+    /// Open files and searches for files, each with where the program has opened them.
+    pub(crate) files: [[*mut c_void; OPEN_FILES]; 2],
+    pub(crate) searches: [[*mut c_void; OPEN_SEARCHES]; 2],
     skeletons: [*mut c_void; MAX_ENTITIES],
-    console: *mut c_void,
+    pub(crate) console: *mut c_void,
     /// Texts that are only for the current call from the engine.
     pub temporary_strings: Buffer,
     polygon_model: *mut c_void,
@@ -218,7 +237,7 @@ pub struct Program {
     pub entities: *mut Entity,
     /// Those of all entities, one after the other.
     pub entity_fields: *mut f32,
-    entity_private: *mut c_void,
+    pub(crate) entity_private: *mut c_void,
     /// The size of what the engine knows about an entity.
     pub entity_private_size: c_int,
     /// Where each field that the engine knows is in an entity, or -1.
@@ -234,7 +253,8 @@ pub struct Program {
     pub flag: c_uint,
     /// The names of what it can use, and a null pointer after them.
     pub extensions: *const *const c_char,
-    loads_into_world: bool,
+    /// Whether the next entity of a map is the first one, which is the world.
+    pub loads_into_world: bool,
     pub loaded: bool,
     /// Whether it remembers where memory was asked for.
     pub tests_leaks: bool,
@@ -335,6 +355,11 @@ pub enum Field {
     Skin = 161,
     /// How others collide with the entity.
     Solid = 162,
+    /// Whether it can be hurt.
+    TakeDamage = 168,
+    /// The name of what it activates, and its own name for others.
+    Target = 169,
+    TargetName = 170,
     /// The function for that.
     Think = 173,
     /// Four numbers for the formulas in its shaders.
@@ -390,6 +415,8 @@ pub enum Global {
     /// Where the player is.
     MoveOrigin = 100,
     MoveVelocity = 101,
+    /// Whether functions that make entities of a map need a prefix in their name.
+    RequireSpawnPrefix = 102,
     ShowScores = 103,
     /// The entity that the program is working on.
     Current = 104,
@@ -433,6 +460,13 @@ pub enum Known {
     UpdateView = 13,
     DrawHud = 14,
     DrawScores = 15,
+    /// A command of the console for the program.
+    GameCommand = 21,
+    /// Called for an entity of a map if there is no function to make it.
+    NoSpawnFunction = 27,
+    /// Called after and before each entity of a map is made.
+    PostSpawnFunction = 28,
+    PreSpawnFunction = 29,
 }
 
 /// Where the program stores what a function of the engine returns, and its first argument.
@@ -445,7 +479,8 @@ pub const ARGUMENT: usize = 4;
 pub struct Entity {
     /// Whether it isn't in use.
     pub free: bool,
-    free_time: f64,
+    /// When it was freed or made.
+    pub free_time: f64,
     pub private: *mut Private,
     /// The fields that QuakeC sees.
     pub fields: *mut f32,
@@ -477,8 +512,9 @@ pub struct FramePart {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Private {
-    leak_mark: c_int,
-    origin: *const c_char,
+    pub(crate) leak_mark: c_int,
+    /// Where the program made it, if it tests for leaks, or null.
+    pub origin: *const c_char,
     /// Whether it moved before.
     pub moved: bool,
     visible_bounds: [Vec3; 2],
@@ -525,11 +561,11 @@ pub(crate) fn client_program() -> *mut Program {
     server_program().wrapping_add(1)
 }
 
-#[allow(dead_code, reason = "which ones are used depends on the features")]
 /// The place of `size` numbers that one of the lists in [`Program`] names, if it is one of `count`.
 /// Otherwise prints a message and gives none.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
 #[inline(always)]
-fn known_place(place: c_int, size: usize, count: c_int) -> Option<usize> {
+pub(crate) fn known_place(place: c_int, size: usize, count: c_int) -> Option<usize> {
     // A negative one becomes one that is too large.
     let place = place as c_uint;
     if u64::from(place) + size as u64 <= count.max(0) as u64 {

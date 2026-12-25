@@ -9,7 +9,7 @@ use std::slice::from_raw_parts;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dp_ffi::program::Program;
-use dp_ffi::prvm_edict_strings::*;
+use dp_ffi::prvm_edict::*;
 use dp_oracle::prvm_edict_strings::*;
 use dp_oracle::{Rng, console};
 
@@ -475,7 +475,7 @@ fn many_texts_match() {
                 || pair
                     .c
                     .run(&pair.texts, &Action::Get(0), true)
-                    .contains("from 9")
+                    .contains("(game) <NULL> ")
         );
     }
 }

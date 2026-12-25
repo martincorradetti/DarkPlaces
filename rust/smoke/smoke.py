@@ -217,7 +217,31 @@ def build_map(flooded=False, lit=False):
     # A grid with a sample of light for each 64x64x128 units.
     light = rng.randbytes(21 * 21 * 5 * 8) if lit else b""
     lumps = [
-        b'{\n"classname" "worldspawn"\n}\n\0',
+        # Entities with all kinds of fields. Not all of them have a function that makes them.
+        (b"""{
+"classname" "worldspawn"
+"message" "The \\Flooded\\nHall" // and a comment
+"_tool" "ignored"
+"nowhere" "ignored, too"
+}
+{
+"classname" "smoke_thing"
+"angle" "90.5"
+"origin " "10 -20.25 1e2"
+"message" "back\\slash"
+"enemy" "1"
+"think" "StartFrame"
+}
+{
+"classname" "info_nothing"
+"origin" "1 2 3"
+}
+{
+"classname" "smoke_gone"
+}
+{
+}
+\0""" if flooded else b'{\n"classname" "worldspawn"\n}\n\0'),
         struct.pack("<64s2i", b"textures/smoke/wall", 0, 1)  # CONTENTS_SOLID
         + struct.pack("<64s2i", b"textures/smoke/curve", 0, 1)
         + struct.pack("<64s2i", b"textures/smoke/sky", 0, 1)
@@ -789,19 +813,51 @@ PROGRAM_COMMANDS = [
     "prvm_traceqc 1", "sv_cmd world", "prvm_traceqc 0", "prvm_breakpoint server write_to_world", "sv_cmd world", "prvm_breakpoint server -",
     "prvm_edictwatchpoint server 0 frame", "prvm_edictset server 0 frame 1", "sv_cmd world", "prvm_edictwatchpoint server",
     "prvm_globalwatchpoint server v_forward", "sv_cmd calculate", "prvm_globalwatchpoint server",
+    # What it knows about its entities and global variables.
+    "prvm_edict server 0", "prvm_edict server 0 *a*", "prvm_edict server 5", "prvm_edict server 99999", "prvm_edict", "prvm_edicts server classname",
+    "prvm_edictget server 0 message", "prvm_edictget server 0 message smoke_message", "smoke_message", "prvm_edictget server 0 nothing",
+    'prvm_edictset server 0 message "a \\"new\\" one"', "prvm_edictget server 0 message", "prvm_edictset server 0 enemy 3", "prvm_edictset server 0 enemy", "prvm_edictset server 0",
+    "prvm_edictset server 0 think StartFrame", "prvm_edictset server 0 think nothing", "prvm_edictset server 0 think 0", "prvm_edict server 0",
+    "prvm_globals server *smoke*", "prvm_globals client", "prvm_global server v_forward", "prvm_globalget server v_forward smoke_forward", "smoke_forward",
+    'prvm_globalset server v_forward " 1 2.5e1"', "prvm_global server v_forward", "prvm_globalset server nothing 1", "prvm_globalget server nothing",
+    "prvm_fields server", "prvm_edictcount server", "prvm_edictcount", "prvm_edicts nobody",
+    "prvm_edictwatchpoint server 0 nothing", "prvm_edictwatchpoint server", "prvm_breakpoint server missing", "prvm_breakpoint server 20", "prvm_breakpoint server",
     "prvm_coverage 7", "sv_cmd calculate", "prvm_coverage 0", "prvm_timeprofiling 1", "sv_cmd calculate", "prvm_timeprofiling 0",
 ]
+
+
+# Loads the program with translations, and looks for what it has forgotten when it ends. Then writes
+# a file for translators.
+TRANSLATED_COMMANDS = [
+    "map flooded", "echo PROGRAMS start", "prvm_language smoke", "prvm_leaktest 1", 'prvm_leaktest_ignore_classnames "ignored"',
+    "map flooded", "prvm_global server dotranslate_smoke", "prvm_global server dotranslate_other", "prvm_printfunction server fibonacci",
+    # Only what comes after the start counts.
+    "wait", "sv_cmd forget", "prvm_language dump", "map flooded", "prvm_global server dotranslate_smoke", 'prvm_language ""', "map flooded",
+]
+
+
+def write_program_files(game):
+    """A translation, and where in the source code the statements are, as other compilers say it."""
+    (game / "progs.dat.smoke.po").write_text(
+        'msgid ""\nmsgstr ""\n"Language: smoke\\n"\n\n# The first one.\nmsgid ""\n"Texts can be\\n"\n"translated."\nmsgstr "It \\"works\\"."\n', newline="\n")
+    header = struct.unpack("<15i", (game / "progs.dat").read_bytes()[:60])
+    statements, globaldefs, fielddefs, numbers = header[3], header[5], header[7], header[13]
+    counts = 1, globaldefs, numbers, fielddefs, statements
+    lines = [10 + i // 3 for i in range(statements)] + [1 + i % 3 for i in range(statements)] + [0]
+    (game / "progs.lno").write_bytes(b"LNOF" + struct.pack(f"<{5 + len(lines)}i", *counts, *lines))
 
 
 def run_programs(binary, gamedir, data, client):
     """What the engine says about a QuakeC program that calculates and makes mistakes."""
     shutil.copytree(data, gamedir)
+    write_program_files(gamedir / "id1")
     if not client:
         (gamedir / "id1" / "smoke.wad").unlink()  # see run
     lists = {"calculate": PROGRAM_COMMANDS}
     if not client:
         # A dedicated server ends with the error. A client would forget the other commands and go on.
         lists |= {error: ["map flooded", f"sv_cmd {error}"] for error in ("recursion", "loop")}
+        lists["translated"] = TRANSLATED_COMMANDS
     messages = {}
     for index, (name, commands) in enumerate(lists.items()):
         # Everything after the map is loaded happens in one frame, because the server also runs
@@ -818,14 +874,20 @@ def run_programs(binary, gamedir, data, client):
             except subprocess.TimeoutExpired:
                 raise SystemExit(f"{binary}: timed out with programs, {name}\n" + log.read_text(errors="replace")[-3000:])
         text = log.read_text(errors="replace")
-        if done.returncode != (0 if name == "calculate" else 1):
+        is_error = name in ("recursion", "loop")
+        if done.returncode != is_error:
             raise SystemExit(f"{binary}: exit code {done.returncode} with programs, {name}\n" + text[-3000:])
         lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
-        if name == "calculate":
+        if not is_error:
             # Not how the map is loaded and shown, which happens in other orders on slow computers.
             lines = lines[lines.index("PROGRAMS start"):lines.index("PROGRAMS done")]
         # Not how long functions took, and what depends on the time, such as the number of frames.
         messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|.*\d% StartFrame$", line)]
+    if not client:
+        messages["texts for translators"] = (gamedir / "user" / "id1" / "progs.dat.pot").read_text().splitlines()
+        for text in 'It "works".', "Unreferenced string", "Unreferenced edict", "Dumping to progs.dat.pot":
+            if not any(text in line for line in messages["messages about programs, translated"]):
+                raise SystemExit(f"{binary}: no line with {text!r}:\n" + "\n".join(messages["messages about programs, translated"]))
     return messages
 
 

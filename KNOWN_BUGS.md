@@ -121,6 +121,21 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [169](#169) | QuakeC programs with many texts | `prvm_edict.c` | Use more and more memory | Reproduced in a test | Same as C |
 | [172](#172) | Places near walls | `model_brush.c` | The nearest place outside of a wall is calculated wrongly | By reading | Same as C |
 | [174](#174) | Sounds in client programs | `csprogs.c` | The names of sounds fill the buffer for temporary texts | Compared with C | Same as C |
+| [175](#175) | Unused texts of programs | `prvm_edict.c` | They are never freed | Compared with C | Same as C |
+| [176](#176) | Programs that can't be loaded | `prvm_edict.c` | Their memory is never freed | Compared with C | Same as C |
+| [177](#177) | Columns in `.lno` files | `prvm_edict.c` | Ignored if the file ends after them | Compared with C | Same as C |
+| [178](#178) | New settings for vectors of programs | `prvm_edict.c` | Belong to the wrong variable | Compared with C | Same as C |
+| [179](#179) | Entities in the test for leaks | `prvm_edict.c` | An error instead of a message | Compared with C | Same as C |
+| [180](#180) | "actual" size in `memlist` | `zone.c` | Grows with each block that is freed | By reading | Not migrated |
+| [185](#185) | `prvm_fields` | `prvm_edict.c` | Shows no fields for small programs | Reproduced in a test | Same as C |
+| [186](#186) | Backslashes in entities | `prvm_edict.c` | Stay in the texts of later keys | Reproduced in a test | Same as C |
+| [187](#187) | The key "angle " with a space | `prvm_edict.c` | Isn't read as an angle | Reproduced in a test | Same as C |
+| [188](#188) | Saved states of entities | `prvm_edict.c` | A wrong number in a message | Compared with C | Same as C |
+| [189](#189) | Breakpoints for fields | `prvm_edict.c` | Messages are missing or wrong | Compared with C | Same as C |
+| [190](#190) | `prvm_edictcount` | `prvm_edict.c` | The help names another command | Compared with C | Same as C |
+| [191](#191) | Unknown functions in saved games | `prvm_edict.c` | A space is missing | Compared with C | Same as C |
+| [192](#192) | Breakpoints for wrong entities | `prvm_edict.c` | Programs can't be loaded anymore | By reading | Same as C |
+| [193](#193) | Loading entities | `prvm_edict.c` | A setting stays after an error | By reading | Same as C |
 
 ## 1
 
@@ -1126,6 +1141,141 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `csprogs.c`, `CL_VM_Event_Sound`. It gives the program the name of the sound as a temporary text, but doesn't set the end of the buffer back afterwards, as the functions for other messages do. So each name stays there.
 - **Reproduce:** a game with `CSQC_Event_Sound`, such as Xonotic: `developer 1` shows that the buffer is enlarged after many sounds on the same level.
 - **Solution:** keep `prog->tempstringsbuf.cursize` before the call, and set it again after it.
+- **In Rust:** the same as in C.
+
+## 175
+
+**Unused texts of a program are never freed**
+
+- **Location:** `prvm_edict.c`, `PRVM_GarbageCollection`. It frees texts without the flag `KNOWNSTRINGFLAG_GCMARK`. But each text gets that flag when it is made, and nothing ever removes it. It also skips global variables that are saved with the game, because it compares their type without removing `DEF_SAVEGLOBAL`.
+- **Reproduce:** a program that calls `strzone` and forgets the result. With `prvm_garbagecollection_notify 1` and `developer 1` there is never a message, and `prvm_leaktest 1` finds the texts at the end of the level.
+- **Solution:** remove the flag from all texts when a new round starts, and compare `d->type & ~DEF_SAVEGLOBAL`. Both only together: the first one alone would free texts that are in use.
+- **In Rust:** the same as in C.
+
+## 176
+
+**The memory of a program that can't be loaded is never freed**
+
+- **Location:** `prvm_edict.c`, `PRVM_Prog_Load` and `PRVM_Prog_Reset`. If loading ends with an error, `loaded` is still false. The next `PRVM_Prog_Reset` then clears everything without freeing the memory pool.
+- **Reproduce:** start a map with a damaged `progs.dat` several times. Each time, `memlist` shows one more pool with the size of the program.
+- **Solution:** free the pool whenever there is one.
+- **In Rust:** the same as in C.
+
+## 177
+
+**Columns in `.lno` files are ignored if the file ends after them**
+
+- **Location:** `prvm_edict.c`, `PRVM_LoadLNO`. It loads the columns if the file is larger than what is needed for them (`>`), not if it is large enough (`>=`).
+- **Reproduce:** a file from GMQCC, which ends there. Stack traces have lines, but no columns.
+- **Solution:** compare with `>=`.
+- **In Rust:** the same as in C.
+
+## 178
+
+**A new setting for a vector belongs to the wrong variable**
+
+- **Location:** `prvm_edict.c`, `PRVM_Prog_Load`. When it makes a setting for a variable like `vector autocvar_name`, the loop for x, y and z uses `i`, which is also the number of the variable. So the setting is connected with the fourth global variable instead, and all variables after that one are looked at again.
+- **Reproduce:** a program with such a variable, and no setting with that name yet. Changing the setting changes the fourth variable, until the program is loaded again.
+- **Solution:** use another variable for the loop.
+- **In Rust:** the same as in C.
+
+## 179
+
+**The test for leaks ends with an error if a variable has a wrong entity**
+
+- **Location:** `prvm_edict.c`, `PRVM_MarkReferencedEdicts`. It should print a message for a number below 0, but looks at `i`, the number of the variable, and not at `j`.
+- **Reproduce:** a program with -1 in a global variable for entities when its level ends, with `prvm_leaktest 1`.
+- **Solution:** check `j < 0`.
+- **In Rust:** the same as in C.
+
+## 180
+
+**The "actual" size of memory pools grows all the time**
+
+- **Location:** `zone.c`, `_Mem_Alloc` and `_Mem_FreeBlock`. The size of a block is counted with its alignment (usually 16 bytes) when it is allocated, but without it when it is freed.
+- **Reproduce:** `memlist` during a long game: "actual" goes up although the other size doesn't.
+- **Solution:** subtract the alignment, too, or don't add it.
+- **In Rust:** not migrated.
+
+## 185
+
+**The list of fields isn't printed**
+
+- **Location:** `prvm_edict.c`, `PRVM_Fields_f`. It collects the list and prints it each time it has 8 KB, but never prints the rest. It also goes through all entities there is space for, and not only those that exist.
+- **Reproduce:** `prvm_fields server` with a small program: only the last line with the counts appears.
+- **Solution:** print what is left after the loop, and use `num_edicts`.
+- **In Rust:** the same as in C.
+
+## 186
+
+**Backslashes aren't read after a key without them**
+
+- **Location:** `prvm_edict.c`, `PRVM_ED_ParseEdict`. After a key from `sv_entfields_noescapes`, such as `wad`, it doesn't read backslashes in all later keys of that entity either.
+- **Reproduce:** an entity with `"wad" "a"` and then `"message" "x\ny"`.
+- **Solution:** set `parsebackslash` for each key.
+- **In Rust:** the same as in C.
+
+## 187
+
+**A space after the key `angle`**
+
+- **Location:** `prvm_edict.c`, `PRVM_ED_ParseEdict`. It compares the key with `angle` before it removes spaces from its end.
+- **Reproduce:** an entity with `"angle " "90"`.
+- **Solution:** remove the spaces first.
+- **In Rust:** the same as in C.
+
+## 188
+
+**A message about states has the wrong number**
+
+- **Location:** `prvm_edict.c`, `PRVM_ED_Write`. It prints the number of the field as that of the entity (`ent=`).
+- **Reproduce:** save a game of a program with a wrong state field.
+- **Solution:** print the number of the entity.
+- **In Rust:** the same as in C.
+
+## 189
+
+**Breakpoints for fields look at the wrong number**
+
+- **Location:** `prvm_edict.c`, `PRVM_UpdateBreakpoints`. It compares `watch_edict`, the entity, with `ev_void`, and not the type of the field. So nothing is printed for entity 0, and an old one is printed if the field doesn't exist. After "no function ... to break on", it also says that the breakpoint is at statement -1.
+- **Reproduce:** `prvm_edictwatchpoint server 0 origin`.
+- **Solution:** compare `watch_field_type`.
+- **In Rust:** the same as in C.
+
+## 190
+
+**The help of `prvm_edictcount` has the wrong name**
+
+- **Location:** `prvm_edict.c`, `PRVM_ED_Count_f`. It says `prvm_count`.
+- **Reproduce:** `prvm_edictcount` without a program.
+- **Solution:** correct the text.
+- **In Rust:** the same as in C.
+
+## 191
+
+**An unknown function is written without a space**
+
+- **Location:** `prvm_edict.c`, `PRVM_UglyValueString`. The text `field %i(invalid!)` has no space before the bracket.
+- **Reproduce:** write an entity with a field that has a wrong number.
+- **Solution:** add the space.
+- **In Rust:** the same as in C.
+
+## 192
+
+**A breakpoint for a wrong entity stays**
+
+- **Location:** `prvm_edict.c`, `PRVM_EdictWatchpoint_f`. A negative number is an error, but it is stored first, so each program that is loaded later ends with the same error.
+- **Reproduce:** `prvm_edictwatchpoint server -1 origin`, then `map`. The command without a field ends it.
+- **Solution:** check the number before storing it.
+- **In Rust:** the same as in C.
+
+## 193
+
+**Entities can be used again too early after an error**
+
+- **Location:** `prvm_edict.c`, `PRVM_ED_LoadFromFile`. It sets `prvm_reuseedicts_always_allow` for the time of loading, and an error in between leaves it set until the next level is loaded.
+- **Reproduce:** an error of the program while a map is loaded. It is harmless, because that also ends the game.
+- **Solution:** set it back when a program is reset.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

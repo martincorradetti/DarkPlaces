@@ -3,7 +3,7 @@
 // cl_collision.c for what traces can hit, cl_demo.c for the state of the client, com_game.c for how the engine is built,
 // model_sprite.c for whether it is a server,
 // model_brush.c for the size of memory,
-// csprogs.c for what the client's program gets from the client,
+// csprogs.c for what the client's program gets from the client, prvm_edict.c for the settings of a program and for commands,
 // cvar.c for the source of a command and for QuakeC programs, r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
 
@@ -42,6 +42,19 @@ typedef struct clientview_s
 clientview_t;
 
 clientview_t Bridge_Entities(void);
+
+// What the engine knows about a QuakeC program. Described again in prvm_edict/loader.rs.
+typedef struct loaderview_s
+{
+	double realtime;
+	double frametime;
+	cvar_state_t *cvars;
+	unsigned int flagsmask;
+	const char **menu_extensions;
+}
+loaderview_t;
+
+loaderview_t Bridge_Loader(const prvm_prog_t *prog);
 
 // What else the client needs for the protocol of QuakeWorld. Described again in cl_ents_qw.rs.
 typedef struct quakeworldview_s
@@ -238,6 +251,18 @@ qbool Bridge_ServerTellsChanges(void);
 const char *Bridge_LoadedProgram(int index);
 programfield_t Bridge_ProgramGlobal(int index, int definition);
 
+// What the entities of QuakeC programs depend on.
+typedef struct entityview_s
+{
+	double realtime;
+	double time; // in the game of the server
+	qbool hasmenu; // whether there is a program for the menu
+}
+entityview_t;
+
+entityview_t Bridge_EntityView(void);
+const char *Bridge_Arguments(cmd_state_t *cmd);
+
 savedserver_t Bridge_SavedServer(void);
 prvm_edict_t *Bridge_ActivePlayer(int client);
 void Bridge_LeaveGame(void);
@@ -425,6 +450,23 @@ const sharedclient_t *Bridge_SharedClient(void)
 qbool Bridge_SoundFromCenter(const model_t *model)
 {
 	return model->soundfromcenter != 0;
+}
+
+loaderview_t Bridge_Loader(const prvm_prog_t *prog)
+{
+	loaderview_t view = {0};
+
+	view.realtime = host.realtime;
+	view.frametime = prog == SVVM_prog ? sv.frametime : cl.realframetime;
+	if (prog->console_cmd)
+	{
+		view.cvars = prog->console_cmd->cvars;
+		view.flagsmask = prog->console_cmd->cvars_flagsmask;
+	}
+#ifdef CONFIG_MENU
+	view.menu_extensions = vm_m_extensions;
+#endif
+	return view;
 }
 
 prvm_prog_t *Bridge_ClientProgram(void)
@@ -749,4 +791,20 @@ programfield_t Bridge_ProgramGlobal(int index, int definition)
 	programfield_t field = {prog, def->type & ~DEF_SAVEGLOBAL, prog->globals.fp + def->ofs};
 
 	return field;
+}
+
+entityview_t Bridge_EntityView(void)
+{
+	entityview_t view = {host.realtime, sv.time, false};
+
+#ifdef CONFIG_MENU
+	view.hasmenu = true;
+#endif
+	return view;
+}
+
+// Everything after the name of a command, or NULL.
+const char *Bridge_Arguments(cmd_state_t *cmd)
+{
+	return Cmd_Args(cmd);
 }

@@ -53,7 +53,6 @@ OBJ_COMMON= \
 	model_shared.o \
 	netconn.o \
 	prvm_cmds.o \
-	prvm_edict.o \
 	r_shadow.o \
 	sbar.o \
 	sv_ccmds.o \

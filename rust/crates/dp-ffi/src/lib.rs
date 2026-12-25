@@ -72,6 +72,7 @@ pub mod drawn;
     feature = "csprogs",
     feature = "dpvsimpledecode",
     feature = "palette",
+    feature = "prvm_edict",
     feature = "sv_save",
     feature = "wad"
 ))]
@@ -159,7 +160,7 @@ pub mod portals;
     feature = "cl_collision",
     feature = "csprogs",
     feature = "phys",
-    feature = "prvm_edict_strings",
+    feature = "prvm_edict",
     feature = "prvm_exec",
     feature = "sv_demo",
     feature = "sv_ents",
@@ -174,8 +175,8 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
-#[cfg(feature = "prvm_edict_strings")]
-pub mod prvm_edict_strings;
+#[cfg(feature = "prvm_edict")]
+pub mod prvm_edict;
 #[cfg(feature = "prvm_exec")]
 pub mod prvm_exec;
 #[cfg(feature = "r_explosion")]

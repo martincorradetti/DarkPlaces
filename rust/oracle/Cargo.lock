@@ -38,6 +38,7 @@ dependencies = [
  "dp-net",
  "dp-physics",
  "dp-render",
+ "dp-script",
  "dp-tasks",
  "dp-text",
 ]
@@ -101,6 +102,10 @@ version = "0.1.0"
 dependencies = [
  "dp-math",
 ]
+
+[[package]]
+name = "dp-script"
+version = "0.1.0"
 
 [[package]]
 name = "dp-tasks"

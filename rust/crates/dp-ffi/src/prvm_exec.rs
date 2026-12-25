@@ -11,7 +11,7 @@ use core::ptr;
 use dp_physics::whole;
 
 use crate::engine::{self, Setting};
-use crate::program::{Entity, Field, Function, Global, Program, Statement, Value};
+use crate::program::{Definition, Entity, Field, Function, Global, Program, Statement, Value};
 
 const FILE: &CStr = c"prvm_exec.rs";
 
@@ -272,14 +272,6 @@ unsafe extern "C" {
     fn Bridge_Programs(count: *mut c_int) -> *mut Program;
     fn Bridge_ArgumentCount(command: *mut c_void) -> c_int;
     fn Bridge_Argument(command: *mut c_void, number: c_int) -> *const c_char;
-}
-
-/// `mdef_t`: a variable of a program.
-#[repr(C)]
-struct Definition {
-    kind: u32,
-    place: u32,
-    name: c_int,
 }
 
 /// Whether a setting for finding problems is on. Has all bits of `prvm_coverage`.

@@ -1,5 +1,5 @@
 //! Replaces the functions of `prvm_edict.c` that give QuakeC programs their texts; declared in
-//! `progsvm.h`. The rest of that file is still C.
+//! `progsvm.h`.
 //!
 //! A program only sees numbers. The smallest are places in the texts of the program itself. Then
 //! come places in a buffer for temporary texts, which is used again for each call from the engine.
@@ -9,12 +9,14 @@
 use core::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 use core::ptr;
 
+use super::entities::PRVM_AllocationOrigin;
+use super::loader::prvm_stringdebug;
 use crate::engine::{self, Setting};
 use crate::program::Program;
 use crate::raw;
 
 /// `PRVM_KNOWNSTRINGBASE`, the number of the first text in the list.
-const KNOWN: c_int = 0x4000_0000;
+pub(super) const KNOWN: c_int = 0x4000_0000;
 
 /// `KNOWNSTRINGFLAG_ENGINE`: the program can't free it, but the engine can replace it.
 const ENGINE: u8 = 1;
@@ -33,12 +35,9 @@ const LARGEST_BUFFER: usize = 1 << 28;
 const MORE: c_int = 128;
 
 unsafe extern "C" {
-    static mut prvm_stringdebug: Setting;
     static mut developer_insane: Setting;
 
     fn VM_Warning(program: *mut Program, format: *const c_char, ...);
-    /// Where the program is, as a text that must be freed, or null if it doesn't test for leaks.
-    fn PRVM_AllocationOrigin(program: *mut Program) -> *const c_char;
 }
 
 /// Allocates cleared memory for a program.
@@ -52,7 +51,7 @@ unsafe fn allocate<T>(program: *mut Program, count: usize, line: u32) -> *mut T 
         engine::allocate(
             (*program).pool,
             count * size_of::<T>(),
-            c"prvm_edict_strings.rs",
+            c"prvm_edict/strings.rs",
             line,
         )
         .cast()
@@ -71,7 +70,7 @@ fn grown(capacity: c_int, needed: usize) -> c_int {
 /// Prints why a number isn't one of a text, if a setting says so.
 macro_rules! invalid {
     ($program:expr, $format:literal $(, $argument:expr)*) => {{
-        if prvm_stringdebug.integer != 0 {
+        if prvm_stringdebug.integer() != 0 {
             VM_Warning($program, $format.as_ptr() $(, $argument)*);
         }
         c"".as_ptr()
@@ -328,7 +327,7 @@ pub unsafe extern "C" fn PRVM_SetTempString(
         let text = (*buffer).data.add(used as usize);
         ptr::copy(s.cast(), text, size);
         if !old.is_null() {
-            engine::free(old.cast(), c"prvm_edict_strings.rs", line!());
+            engine::free(old.cast(), c"prvm_edict/strings.rs", line!());
         }
         (*buffer).size += size as c_int;
         PRVM_SetEngineString(prog, text.cast())
@@ -374,7 +373,7 @@ pub unsafe extern "C" fn PRVM_AllocString(
 /// `prog` must be a program. If the number isn't one of such a text, this leaves with `longjmp`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn PRVM_FreeString(prog: *mut Program, num: c_int) {
-    const FILE: &CStr = c"prvm_edict_strings.rs";
+    const FILE: &CStr = c"prvm_edict/strings.rs";
     // SAFETY: the caller guarantees the program, and the place is one of the list.
     unsafe {
         let fail = |format: &CStr| -> ! { ((*prog).error)(format.as_ptr(), (*prog).name) };

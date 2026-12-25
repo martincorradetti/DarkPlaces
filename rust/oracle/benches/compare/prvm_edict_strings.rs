@@ -3,7 +3,7 @@ use std::hint::black_box;
 use std::ptr::null_mut;
 
 use dp_ffi::program::Program;
-use dp_ffi::prvm_edict_strings::*;
+use dp_ffi::prvm_edict::*;
 use dp_oracle::prvm_edict_strings::*;
 
 use crate::Bench;

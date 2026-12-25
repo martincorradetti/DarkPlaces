@@ -18,6 +18,8 @@ void end_sys_globals;
 float autocvar_smoke_number;
 vector autocvar_smoke_vector;
 string autocvar_smoke_text = "from the program";
+string dotranslate_smoke = "Texts can be\ntranslated.";
+string dotranslate_other = "Nobody has translated this.";
 float autocvar_sv_gravity;
 
 .float modelindex;
@@ -816,6 +818,13 @@ void() worldspawn =
 
 void() StartFrame = {};
 
+// Entities of the map "flooded". There is no function for the third one.
+void() smoke_thing =
+{
+	print("SMOKE thing ", ftos(self.angles_y), " ", vtos(self.origin), " ", self.message, "\n");
+};
+void() smoke_gone = { remove(self); };
+
 // Everything below only runs when a client joins: it looks across the map from
 // a corner, takes a screenshot once the ball is done, and quits.
 
@@ -1000,6 +1009,23 @@ void(entity e) write_to_world =
 	e.origin = '1 2 3';
 };
 
+// Makes a text and entities that nothing knows afterwards, except for one of them.
+void() forget =
+{
+	local entity known, thing;
+	strzone("a forgotten text");
+	known = spawn();
+	known.classname = "known";
+	known.nextthink = time + 1000;
+	known.think = forget;
+	known.enemy = spawn();
+	thing = spawn();
+	thing.classname = "forgotten";
+	thing.message = strzone("a text of something forgotten");
+	thing = spawn();
+	thing.classname = "ignored";
+};
+
 void(string command) GameCommand =
 {
 	local float zero;
@@ -1013,6 +1039,8 @@ void(string command) GameCommand =
 		recurse_forever(0);
 	else if (command == "loop")
 		loop_forever();
+	else if (command == "forget")
+		forget();
 	else
 		print("CALCULATED nothing: ", command, "\n");
 };

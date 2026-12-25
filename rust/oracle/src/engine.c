@@ -158,6 +158,61 @@ size_t oracle_memory_size(void *data)
 	abort();
 }
 
+// The pools of programs that a loader has made, which can be freed. The first belongs to C.
+static char program_pools[2];
+static _Thread_local struct { void *memory; size_t size; const mempool_t *pool; } *owned;
+static _Thread_local int owned_count, owned_space;
+
+static void *own(mempool_t *pool, void *memory, size_t size)
+{
+	if ((char *)pool != program_pools && (char *)pool != program_pools + 1)
+		return memory;
+	if (owned_count == owned_space && !(owned = realloc(owned, (owned_space = owned_space * 2 + 64) * sizeof(*owned))))
+		abort();
+	owned[owned_count].memory = memory;
+	owned[owned_count].size = size;
+	owned[owned_count++].pool = pool;
+	return memory;
+}
+
+static void disown(void *memory)
+{
+	int i;
+
+	for (i = owned_count - 1;i >= 0;i--)
+		if (owned[i].memory == memory)
+		{
+			owned[i] = owned[--owned_count];
+			return;
+		}
+}
+
+// How many blocks and bytes such a pool has. The blocks can be freed, too.
+size_t oracle_program_memory(int version, size_t *bytes, qbool release)
+{
+	size_t count = 0;
+	int i;
+
+	*bytes = 0;
+	for (i = owned_count - 1;i >= 0;i--)
+		if ((const char *)owned[i].pool == program_pools + version)
+		{
+			count++;
+			*bytes += owned[i].size;
+			if (release)
+				_Mem_Free(owned[i].memory, __FILE__, __LINE__);
+		}
+	return count;
+}
+
+void _Mem_FreePool(mempool_t **pool, const char *filename, int fileline)
+{
+	size_t bytes, count = oracle_program_memory((int)((char *)*pool - program_pools), &bytes, true);
+
+	Con_Printf("free %i blocks, %i bytes\n", (int)count, (int)bytes);
+	*pool = NULL;
+}
+
 void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, const char *filename, int fileline)
 {
 	// Large blocks are only cleared where something uses them.
@@ -184,10 +239,10 @@ void *_Mem_Alloc(mempool_t *pool, void *data, size_t size, size_t alignment, con
 			memcpy(memory, data, min(size, malloc_usable_size(data)));
 			_Mem_Free(data, filename, fileline);
 		}
-		else if (pool == tempmempool)
+		else if (pool == tempmempool && !clear_temporary)
 			memset(memory, 0xa5, size);
 		allocations++;
-		return memory;
+		return own(pool, memory, size);
 	}
 	if (data)
 	{
@@ -208,6 +263,7 @@ void _Mem_Free(void *data, const char *filename, int fileline)
 	if (!data)
 		return;
 	allocations--;
+	disown(data);
 	free(data);
 }
 
@@ -543,7 +599,6 @@ size_t oracle_place_layout(size_t *out)
 // For world.c: a program with entities and a world, which belong together.
 
 cvar_t sv_areagrid_mingridsize;
-prvm_eval_t prvm_badvalue;
 
 void oracle_set_cell_size(float value)
 {
@@ -669,12 +724,14 @@ size_t oracle_server_layout(size_t *out)
 	return sizeof(layout) / sizeof(layout[0]);
 }
 
-// For sv_ents_nq.c: the program of the server. The texts of programs come from the Rust version
-// of prvm_edict.c.
+// For sv_ents_nq.c: the program of the server. The list of programs, their texts and the settings
+// for them come from the Rust version of prvm_edict.c.
 
-#include "prvm_edict_strings.h"
+#define PRVM_KNOWNSTRINGBASE 0x40000000 // also in that file
 
-prvm_prog_t prvm_prog_list[PRVM_PROG_MAX];
+// The original has a list and settings of its own.
+extern prvm_prog_t c_prvm_prog_list[PRVM_PROG_MAX];
+extern cvar_t prvm_stringdebug, c_prvm_stringdebug;
 
 // Makes a program the one of the server. Its entities get a function, a class and a baseline.
 void oracle_use_program(const prvm_prog_t *prog)
@@ -1318,9 +1375,19 @@ trace_t SV_TraceLine(const vec3_t start, const vec3_t end, int type, prvm_edict_
 	return SV_TraceBox(start, vec3_origin, vec3_origin, end, type, passedict, hitsupercontentsmask, skipsupercontentsmask, skipmaterialflagsmask, extend);
 }
 
+static qbool quiet_links;
+static const prvm_prog_t *linking; // for entities that aren't in the landscape
+
 void SV_LinkEdict(prvm_edict_t *ent)
 {
 	prvm_prog_t *prog = SVVM_prog;
+
+	if (linking)
+	{
+		if (!quiet_links)
+			Con_Printf("link %i\n", (int)(ent - linking->edicts));
+		return;
+	}
 
 	if (!landscape.quiet)
 		Con_Printf("link %i at %a %a %a\n", (int)(ent - prog->edicts),
@@ -2186,8 +2253,10 @@ size_t oracle_game_layout(size_t *out)
 
 // For r_modules.c.
 
+#define KNOWN_COMMANDS 24
+
 static xcommand_t added_command;
-static struct { const char *name; xcommand_t function; } known_commands[8]; // the last ones
+static struct { const char *name; xcommand_t function; } known_commands[KNOWN_COMMANDS]; // the last ones
 
 void Cmd_AddCommand(unsigned flags, const char *cmd_name, xcommand_t function, const char *description)
 {
@@ -3445,7 +3514,7 @@ static void saved_places(prvm_prog_t *prog)
 	for (i = 0; i < prog->max_edicts; i++)
 	{
 		prog->edicts[i].priv.server = (edict_engineprivate_t *)prog->edictprivate + i;
-		prog->edicts[i].fields.fp = prog->edictsfields.fp + i * SAVED_FIELDS;
+		prog->edicts[i].fields.fp = prog->edictsfields.fp + i * prog->entityfields;
 	}
 }
 
@@ -3746,12 +3815,12 @@ static void saved_write(qfile_t *f, const prvm_vec_t *values, int count)
 
 void PRVM_ED_WriteGlobals(prvm_prog_t *prog, qfile_t *f)
 {
-	saved_write(f, prog->globals.fp, SAVED_GLOBALS);
+	saved_write(f, prog->globals.fp, prog->numglobals);
 }
 
 void PRVM_ED_Write(prvm_prog_t *prog, qfile_t *f, prvm_edict_t *ed)
 {
-	saved_write(f, ed->fields.fp, ed->free ? 0 : SAVED_FIELDS);
+	saved_write(f, ed->fields.fp, ed->free ? 0 : prog->entityfields);
 }
 
 // Reads names and values until a brace. Returns how many.
@@ -3797,11 +3866,11 @@ void Cvar_UpdateAllAutoCvars(cvar_state_t *cvars)
 void PRVM_MEM_IncreaseEdicts(prvm_prog_t *prog)
 {
 	int count = min(prog->max_edicts + 256, prog->limit_edicts);
-	prvm_vec_t *fields = calloc(count * SAVED_FIELDS, sizeof(*fields));
+	prvm_vec_t *fields = calloc(count * prog->entityfields, sizeof(*fields));
 	edict_engineprivate_t *priv = calloc(count, sizeof(*priv));
 
 	Con_Printf("%i entities instead of %i\n", count, prog->max_edicts);
-	memcpy(fields, prog->edictsfields.fp, prog->max_edicts * SAVED_FIELDS * sizeof(*fields));
+	memcpy(fields, prog->edictsfields.fp, prog->max_edicts * prog->entityfields * sizeof(*fields));
 	memcpy(priv, prog->edictprivate, prog->max_edicts * sizeof(*priv));
 	free(prog->edictsfields.fp);
 	free(prog->edictprivate);
@@ -4528,7 +4597,7 @@ xcommand_t oracle_known_command(const char *name)
 {
 	int i;
 
-	for (i = 0;i < 8 && known_commands[i].name;i++)
+	for (i = 0;i < KNOWN_COMMANDS && known_commands[i].name;i++)
 		if (!strcmp(known_commands[i].name, name))
 			return known_commands[i].function;
 	abort();
@@ -5943,10 +6012,9 @@ size_t oracle_setting_layout(size_t *out)
 
 // For prvm_exec.c and the functions for texts of prvm_edict.c
 
-cvar_t prvm_coverage, prvm_statementprofiling, prvm_timeprofiling, prvm_traceqc;
-cvar_t prvm_garbagecollection_enable, prvm_gameplayfix_div0is0, prvm_errordump;
-cvar_t prvm_stringdebug;
-qbool prvm_runawaycheck = true;
+extern cvar_t prvm_coverage, prvm_statementprofiling, prvm_timeprofiling, prvm_traceqc;
+extern cvar_t prvm_garbagecollection_enable, prvm_gameplayfix_div0is0, prvm_errordump;
+extern qbool prvm_runawaycheck;
 static jmp_buf program_frame;
 
 size_t oracle_program_layout(size_t *out)
@@ -5996,16 +6064,20 @@ static void program_error(const char *format, ...)
 }
 
 // An empty program with this name.
-prvm_prog_t *oracle_fresh_program(int number)
+static prvm_prog_t *fresh_program(prvm_prog_t *prog, int number)
 {
 	static const char *names[PRVM_PROG_MAX] = {"server", "client", "menu"};
-	prvm_prog_t *prog = prvm_prog_list + number;
 
 	memset(prog, 0, sizeof(*prog));
 	prog->name = names[number];
 	prog->error_cmd = program_error;
 	prog->loaded = true;
 	return prog;
+}
+
+prvm_prog_t *oracle_fresh_program(int number)
+{
+	return fresh_program(prvm_prog_list + number, number);
 }
 
 // Whether there was an error.
@@ -6051,7 +6123,7 @@ size_t oracle_text_layout(size_t *out)
 
 void oracle_text_settings(qbool debug, qbool insane)
 {
-	prvm_stringdebug.integer = debug;
+	prvm_stringdebug.integer = c_prvm_stringdebug.integer = debug;
 	developer_insane.integer = insane;
 }
 
@@ -6074,6 +6146,8 @@ void VM_Warning(prvm_prog_t *prog, const char *format, ...)
 	va_start(args, format);
 	vsnprintf(text, sizeof(text), format, args);
 	va_end(args);
+	if (prog->statestring)
+		Con_Printf("(%s) ", prog->statestring);
 	Con_Printf("%s at %i: %s", prog->name, prog->xstatement, text);
 }
 
@@ -6162,6 +6236,7 @@ qbool sb_showscores;
 prvm_builtin_t vm_cl_builtins[3];
 const int vm_cl_numbuiltins = 3;
 const char *vm_sv_extensions[] = {"DP_ONE", "DP_TWO", NULL};
+const char *vm_m_extensions[] = {"DP_MENU", NULL};
 
 #define SHARED_ENTITIES 12
 #define SHARED_FIELDS ((int)(sizeof(prvm_prog_fieldoffsets_t) / sizeof(int)) * 3)
@@ -6989,4 +7064,590 @@ size_t oracle_csqc_constants(int *out)
 
 	memcpy(out, values, sizeof(values));
 	return sizeof(values) / sizeof(values[0]);
+}
+
+// For the loader of prvm_edict.c. Everything is here once for C and once for Rust. The settings
+// that programs make are in a list of cvar.c, or of its replacement.
+
+static struct
+{
+	cvar_state_t cvars[2];
+	cmd_state_t console[2];
+	int flag; // for programs that are checked
+	qbool refuse;
+}
+loader;
+
+// Forgets all settings that programs have made. Their memory isn't freed.
+void oracle_loader_start(double now, float frametime)
+{
+	int i;
+
+	memset(&loader, 0, sizeof(loader));
+	memset(&cvars_all, 0, sizeof(cvars_all));
+	for (i = 0;i < 2;i++)
+	{
+		loader.console[i].cvars = &loader.cvars[i];
+		loader.console[i].cvars_flagsmask = CF_CLIENT | CF_SERVER;
+	}
+	host.realtime = now;
+	sv.frametime = frametime;
+	cl.realframetime = frametime * 2;
+	resizes = true;
+	report.seed = 1;
+	report.now = 0;
+	clock_changes = false;
+}
+
+cmd_state_t *oracle_loader_console(int version)
+{
+	return &loader.console[version];
+}
+
+cvar_state_t *oracle_loader_settings(int version)
+{
+	return &loader.cvars[version];
+}
+
+mempool_t *oracle_loader_pool(int version)
+{
+	return (mempool_t *)&program_pools[version];
+}
+
+// Prints everything of a program. Places in memory are only compared with others.
+void oracle_print_program(const prvm_prog_t *prog)
+{
+	const int *numbers;
+	int i, j;
+
+	Con_Printf("times %g %g %g, loaded %i, flag %i, crc %i\n", prog->starttime, prog->inittime, prog->profiletime, prog->loaded, prog->flag, prog->filecrc);
+	Con_Printf("in the file:");
+	for (numbers = &prog->progs_version, i = 0;i < 9;i++)
+		Con_Printf(" %i", numbers[i]);
+	Con_Printf("\ncounts:");
+	for (numbers = &prog->numstatements, i = 0;i < 6;i++)
+		Con_Printf(" %i", numbers[i]);
+	Con_Printf(" %i %i %i %i\ntexts:", prog->entityfields, prog->entityfieldsarea, prog->stringssize, prog->numexplicitcoveragestatements);
+	for (i = 0;prog->strings && i < prog->stringssize;i++)
+		Con_Printf("%02x", (unsigned char)prog->strings[i]);
+	for (i = 0;prog->functions && i < prog->numfunctions;i++)
+	{
+		const mfunction_t *f = prog->functions + i;
+		Con_Printf("\nfunction %i %i %i %i %i %i:", f->first_statement, f->parm_start, f->locals, f->s_name, f->s_file, f->numparms);
+		for (j = 0;j < 8;j++)
+			Con_Printf(" %i", f->parm_size[j]);
+		Con_Printf(", %g %g %g %g %g %g %g %g %g %i", f->tprofile, f->tbprofile, f->profile, f->builtinsprofile, f->callcount, f->totaltime, f->tprofile_total, f->profile_total, f->builtinsprofile_total, f->recursion);
+	}
+	for (i = 0;prog->statements && i < prog->numstatements;i++)
+		Con_Printf("\nstatement %i: %i %i %i, %g %g, %i %i", prog->statements[i].op, prog->statements[i].operand[0], prog->statements[i].operand[1], prog->statements[i].operand[2],
+			prog->statement_profile[i], prog->explicit_profile[i], prog->statement_linenums ? prog->statement_linenums[i] : -1, prog->statement_columnnums ? prog->statement_columnnums[i] : -1);
+	for (i = 0;prog->globaldefs && i < prog->numglobaldefs;i++)
+		Con_Printf("\nglobal %x %u %i", prog->globaldefs[i].type, prog->globaldefs[i].ofs, prog->globaldefs[i].s_name);
+	for (i = 0;prog->fielddefs && i < prog->numfielddefs;i++)
+		Con_Printf("\nfield %x %u %i", prog->fielddefs[i].type, prog->fielddefs[i].ofs, prog->fielddefs[i].s_name);
+	Con_Printf("\nvalues:");
+	for (i = 0;prog->globals.ip && i < prog->numglobals;i++)
+		Con_Printf(" %x", prog->globals.ip[i]);
+	Con_Printf("\nknown: %i %i %i", prog->maxknownstrings, prog->numknownstrings, prog->firstfreeknownstring);
+	for (i = 0;i < prog->numknownstrings;i++)
+		Con_Printf("\n%i %s", prog->knownstrings_flags[i], prog->knownstrings[i] ? prog->knownstrings[i] : "-");
+	Con_Printf("\nsearch: %i %i %i %i %i\nplaces:", prog->gc.stage, prog->gc.globals_mark_progress, prog->gc.fields_mark_progress, prog->gc.fields_mark_progress_entity, prog->gc.knownstrings_sweep_progress);
+	numbers = (const int *)&prog->fieldoffsets;
+	for (i = 0;i < (int)((sizeof(prog->fieldoffsets) + sizeof(prog->globaloffsets) + sizeof(prog->funcoffsets)) / sizeof(int));i++)
+		Con_Printf(" %i", numbers[i]);
+	Con_Printf("\nentities: %i %i %i %i %i\n", prog->num_edicts, prog->max_edicts, prog->limit_edicts, prog->reserved_edicts, prog->edictprivate_size);
+	for (i = 0;prog->edicts && i < prog->max_edicts;i++)
+	{
+		const prvm_edict_t *ed = prog->edicts + i;
+		if ((char *)ed->priv.required != (char *)prog->edictprivate + i * prog->edictprivate_size || ed->fields.fp != prog->edictsfields.fp + i * prog->entityfields)
+			Con_Printf("entity %i is somewhere else\n", i);
+		if (!ed->priv.required->mark && !ed->free && !ed->freetime)
+			continue;
+		Con_Printf("%i: %i %g %i\n", i, ed->free, ed->freetime, ed->priv.required->mark);
+	}
+	Con_Printf("others: %i %i %i %i %i %i %i %i, console %i, texts %i %i\n", prog->break_statement, prog->watch_global_type, prog->watch_field_type, prog->leaktest_active, prog->argc, prog->trace, prog->depth, prog->xstatement,
+		prog->console_cmd != NULL, prog->tempstringsbuf.cursize, prog->tempstringsbuf.maxsize);
+}
+
+// Prints all settings of a version with the variables that they belong to.
+void oracle_print_loader_settings(int version)
+{
+	const cvar_t *cvar;
+	int i;
+
+	for (cvar = loader.cvars[version].vars;cvar;cvar = cvar->next)
+	{
+		Con_Printf("%s = %s, %a", cvar->name, cvar->string, cvar->value);
+		for (i = 0;i < 3;i++)
+			Con_Printf(" %i", cvar->globaldefindex[i]);
+		for (i = 0;i < 3;i++)
+			Con_Printf(" %i", cvar->globaldefindex_stringno[i]);
+		Con_Printf("\n");
+	}
+}
+
+// Prints the settings of the virtual machine itself, and whether the engine knows them.
+void oracle_print_machine_settings(int version)
+{
+#define S(cvar) extern cvar_t cvar, c_##cvar; {const cvar_t *v = version ? &cvar : &c_##cvar; Con_Printf("%s = %s, %g %i, flags %x, %i: %s\n", v->name, v->string, v->value, v->integer, v->flags, Cvar_FindVar(&cvars_all, v->name, ~0) == v, v->description);}
+	S(prvm_language) S(prvm_traceqc) S(prvm_statementprofiling) S(prvm_timeprofiling) S(prvm_coverage)
+	S(prvm_backtraceforwarnings) S(prvm_leaktest) S(prvm_leaktest_follow_targetname) S(prvm_leaktest_ignore_classnames)
+	S(prvm_errordump) S(prvm_breakpointdump) S(prvm_reuseedicts_startuptime) S(prvm_reuseedicts_neverinsameframe)
+	S(prvm_garbagecollection_enable) S(prvm_garbagecollection_notify) S(prvm_garbagecollection_scan_limit)
+	S(prvm_garbagecollection_strings) S(prvm_stringdebug) S(sv_entfields_noescapes) S(prvm_gameplayfix_div0is0)
+#undef S
+}
+
+void Host_LockSession(void)
+{
+	Con_Printf("lock session\n");
+}
+
+void Crypto_LoadKeys(void)
+{
+	Con_Printf("load keys\n");
+}
+
+// Checks a program, and refuses it if a test wants that.
+void oracle_check_program(prvm_prog_t *prog, const char *filename)
+{
+	Con_Printf("check %s, %i %i\n", filename, prog->loaded, prog->flag);
+	prog->flag |= loader.flag;
+	if (loader.refuse)
+		prog->error_cmd("%s is refused", filename);
+}
+
+void oracle_loader_check(int flag, qbool refuse)
+{
+	loader.flag = flag;
+	loader.refuse = refuse;
+}
+
+void oracle_program_event(prvm_prog_t *prog)
+{
+	Con_Printf("event of %s: %i %i %i %i\n", prog->name, prog->loaded, prog->num_edicts, prog->max_edicts, prog->entityfieldsarea);
+}
+
+// Runs the 20 commands that were added last, without any words after their names.
+void oracle_run_commands(void)
+{
+	int i;
+
+	for (i = 19;i >= 0;i--)
+	{
+		Con_Printf("%s: ", known_commands[i].name);
+		known_commands[i].function(oracle_setting_command(&cvars_all, CF_SERVER, 1, &known_commands[i].name));
+	}
+}
+
+static unsigned int fill_seed;
+
+static int fill_random(int count)
+{
+	fill_seed = fill_seed * 1664525 + 1013904223;
+	return (int)((fill_seed >> 8) % (unsigned int)count);
+}
+
+// A number for a variable with a text. Only global variables can have one that never existed.
+static int fill_text(prvm_prog_t *prog, qbool global)
+{
+	switch (fill_random(global ? 5 : 4))
+	{
+	case 0:
+		return 0;
+	case 1:
+		return prog->stringssize ? fill_random(prog->stringssize) : 0;
+	case 2:
+	case 3:
+		return prog->numknownstrings ? PRVM_KNOWNSTRINGBASE + fill_random(prog->numknownstrings) : 0;
+	default:
+		return PRVM_KNOWNSTRINGBASE + prog->numknownstrings + fill_random(9);
+	}
+}
+
+// Gives a program texts and entities as if it had run for a while. Some of these are used, others
+// are forgotten. If this is wild, a global variable can have an entity that doesn't exist.
+void oracle_fill_program(prvm_prog_t *prog, unsigned int seed, qbool wild)
+{
+	static const char *classes[] = {"monster", "door", "light", "", "target"};
+	int i, j, texts[24];
+	char *text;
+
+	fill_seed = seed;
+	prog->depth = 1;
+	for (i = 0;i < 24;i++)
+	{
+		prog->xstatement = i;
+		prog->depth = fill_random(4) != 0;
+		texts[i] = PRVM_AllocString(prog, 32, &text);
+		dpsnprintf(text, 32, "%s", i < 5 ? classes[i] : "text");
+	}
+	for (i = 5;i < 24;i++)
+	{
+		if (!fill_random(4))
+			PRVM_FreeString(prog, texts[i]);
+		else if (fill_random(2))
+			prog->knownstrings_flags[texts[i] - PRVM_KNOWNSTRINGBASE] = fill_random(2) ? KNOWNSTRINGFLAG_GCPRUNE : 0;
+	}
+	for (i = 0;i < prog->numglobaldefs;i++)
+	{
+		const mdef_t *d = prog->globaldefs + i;
+		if ((d->type & ~DEF_SAVEGLOBAL) == ev_string)
+			prog->globals.ip[d->ofs] = fill_text(prog, true);
+		if ((d->type & ~DEF_SAVEGLOBAL) == ev_entity)
+			prog->globals.ip[d->ofs] = fill_random(wild ? prog->max_edicts + 5 : prog->max_edicts) - (wild && !fill_random(6));
+	}
+	prog->num_edicts += fill_random(30); // min would do this twice
+	prog->num_edicts = min(prog->max_edicts, prog->num_edicts);
+	for (i = 0;i < prog->num_edicts;i++)
+	{
+		prvm_edict_t *ed = prog->edicts + i;
+		ed->free = i > prog->reserved_edicts && !fill_random(5);
+		ed->freetime = prog->inittime + fill_random(3) - 0.5;
+		if (fill_random(4))
+			ed->priv.required->allocation_origin = "somewhere";
+		for (j = 0;j < prog->numfielddefs;j++)
+		{
+			const mdef_t *d = prog->fielddefs + j;
+			int *value = ed->fields.ip + d->ofs;
+			switch (d->type)
+			{
+			case ev_string:
+				*value = fill_random(3) ? fill_text(prog, false) : texts[fill_random(5)];
+				break;
+			case ev_entity:
+				*value = fill_random(3) ? 0 : fill_random(prog->num_edicts);
+				break;
+			case ev_float:
+				ed->fields.fp[d->ofs] = fill_random(20) ? 0 : fill_random(5) - 2;
+				break;
+			case ev_function:
+				*value = fill_random(3) == 0;
+				break;
+			}
+		}
+	}
+	for (i = 0;i < 5;i++)
+	{
+		prvm_stringbuffer_t *list = (prvm_stringbuffer_t *)Mem_ExpandableArray_AllocRecord(&prog->stringbuffersarray);
+		list->origin = fill_random(3) ? NULL : "a list";
+	}
+	if (!fill_random(3))
+		Mem_ExpandableArray_FreeRecord(&prog->stringbuffersarray, Mem_ExpandableArray_RecordAtIndex(&prog->stringbuffersarray, 2));
+	for (i = 0;i < 3;i++)
+	{
+		j = fill_random(PRVM_MAX_OPENFILES);
+		prog->openfiles[j] = fill_random(2) ? (qfile_t *)prog : NULL;
+		prog->openfiles_origin[j] = fill_random(3) ? "a file" : NULL;
+		j = fill_random(PRVM_MAX_OPENSEARCHES);
+		prog->opensearches[j] = fill_random(2) ? (fssearch_t *)prog : NULL;
+		prog->opensearches_origin[j] = fill_random(3) ? "a search" : NULL;
+	}
+	if (fill_random(2))
+		PRVM_SetTempString(prog, "temporary", 9);
+}
+
+// For the functions for entities of prvm_edict.c: a program without instructions. Its functions
+// do random things with its entities.
+
+cvar_t developer;
+extern cvar_t prvm_breakpointdump, prvm_reuseedicts_startuptime, prvm_reuseedicts_neverinsameframe, sv_entfields_noescapes;
+extern cvar_t c_prvm_breakpointdump, c_prvm_reuseedicts_startuptime, c_prvm_reuseedicts_neverinsameframe, c_sv_entfields_noescapes;
+prvm_edict_t *c_PRVM_ED_Alloc(prvm_prog_t *prog);
+
+// Also in lib.rs.
+typedef struct entitygame_s
+{
+	char *strings;
+	int stringssize;
+	mdef_t *fields;
+	int numfields;
+	mdef_t *globals;
+	int numglobals;
+	mfunction_t *functions;
+	int numfunctions;
+	int fieldsize; // how many numbers the fields of an entity have
+	int globalsize;
+	int entities, space, limit, reserved;
+	int classname, prefix; // where these are
+	int known[4]; // the functions GameCommand, and those for each entity: none, after and before
+	int depth;
+	unsigned int seed;
+	qbool leaks, errors, world;
+	prvm_edict_t *(*make)(prvm_prog_t *);
+	void (*remove)(prvm_prog_t *, prvm_edict_t *);
+}
+entitygame_t;
+
+static struct
+{
+	unsigned int seed;
+	qbool errors, quiet;
+	prvm_edict_t *(*make)(prvm_prog_t *);
+	void (*remove)(prvm_prog_t *, prvm_edict_t *);
+	prvm_vec_t globals[64];
+	cvar_state_t settings;
+}
+entitygame;
+
+static unsigned int entitygame_random(unsigned int range)
+{
+	entitygame.seed = entitygame.seed * 1664525 + 1013904223;
+	return (entitygame.seed >> 8) % range;
+}
+
+static void entitygame_prepare(prvm_prog_t *prog, prvm_edict_t *ed)
+{
+	if (entitygame.quiet)
+		return;
+	Con_Printf("prepare %i%s at %a\n", (int)(ed - prog->edicts), ed->free ? " free" : "", ed->freetime);
+	if (prog->entityfields && !entitygame_random(4))
+		ed->fields.ip[entitygame_random(prog->entityfields)] = 3;
+}
+
+static void entitygame_free(prvm_prog_t *prog, prvm_edict_t *ed)
+{
+	if (!entitygame.quiet)
+		Con_Printf("free %i%s at %a\n", (int)(ed - prog->edicts), ed->free ? " free" : "", ed->freetime);
+}
+
+static void entitygame_count(prvm_prog_t *prog)
+{
+	Con_Printf("count %s\n", prog->name);
+}
+
+static qbool entitygame_wants(prvm_prog_t *prog, prvm_edict_t *ed)
+{
+	if (entitygame.quiet)
+		return true;
+	Con_Printf("wants %i\n", (int)(ed - prog->edicts));
+	return entitygame_random(6);
+}
+
+static void entitygame_grow(prvm_prog_t *prog)
+{
+	if (!entitygame.quiet)
+		Con_Printf("space for %i\n", prog->max_edicts);
+}
+
+static void entitygame_execute(prvm_prog_t *prog, func_t function, const char *message)
+{
+	int self = prog->globals.ip[prog->globaloffsets.self], text = prog->globals.ip[OFS_PARM0];
+	unsigned int hash = 0;
+	int i;
+
+	if (entitygame.quiet)
+		return;
+	for (i = 0;i < prog->numglobals;i++)
+		hash = hash * 31 + prog->globals.ip[i];
+	Con_Printf("run %u \"%s\" for %i at %a, %08x, \"%s\" %i\n", function, message, self, prog->globals.fp[prog->globaloffsets.time], hash,
+		text >= prog->stringssize ? PRVM_GetString(prog, text) : "", prog->tempstringsbuf.cursize);
+	switch (entitygame_random(entitygame.errors ? 12 : 11))
+	{
+	case 0:
+		if (self >= 0 && self < prog->max_edicts)
+			entitygame.remove(prog, prog->edicts + self);
+		break;
+	case 1:
+		entitygame.make(prog);
+		break;
+	case 2:
+		entitygame.remove(prog, prog->edicts + entitygame_random(prog->num_edicts));
+		break;
+	case 3:
+	case 4:
+		if (self >= 0 && self < prog->max_edicts)
+			prog->edicts[self].fields.ip[entitygame_random(prog->entityfields)] = entitygame_random(5);
+		break;
+	case 11:
+		prog->error_cmd("the program has failed");
+	}
+}
+
+prvm_prog_t *oracle_entity_game(int number, const entitygame_t *info)
+{
+	static mstatement_t statements[32];
+	static double profile[32];
+	prvm_prog_t *list = info->make == c_PRVM_ED_Alloc ? c_prvm_prog_list : prvm_prog_list;
+	prvm_prog_t *prog = list + number;
+	int i;
+
+	resizes = true; // when there are more entities
+	for (i = 0;i < PRVM_PROG_MAX;i++)
+		if (list[i].end_increase_edicts == entitygame_grow)
+		{
+			free(list[i].edicts);
+			Mem_Free(list[i].edictprivate);
+			Mem_Free(list[i].edictsfields.fp);
+		}
+	for (i = 0;i < PRVM_PROG_MAX;i++)
+		fresh_program(list + i, i)->loaded = i == number;
+	entitygame.seed = info->seed;
+	entitygame.errors = info->errors;
+	entitygame.make = info->make;
+	entitygame.remove = info->remove;
+	entitygame.quiet = quiet_links = false;
+	linking = prog;
+	clear_temporary = true;
+	prog->starttime = 1;
+	prog->strings = info->strings;
+	prog->stringssize = info->stringssize;
+	prog->fielddefs = info->fields;
+	prog->numfielddefs = info->numfields;
+	prog->globaldefs = info->globals;
+	prog->numglobaldefs = info->numglobals;
+	prog->functions = info->functions;
+	prog->numfunctions = prog->progs_numfunctions = info->numfunctions;
+	for (i = 0;i < 32;i++)
+		statements[i].operand[0] = statements[i].operand[1] = statements[i].operand[2] = -1;
+	prog->statements = statements;
+	prog->statement_profile = profile;
+	prog->numstatements = 32;
+	prog->entityfields = info->fieldsize;
+	memset(entitygame.globals, 0, sizeof(entitygame.globals));
+	prog->globals.fp = entitygame.globals;
+	prog->numglobals = info->globalsize;
+	prog->num_edicts = info->entities;
+	prog->max_edicts = info->space;
+	prog->limit_edicts = info->limit;
+	prog->reserved_edicts = info->reserved;
+	prog->edicts = calloc(info->limit, sizeof(*prog->edicts));
+	prog->progs_mempool = (mempool_t *)&pools[1];
+	prog->edictprivate_size = sizeof(edict_engineprivate_t);
+	prog->edictprivate = Mem_Alloc(prog->progs_mempool, info->space * sizeof(edict_engineprivate_t));
+	prog->edictsfields.fp = Mem_Alloc(prog->progs_mempool, info->space * info->fieldsize * sizeof(prvm_vec_t));
+	saved_places(prog);
+	memset(&prog->fieldoffsets, 0xff, sizeof(prog->fieldoffsets));
+	memset(&prog->globaloffsets, 0xff, sizeof(prog->globaloffsets));
+	prog->fieldoffsets.classname = info->classname;
+	prog->fieldoffsets.message = 0;
+	prog->globaloffsets.killed_monsters = 8;
+	prog->globaloffsets.total_monsters = 9;
+	prog->globaloffsets.self = 28;
+	prog->globaloffsets.time = 29;
+	prog->globaloffsets.require_spawnfunc_prefix = info->prefix;
+	prog->funcoffsets.GameCommand = info->known[0];
+	prog->funcoffsets.SV_OnEntityNoSpawnFunction = info->known[1];
+	prog->funcoffsets.SV_OnEntityPostSpawnFunction = info->known[2];
+	prog->funcoffsets.SV_OnEntityPreSpawnFunction = info->known[3];
+	prog->depth = info->depth;
+	for (i = 0;i < 4;i++)
+	{
+		prog->stack[i].f = info->functions + 1 + i;
+		prog->stack[i].s = 10 + i;
+	}
+	prog->xfunction = info->functions + 1;
+	prog->xstatement = 9;
+	prog->leaktest_active = info->leaks;
+	prog->loadintoworld = info->world;
+	prog->begin_increase_edicts = entitygame_grow;
+	prog->end_increase_edicts = entitygame_grow;
+	prog->init_edict = entitygame_prepare;
+	prog->free_edict = entitygame_free;
+	prog->count_edicts = entitygame_count;
+	prog->load_edict = entitygame_wants;
+	prog->ExecuteProgram = entitygame_execute;
+	prog->error_cmd = Host_Error;
+	// For saved games.
+	if (!svs.clients)
+		svs.clients = calloc(1, sizeof(*svs.clients));
+	Mem_ExpandableArray_NewArray(&prog->stringbuffersarray, prog->progs_mempool, sizeof(prvm_stringbuffer_t), 64);
+	return prog;
+}
+
+size_t oracle_definition_layout(size_t *out)
+{
+#define P(field) offsetof(prvm_prog_t, field)
+	size_t layout[] =
+	{
+		P(starttime), P(fielddefs), P(globaldefs), P(numglobaldefs), P(numfielddefs), P(num_edicts), P(limit_edicts),
+		P(reserved_edicts), P(loadintoworld), P(leaktest_active), P(init_edict), P(free_edict), P(count_edicts), P(load_edict),
+		P(funcoffsets.GameCommand), P(funcoffsets.SV_OnEntityNoSpawnFunction),
+		P(funcoffsets.SV_OnEntityPostSpawnFunction), P(funcoffsets.SV_OnEntityPreSpawnFunction),
+		P(globaloffsets.require_spawnfunc_prefix), P(globaloffsets.self), P(globaloffsets.time),
+		P(fieldoffsets.classname), sizeof(mdef_t), offsetof(mdef_t, ofs), offsetof(mdef_t, s_name),
+		sizeof(prvm_edict_t), offsetof(prvm_edict_t, freetime), offsetof(prvm_edict_t, priv), offsetof(prvm_edict_t, fields),
+		offsetof(edict_engineprivate_t, allocation_origin),
+	};
+#undef P
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For benchmarks, whose functions do nothing.
+void oracle_quiet_entities(void)
+{
+	entitygame.quiet = quiet_links = true;
+}
+
+void oracle_entity_settings(double realtime, double time, int developers, int parsing, qbool dump, float startup, qbool never, const char *noescapes)
+{
+	host.realtime = realtime;
+	sv.time = time;
+	developer.integer = developers;
+	developer_entityparsing.integer = parsing;
+	prvm_breakpointdump.integer = c_prvm_breakpointdump.integer = dump;
+	prvm_reuseedicts_startuptime.value = c_prvm_reuseedicts_startuptime.value = startup;
+	prvm_reuseedicts_neverinsameframe.integer = c_prvm_reuseedicts_neverinsameframe.integer = never;
+	sv_entfields_noescapes.string = c_sv_entfields_noescapes.string = noescapes;
+}
+
+// Saves a program from the list of the original as if it were in the usual one.
+void c_SV_Savegame_to(prvm_prog_t *prog, const char *name);
+void oracle_save_program(prvm_prog_t *prog, const char *name)
+{
+	prvm_prog_t *usual = prvm_prog_list + (prog - c_prvm_prog_list);
+	prvm_prog_t *other = malloc(sizeof(*other));
+
+	*other = *usual;
+	*usual = *prog;
+	c_SV_Savegame_to(usual, name);
+	*prog = *usual;
+	*usual = *other;
+	free(other);
+}
+
+// A command. Without words, there is only one setting afterwards.
+cmd_state_t *oracle_entity_command(int argc, const char *const *argv, const char *args)
+{
+	cmd_state_t *command = oracle_setting_command(&entitygame.settings, CF_SERVER, argc, argv);
+
+	command->args = args;
+	if (!argc)
+	{
+		memset(&entitygame.settings, 0, sizeof(entitygame.settings));
+		Cvar_Get(&entitygame.settings, "fixed", "5", CF_SERVER | CF_READONLY, NULL);
+	}
+	return command;
+}
+
+// Prints everything about the entities and variables.
+void oracle_print_entities(const prvm_prog_t *prog)
+{
+	const cvar_t *var;
+	int i, k;
+
+	Con_Printf("%i of %i, depth %i, %s%s\n", prog->num_edicts, prog->max_edicts, prog->depth, prog->statestring ? "state" : "", prog->loadintoworld ? " world" : "");
+	Con_Printf("break %i %i, global %i %i %08x %08x %08x", prog->break_statement, prog->break_stack_index, prog->watch_global, prog->watch_global_type,
+		prog->watch_global_value.ivector[0], prog->watch_global_value.ivector[1], prog->watch_global_value.ivector[2]);
+	Con_Printf(", field %i %i %i %08x %08x %08x\n", prog->watch_edict, prog->watch_field, prog->watch_field_type,
+		prog->watch_edictfield_value.ivector[0], prog->watch_edictfield_value.ivector[1], prog->watch_edictfield_value.ivector[2]);
+	print_bits("globals", prog->globals.fp, prog->numglobals);
+	for (i = 0;i < prog->max_edicts;i++)
+	{
+		const prvm_edict_t *ed = prog->edicts + i;
+		const char *origin = ed->priv.required->allocation_origin;
+
+		for (k = 0;k < prog->entityfields && !ed->fields.ip[k];k++)
+			;
+		if (k == prog->entityfields && !ed->free && !ed->freetime && !origin)
+			continue;
+		Con_Printf("entity %i%s %a \"%s\"", i, ed->free ? " free" : "", ed->freetime, origin ? origin : "none");
+		print_bits("", ed->fields.fp, prog->entityfields);
+	}
+	for (i = 0;i < prog->numknownstrings;i++)
+		Con_Printf("text %i \"%s\"\n", i, prog->knownstrings[i] ? prog->knownstrings[i] : "none");
+	for (var = entitygame.settings.vars;var;var = var->next)
+		Con_Printf("setting %s %x \"%s\"\n", var->name, var->flags, var->string);
 }
