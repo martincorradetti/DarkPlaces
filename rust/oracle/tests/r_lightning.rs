@@ -101,6 +101,9 @@ unsafe fn run(version: usize, seed: u32, actions: &[Action]) -> String {
                         c_CL_Beam_AddPolygons
                     };
                     add(beam.as_ptr().cast());
+                    // The next beam gets its own surface, even with the same material.
+                    add(beam.as_ptr().cast());
+                    oracle_print_beams();
                 }
             }
         }
@@ -217,11 +220,14 @@ fn beams_match() {
         ("keep image 2\nkeep image 1", 1_000),
         (" nan", 10_000),
         (" inf", 100),
-        (" -0x0p+0 0x0p+0 0x0p+0 0x0p+0", 500), // the start of the texture at time 0
+        ("texture -0x0p+0 0x0p+0", 500), // the start of the texture at time 0
     ] {
         let count = seen.iter().filter(|text| text.contains(what)).count();
         assert!(count >= at_least, "{what}: {count}");
     }
-    let vertices: usize = seen.iter().map(|text| text.matches("vertex").count()).sum();
+    let vertices: usize = seen
+        .iter()
+        .map(|text| text.matches("position").count())
+        .sum();
     assert!(vertices > 1_000_000, "{vertices}");
 }

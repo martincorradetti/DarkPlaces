@@ -95,6 +95,7 @@ pub struct Surface {
     pub lightmap: *const c_void,
     pub effect: *const c_void,
     pub collision: [c_int; 3],
+    /// Whether it is in the order in which a dynamic mesh is drawn.
     pub included: bool,
 }
 
@@ -109,16 +110,21 @@ pub struct Mesh {
     /// The directions of the texture's axes.
     pub tangents: [*const Vec3<f32>; 2],
     pub normals: *const Vec3<f32>,
-    attributes: [*const f32; 3],
-    skeletal: [*const u8; 2],
+    pub texcoords: *const [f32; 2],
+    pub light_texcoords: *const [f32; 2],
+    pub colors: *const [f32; 4],
+    /// Four bones for each vertex, and how much each counts.
+    pub skeletal: [*const [u8; 4]; 2],
     lightmap_offsets: *const c_int,
-    element_buffer: Buffer,
-    short_elements: *const u16,
-    short_element_buffer: Buffer,
-    buffers: [Buffer; 8],
+    pub element_buffer: Buffer,
+    /// The same with 16 bits.
+    pub short_elements: *const [u16; 3],
+    pub short_element_buffer: Buffer,
+    /// For all of a vertex in this order, except for the second part of `skeletal`.
+    pub buffers: [Buffer; 8],
     // Not a `Buffer`, because C puts the next number right behind it.
-    last_buffer: *const c_void,
-    last_offset: c_int,
+    pub last_buffer: *const c_void,
+    pub last_offset: c_int,
     morph_frames: c_int,
     morphs: [*const c_void; 4],
     morph_scale: [Vec3<f32>; 2],
@@ -130,17 +136,20 @@ pub struct Mesh {
     pub blends: *const u16,
     /// Whether the vertices move.
     pub animated: bool,
-    hash_size: c_int,
-    hash: *const c_int,
-    max_vertices: c_int,
-    max_triangles: c_int,
+    /// Only for dynamic meshes: where vertices are, see [`dp_model::dynamic`], and how many
+    /// vertices and triangles there is room for.
+    pub table_size: c_int,
+    pub table: *const c_int,
+    pub max_vertices: c_int,
+    pub max_triangles: c_int,
 }
 
 #[repr(C)]
 #[derive(Debug)]
-struct Buffer {
-    buffer: *const c_void,
-    offset: c_int,
+pub struct Buffer {
+    /// `r_meshbuffer_t`
+    pub buffer: *const c_void,
+    pub offset: c_int,
 }
 
 /// How long an array is, and where.
@@ -361,7 +370,8 @@ pub type RoundUpBox = unsafe extern "C" fn(
 #[repr(C)]
 #[derive(Debug)]
 pub struct Texture {
-    name: [c_char; 64],
+    /// Ends with a zero.
+    pub name: [u8; 64],
     size: [c_uint; 2],
     /// `MATERIALFLAG_` bits.
     pub base_material: c_int,
@@ -397,7 +407,8 @@ pub struct Texture {
     light_directions: [[f32; 3]; 2],
     pub specular_light: [f32; 3],
     colors: [[f32; 3]; 7],
-    custom_blend: [c_int; 2],
+    /// How it is blended, if the material says so.
+    pub custom_blend: [c_int; 2],
     pub surface_flags: c_int,
     pub contents: c_int,
     quake2: [c_int; 3],
@@ -413,7 +424,8 @@ pub struct Texture {
     pub specular_scale: f32,
     pub specular_power_scale: f32,
     ambient: f32,
-    hints: [c_int; 3],
+    /// How a dynamic mesh asked for it: `DRAWFLAG_`, `TEXF_` and `MATERIALFLAG_` bits.
+    pub hints: [c_int; 3],
 }
 
 /// The start of `skinframe_t`, the images for a material.
@@ -478,8 +490,9 @@ pub struct Model {
     pub radius_squared: f32,
     skin_scenes: *const c_void,
     pub scenes: *const Scene,
-    submodel_surfaces: [c_int; 2],
-    sorted_surfaces: *const c_int,
+    /// Which of the sorted surfaces belong to it.
+    pub submodel_surfaces: [c_int; 2],
+    pub sorted_surfaces: *const c_int,
     first_brush: c_int,
     brush_count: c_int,
     pub collision_tree: Bih,
@@ -495,20 +508,21 @@ pub struct Model {
     pub poses: *const [i16; 7],
     pub base_pose_inverse: *const [[f32; 4]; 3],
     pub texture_count: c_int,
-    max_textures: c_int,
+    pub max_textures: c_int,
     pub textures_per_skin: c_int,
     pub texture_list: *const Texture,
     wants_normals: bool,
     wants_tangents: bool,
     pub surface_count: c_int,
-    max_surfaces: c_int,
+    pub max_surfaces: c_int,
     pub surfaces: *const Surface,
     lightmap_info: *const c_void,
     pub mesh: Mesh,
     pub data_type: *const c_char,
     // All functions can be null.
     animate_function: *const c_void,
-    draw_background_functions: [*const c_void; 2],
+    /// Draws the sky, and what water reflects.
+    pub draw_background: [Option<Draw>; 2],
     /// Draws the model.
     pub draw: Option<Draw>,
     /// Draws only how far away it is.

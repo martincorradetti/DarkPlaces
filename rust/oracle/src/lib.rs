@@ -2249,6 +2249,76 @@ pub mod r_lightning {
             end: *const Vec3,
             found: bool,
         );
+        /// Prints the polygons of the beams since then.
+        pub fn oracle_print_beams();
+    }
+}
+
+/// The functions for dynamic meshes in `model_shared.c`.
+pub mod model_shared_mesh {
+    use super::*;
+    use dp_ffi::model::{Model, Surface, Texture};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_Mesh_Reset(model: *mut Model);
+        pub fn c_Mod_Mesh_GetTexture(
+            model: *mut Model,
+            name: *const c_char,
+            draw_flags: c_int,
+            texture_flags: c_int,
+            material_flags: c_int,
+        ) -> *mut Texture;
+        pub fn c_Mod_Mesh_AddSurface(
+            model: *mut Model,
+            texture: *mut Texture,
+            batch: bool,
+        ) -> *mut Surface;
+        pub fn c_Mod_Mesh_IndexForVertex(
+            model: *mut Model,
+            surface: *mut Surface,
+            x: f32,
+            y: f32,
+            z: f32,
+            nx: f32,
+            ny: f32,
+            nz: f32,
+            s: f32,
+            t: f32,
+            u: f32,
+            v: f32,
+            r: f32,
+            g: f32,
+            b: f32,
+            a: f32,
+        ) -> c_int;
+        pub fn c_Mod_Mesh_AddTriangle(
+            model: *mut Model,
+            surface: *mut Surface,
+            a: c_int,
+            b: c_int,
+            c: c_int,
+        );
+        pub fn c_Mod_Mesh_Validate(model: *mut Model);
+        pub fn c_Mod_Mesh_Finalize(model: *mut Model);
+
+        /// A model without anything in it, and the end of one.
+        pub fn oracle_new_mesh() -> *mut Model;
+        pub fn oracle_free_mesh(model: *mut Model);
+        /// Whether to look for mistakes, whether the screen is drawn, and whether files for
+        /// materials are found.
+        pub fn oracle_set_mesh(paranoid: bool, stage: c_int, found: bool);
+        /// How often this thread allocated memory.
+        pub fn oracle_mesh_blocks() -> c_int;
+        /// Prints all that these functions change, and the buffers of a mesh.
+        pub fn oracle_print_mesh(model: *const Model, others: *const Texture);
+        pub fn oracle_print_mesh_buffers(model: *const Model);
+        /// Puts data for bones into a model.
+        pub fn oracle_set_mesh_bones(model: *mut Model, bones: *mut u8, weights: *mut u8);
+        /// Replaces a number in a triangle.
+        pub fn oracle_break_mesh(model: *mut Model, element: c_int, vertex: c_int);
+        /// Four materials that no model has in its list.
+        pub fn oracle_mesh_textures() -> *mut Texture;
+        pub fn oracle_mesh_layout(out: *mut usize) -> usize;
     }
 }
 

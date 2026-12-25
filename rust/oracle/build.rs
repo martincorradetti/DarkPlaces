@@ -993,6 +993,19 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
             "Mod_CollisionBIH_TracePoint_Mesh",
         ],
     ),
+    (
+        "model_shared.c",
+        "model_shared_mesh",
+        &[
+            "Mod_Mesh_AddSurface",
+            "Mod_Mesh_AddTriangle",
+            "Mod_Mesh_Finalize",
+            "Mod_Mesh_GetTexture",
+            "Mod_Mesh_IndexForVertex",
+            "Mod_Mesh_Reset",
+            "Mod_Mesh_Validate",
+        ],
+    ),
 ];
 
 /// The file whose functions and variables only get other names in itself. The C code of the other
@@ -1031,6 +1044,11 @@ const PARTS: &[(&str, &str, &str)] = &[
     (
         "model_shared.c",
         "texture_shaderpass_t *Mod_CreateShaderPass(",
+        "\n}\n",
+    ),
+    (
+        "model_shared.c",
+        "void Mod_BuildTextureVectorsFromNormals(",
         "\n}\n",
     ),
     ("gl_rmain.c", "void R_CalcSprite_Vertex3f(", "\n}\n"),

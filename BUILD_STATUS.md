@@ -36,19 +36,19 @@ The first two platforms are checked on every push, always from a fresh checkout 
 ## Last local verification
 
 <!-- verify.py begin -->
-Last full local run: 2026-12-25, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
+Last full local run: 2026-12-26, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, rustc 1.100.1 (20ddd0171 2026-11-25).
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 66 migrated files and parts of 2 files |
-| rust | passed | no warnings, 247 unit tests |
+| lists | passed | 66 migrated files and parts of 3 files |
+| rust | passed | no warnings, 250 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
 | link | passed | server and client, both configurations; server also with other memory systems |
-| equivalence | passed | 302 differential tests |
+| equivalence | passed | 307 differential tests |
 | runtime | passed | server identical: 1774 lines, and 5 saved games, also with other memory systems and with strict and guarded memory; client identical: 2196 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 261 benchmarks, over 10% slower: AVI, 1000 sounds +18.0%, CDAudio_Update +14.0%, CL_TracePoint, 64 +13.2%, CL_TraceBox, near, 64 +11.4%, EntityStateQW_ReadPlayerUpdate +12.7%, TraceLineTriangleMesh +11.8%, COM_InitGameType +18.4%, MSG_Write, 32 entities, Quake +13.7%, CSQC_AddRenderEdict, a frame with 8 entities C +16.3%, CL_VM_Event_Sound, without the program C +11.7%, stringlist, 500 names +47.0%, R_BufferData_Store, 500 times +31.5%, AnglesFromVectors, 256 +21.4%, Matrix4x4_ToBonePose7s, 64 +48.2%, AnimateVertices_SSE, positions +21.7%, AnimateVertices_SSE, with normals +10.8%, PRVM_GarbageCollection, 50 frames +12.7%, PRVM_SetTempString, 100 +12.2%, SVVM_ExecuteProgram, numbers +30.6%, SVVM_ExecuteProgram, vectors +14.0%, S_MixToBuffer, mono +15.3%, S_MixToBuffer, mono, 8 speakers +10.7%, S_MixToBuffer, no sounds, 16 bits +40.8%, S_MixToBuffer, no sounds, 8 speakers C +45.5%, S_MixToBuffer, no sounds, effects +13.8%, getsamplesfloat, Ogg, 1000 +19.6%, getsamplesfloat, 8 bits, 1000 +15.7%, getsamplesfloat, 16 bits, 1000 +17.7%, EntityFrame_WriteFrame +36.8%, EntityFrame4_WriteFrame and ack +11.2%, EntityFrameCSQC_WriteFrame +17.9%, SV_movestep +11.0%, SVBSP 200 queries +23.4%, u8_tolower, 31 characters +76.4%, World_EntitiesInBox, small, 64 +20.2%, Mem_Alloc and Mem_Free 8 +16.9%, Mem_Alloc and Mem_Free 64 +19.0%, Mem_Realloc 1000 to 2000 +10.2% |
+| bench | passed | 263 benchmarks, over 10% slower: AVI, 1000 sounds +16.5%, CL_TracePoint, 64 +14.5%, CL_TraceBox, far, 64 +12.3%, EntityStateQW_ReadPlayerUpdate +10.3%, COM_InitGameType +16.8%, CSQC_AddRenderEdict, a frame with 8 entities C +10.9%, CL_VM_Event_Sound, without the program C +10.5%, stringlist, 500 names +47.0%, AnglesFromVectors, 256 +20.7%, Math_atov, 256 +10.7%, Matrix4x4_ToBonePose7s, 64 +48.7%, AnimateVertices_SSE, positions +19.6%, Mod_Mesh, 500 letters +17.0%, PRVM_GarbageCollection, 50 frames +24.2%, SVVM_ExecuteProgram, numbers +46.9%, SVVM_ExecuteProgram, vectors +14.1%, S_MixToBuffer, mono +15.4%, S_MixToBuffer, stereo +10.5%, S_MixToBuffer, mono, 8 speakers +11.8%, S_MixToBuffer, no sounds, 16 bits +38.9%, S_MixToBuffer, no sounds, 8 speakers C +48.8%, S_MixToBuffer, no sounds, effects +13.9%, getsamplesfloat, Ogg, 1000 +19.9%, 1024 frames for the device +33.1%, getsamplesfloat, 8 bits, 1000 +30.0%, getsamplesfloat, 16 bits, 1000 +16.0%, EntityFrame_WriteFrame +32.7%, SV_movestep +10.5%, SVBSP 200 queries +30.5%, u8_tolower, 31 characters +78.6%, World_EntitiesInBox, small, 64 +18.9%, World_EntitiesInBox, large, 64 +37.7%, Mem_Alloc and Mem_Free 8 +19.5%, Mem_Alloc and Mem_Free 64 +18.9%, Mem_Realloc 1000 to 2000 +13.9%, Mem_FreePool 20000 blocks +10.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -110,6 +110,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `gl_rmain.c`, memory for one frame | 4 | 2 | All memory and buffers that the renderer uses for one frame, client only. If all parts of the memory start at the same place, or buffers are used 16 bytes too late, the screenshots are blank |
 | `model_brush.c`, traces | 9 | 2 | Players, objects and shots in the map of the test, on the server and the client. A box that is too small makes the test fail |
 | `model_brush.c`, places | 5 | 11 | Everything the server and the client look for in the map, and light and visibility at 100 places on the server. Lost parts of the tree or a slightly wrong light make the test fail |
+| `model_shared.c`, changing meshes | 5 | 2 | Everything that is drawn on the screen, beams and polygons of the client's program, client only. If triangles use the wrong corner, the screenshots differ |
 | `prvm_edict.c`, texts | 5 | 4 | All texts that the programs of the test use. The server's program also keeps up to 200 texts, forgets some and uses their places again. If a list loses one text when it grows, the test fails. Losing temporary texts when their buffer grows isn't noticed |
 | `prvm_edict.c`, loader | 18 | 22 | All programs of the test. On the server, one is also loaded with a translation, with the lines and columns of its statements, and while a file for translators is written. It forgets a text and entities, and the messages about them are compared. Leaving out the columns, the values of settings, the translations or a reason to keep an entity makes the test fail, and so does a wrong place of a field |
 | `prvm_edict.c`, entities | 6 | 48 | The entities of the map, also with angles, backslashes, comments, unknown keys and missing functions, and about 45 commands that print, read, change and watch entities and variables. An angle in the wrong direction makes the test fail |
@@ -184,6 +185,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `gl_rmain.c`, memory for one frame | All parts of the memory start at the same place | Yes, the client hangs in the first playback. The runtime test notices it, too |
 | `model_brush.c`, traces | A box that is too small | Yes, in one of the simulations. The runtime test notices it, too |
 | `model_brush.c`, places | Parts of the tree are left out when a box is searched | Yes, in six of nine simulations and playbacks. The runtime test notices it, too |
+| `model_shared.c`, changing meshes | Triangles use the wrong corner | No, they compare no pictures. The runtime test notices it in a screenshot |
 | `prvm_edict.c`, texts | The last character of temporary texts is missing | No, the games of the demos hardly use them |
 | `prvm_edict.c`, loader | The places of two fields are swapped | Yes, the simulations end with an error. The runtime test notices it, too |
 | `prvm_edict.c`, entities | An angle is stored in the wrong direction | Yes, in three of nine simulations and playbacks. The runtime test notices it, too |

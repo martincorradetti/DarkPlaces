@@ -2,7 +2,7 @@
 // both have this. cl_ents.c, cl_ents4.c, cl_ents5.c, cl_ents_nq.c, cl_ents_qw.c, phys.c, sv_ents.c and sv_ents_csqc.c use it,
 // cl_collision.c for what traces can hit, cl_demo.c for the state of the client, com_game.c for how the engine is built,
 // model_sprite.c for whether it is a server,
-// model_brush.c for the size of memory,
+// model_brush.c for the size of memory, model_shared.c for what is drawn now,
 // csprogs.c for what the client's program gets from the client, prvm_edict.c for the settings of a program and for commands,
 // cvar.c for the source of a command and for QuakeC programs, r_explosion.c, r_lightning.c, r_sky.c, r_sprites.c and r_stats.c for the scene, and sv_save.c
 // for what is saved.
@@ -20,6 +20,7 @@ const char *Bridge_ForcedGame(void);
 qbool Bridge_IsDedicated(void);
 size_t Bridge_MemorySize(void *data);
 unsigned int *Bridge_FrameCounter(void);
+qbool Bridge_Is2D(void);
 
 // Where the client keeps what it knows about entities. Described again in client.rs.
 typedef struct clientview_s
@@ -821,4 +822,10 @@ const char *Bridge_Arguments(cmd_state_t *cmd)
 unsigned int *Bridge_FrameCounter(void)
 {
 	return &host.framecount;
+}
+
+// Whether what is drawn now has no depth.
+qbool Bridge_Is2D(void)
+{
+	return r_refdef.draw2dstage != 0;
 }

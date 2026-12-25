@@ -137,6 +137,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
     feature = "model_brush_bsp",
+    feature = "model_shared_mesh",
     feature = "model_sprite",
     feature = "portals",
     feature = "r_lightning",
@@ -149,6 +150,8 @@ pub mod model;
 pub mod model_brush_bsp;
 #[cfg(feature = "model_brush_trace")]
 pub mod model_brush_trace;
+#[cfg(feature = "model_shared_mesh")]
+pub mod model_shared_mesh;
 #[cfg(feature = "model_sprite")]
 pub mod model_sprite;
 #[cfg(feature = "palette")]

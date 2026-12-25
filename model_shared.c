@@ -4460,6 +4460,8 @@ void Mod_Mesh_Destroy(model_t *mod)
 	Mod_UnloadModel(mod);
 }
 
+// replaced by rust/crates/dp-ffi/src/model_shared_mesh.rs
+#ifndef DP_RUST_MODEL_SHARED_MESH
 // resets the mesh model to have no geometry to render, ready for a new frame -
 // the mesh will be prepared for rendering later using Mod_Mesh_Finalize
 void Mod_Mesh_Reset(model_t *mod)
@@ -4782,3 +4784,4 @@ void Mod_Mesh_Finalize(model_t *mod)
 		Mod_BuildTextureVectorsFromNormals(0, mod->surfmesh.num_vertices, mod->surfmesh.num_triangles, mod->surfmesh.data_vertex3f, mod->surfmesh.data_texcoordtexture2f, mod->surfmesh.data_normal3f, mod->surfmesh.data_element3i, mod->surfmesh.data_svector3f, mod->surfmesh.data_tvector3f, true);
 	Mod_Mesh_UploadDynamicBuffers(mod);
 }
+#endif // DP_RUST_MODEL_SHARED_MESH

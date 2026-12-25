@@ -2539,7 +2539,7 @@ size_t oracle_sprite_layout(size_t *out)
 mempool_t *r_main_mempool = (mempool_t *)&pools[1];
 entity_t cl_meshentities[NUM_MESHENTITIES];
 static struct { qbool found; vec3_t start, end; } lightning;
-static struct { model_t model; msurface_t surface; int vertices; } scene;
+static struct { model_t model; } scene;
 
 static void print_floats(const char *what, const float *values, int count)
 {
@@ -2574,7 +2574,10 @@ void oracle_set_lightning(double time, const float *viewer, const float *start, 
 	lightning.found = found;
 	clear_temporary = true; // the dark parts of the texture
 	cl_meshentities[MESH_SCENE].render.model = &scene.model;
-	scene.vertices = 0;
+	resizes = true;
+	scene.model.num_surfaces = scene.model.surfmesh.num_vertices = scene.model.surfmesh.num_triangles = 0;
+	if (scene.model.surfmesh.data_vertexhash)
+		memset(scene.model.surfmesh.data_vertexhash, -1, scene.model.surfmesh.num_vertexhashsize * sizeof(int));
 }
 
 static void print_texture(const char *what, const texture_t *texture)
@@ -2595,6 +2598,7 @@ qbool Mod_LoadTextureFromQ3Shader(mempool_t *mempool, const char *modelname, tex
 {
 	Con_Printf("material %s for %s, %i %i, %x %x, pool %i\n", name, modelname, warnmissing, fallback, defaulttexflags, defaultmaterialflags, mempool == r_main_mempool);
 	set_texture(texture, name, &skinframes[lightning.found ? 2 : 0]);
+	texture->basematerialflags = defaultmaterialflags;
 	return lightning.found;
 }
 
@@ -2616,30 +2620,49 @@ void CL_Beam_CalculatePositions(const beam_t *b, vec3_t start, vec3_t end)
 	VectorCopy(lightning.end, end);
 }
 
+// The C version of a beam uses these, and the Rust version those from Rust.
+texture_t *c_Mod_Mesh_GetTexture(model_t *mod, const char *name, int defaultdrawflags, int defaulttexflags, int defaultmaterialflags);
+msurface_t *c_Mod_Mesh_AddSurface(model_t *mod, texture_t *tex, qbool batchwithprevioussurface);
+int c_Mod_Mesh_IndexForVertex(model_t *mod, msurface_t *surf, float x, float y, float z, float nx, float ny, float nz, float s, float t, float u, float v, float r, float g, float b, float a);
+void c_Mod_Mesh_AddTriangle(model_t *mod, msurface_t *surf, int e0, int e1, int e2);
+
 msurface_t *Mod_Mesh_AddSurface(model_t *mod, texture_t *tex, qbool batchwithprevioussurface)
 {
-	if (mod != &scene.model)
-		abort();
-	print_texture("surface", tex);
-	Con_Printf("batch %i\n", batchwithprevioussurface);
-	return &scene.surface;
+	return c_Mod_Mesh_AddSurface(mod, tex, batchwithprevioussurface);
 }
 
 int Mod_Mesh_IndexForVertex(model_t *mod, msurface_t *surf, float x, float y, float z, float nx, float ny, float nz, float s, float t, float u, float v, float r, float g, float b, float a)
 {
-	float vertex[] = {x, y, z, nx, ny, nz, s, t, u, v, r, g, b, a};
-
-	if (mod != &scene.model || surf != &scene.surface)
-		abort();
-	print_floats("vertex", vertex, 14);
-	return scene.vertices++ * 3 + 7;
+	return c_Mod_Mesh_IndexForVertex(mod, surf, x, y, z, nx, ny, nz, s, t, u, v, r, g, b, a);
 }
 
 void Mod_Mesh_AddTriangle(model_t *mod, msurface_t *surf, int e0, int e1, int e2)
 {
-	if (mod != &scene.model || surf != &scene.surface)
-		abort();
-	Con_Printf("triangle %i %i %i\n", e0, e1, e2);
+	c_Mod_Mesh_AddTriangle(mod, surf, e0, e1, e2);
+}
+
+// Prints the polygons of the beams since the scene was set.
+void oracle_print_beams(void)
+{
+	const surfmesh_t *mesh = &scene.model.surfmesh;
+	int i;
+
+	for (i = 0;i < scene.model.num_surfaces;i++)
+	{
+		const msurface_t *surface = scene.model.data_surfaces + i;
+		print_texture("surface", surface->texture);
+		Con_Printf("%i vertices, %i triangles\n", surface->num_vertices, surface->num_triangles);
+	}
+	for (i = 0;i < mesh->num_vertices;i++)
+	{
+		print_floats("position", mesh->data_vertex3f + i * 3, 3);
+		print_floats("normal", mesh->data_normal3f + i * 3, 3);
+		print_floats("texture", mesh->data_texcoordtexture2f + i * 2, 2);
+		print_floats("light", mesh->data_texcoordlightmap2f + i * 2, 2);
+		print_floats("color", mesh->data_lightmapcolor4f + i * 4, 4);
+	}
+	for (i = 0;i < mesh->num_triangles;i++)
+		Con_Printf("triangle %i %i %i\n", mesh->data_element3i[i * 3], mesh->data_element3i[i * 3 + 1], mesh->data_element3i[i * 3 + 2]);
 }
 
 // For r_explosion.c: a world of a few walls, and a renderer that prints what it draws.
@@ -7781,4 +7804,182 @@ void R_Mesh_DestroyMeshBuffer(r_meshbuffer_t *buffer)
 		Con_Printf("free a buffer of %i bytes\n", (int)buffer->size);
 	free(buffer->devicebuffer);
 	free(buffer);
+}
+
+// For model_shared_mesh.rs
+
+cvar_t gl_paranoid;
+
+void c_R_BufferData_NewFrame(void);
+r_meshbuffer_t *c_R_BufferData_Store(size_t datasize, const void *data, r_bufferdata_type_t type, int *returnbufferoffset);
+
+// The C version uses the C version of this, too.
+r_meshbuffer_t *R_BufferData_Store(size_t datasize, const void *data, r_bufferdata_type_t type, int *returnbufferoffset)
+{
+	return c_R_BufferData_Store(datasize, data, type, returnbufferoffset);
+}
+
+void R_Mod_DrawSky(entity_render_t *ent)
+{
+}
+
+void R_Mod_DrawAddWaterPlanes(entity_render_t *ent)
+{
+}
+
+// A model for a dynamic mesh without anything in it.
+model_t *oracle_new_mesh(void)
+{
+	model_t *model = (model_t *)calloc(1, sizeof(*model));
+
+	if (!model)
+		abort();
+	resizes = true;
+	dp_strlcpy(model->name, "MESH", sizeof(model->name));
+	model->mempool = r_main_mempool;
+	return model;
+}
+
+void oracle_free_mesh(model_t *model)
+{
+	surfmesh_t *mesh = &model->surfmesh;
+	void *memory[] =
+	{
+		model->data_textures, model->data_surfaces, model->modelsurfaces_sorted, mesh->data_vertex3f, mesh->data_svector3f,
+		mesh->data_tvector3f, mesh->data_normal3f, mesh->data_texcoordtexture2f, mesh->data_texcoordlightmap2f,
+		mesh->data_lightmapcolor4f, mesh->data_vertexhash, mesh->data_element3s, mesh->data_element3i,
+	};
+	size_t i;
+
+	for (i = 0;i < sizeof(memory) / sizeof(memory[0]);i++)
+		_Mem_Free(memory[i], __FILE__, __LINE__);
+	free(model);
+}
+
+// Whether to look for mistakes, whether the screen is drawn, and whether materials are found.
+void oracle_set_mesh(qbool paranoid, int draw2dstage, qbool found)
+{
+	gl_paranoid.integer = paranoid;
+	r_refdef.draw2dstage = draw2dstage;
+	lightning.found = found;
+}
+
+// How much memory this thread got so far, and how much is still there.
+int oracle_mesh_blocks(void)
+{
+	return block;
+}
+
+static void print_array(const char *what, const void *data, size_t size)
+{
+	Con_Printf("%s: %i bytes, %04x\n", what, (int)size, data ? CRC_Block((const unsigned char *)data, size) : 0x10000);
+}
+
+static void print_buffer(const char *what, const r_meshbuffer_t *buffer, int offset, size_t size)
+{
+	Con_Printf("buffer at %i for ", offset);
+	print_array(what, buffer ? (const unsigned char *)buffer->devicebuffer + offset : NULL, size);
+}
+
+// Prints all of a model that the functions for dynamic meshes change. Another texture is one that
+// the model doesn't have in its list.
+void oracle_print_mesh(const model_t *model, const texture_t *others)
+{
+	const surfmesh_t *mesh = &model->surfmesh;
+	size_t vertices = mesh->num_vertices, triangles = mesh->num_triangles;
+	int i;
+
+	Con_Printf("%i of %i textures, %i of %i surfaces\n", model->num_textures, model->max_textures, model->num_surfaces, model->max_surfaces);
+	Con_Printf("%i of %i vertices, %i of %i triangles\n", mesh->num_vertices, mesh->max_vertices, mesh->num_triangles, mesh->max_triangles);
+	Con_Printf("sky %i, water %i\n", model->DrawSky == R_Mod_DrawSky, model->DrawAddWaterPlanes == R_Mod_DrawAddWaterPlanes);
+	Con_Printf("no sky %i, no water %i\n", model->DrawSky == NULL, model->DrawAddWaterPlanes == NULL);
+	for (i = 0;i < model->num_textures;i++)
+	{
+		const texture_t *texture = model->data_textures + i;
+		print_texture("texture", texture);
+		Con_Printf("%x %x, %x %x, %i %x %x\n", texture->basematerialflags, texture->currentmaterialflags, texture->customblendfunc[0], texture->customblendfunc[1], texture->mesh_drawflag, texture->mesh_defaulttexflags, texture->mesh_defaultmaterialflags);
+	}
+	for (i = 0;i < model->num_surfaces;i++)
+	{
+		const msurface_t *surface = model->data_surfaces + i;
+		qbool other = surface->texture >= others && surface->texture < others + 4;
+		Con_Printf("surface %i: %i from %i, %i from %i, texture %i of %i, %i, sorted %i\n", i, surface->num_vertices, surface->num_firstvertex, surface->num_triangles, surface->num_firsttriangle, (int)(surface->texture - (other ? others : model->data_textures)), other, surface->included, model->modelsurfaces_sorted[i]);
+		print_floats("box", surface->mins, 6);
+	}
+	Con_Printf("%i to %i\n", model->submodelsurfaces_start, model->submodelsurfaces_end);
+	print_floats("size", model->normalmins, 18);
+	print_floats("radius", &model->radius, 2);
+	print_array("positions", mesh->data_vertex3f, vertices * sizeof(float[3]));
+	print_array("s", mesh->data_svector3f, vertices * sizeof(float[3]));
+	print_array("t", mesh->data_tvector3f, vertices * sizeof(float[3]));
+	print_array("normals", mesh->data_normal3f, vertices * sizeof(float[3]));
+	print_array("texcoords", mesh->data_texcoordtexture2f, vertices * sizeof(float[2]));
+	print_array("lightmap", mesh->data_texcoordlightmap2f, vertices * sizeof(float[2]));
+	print_array("colors", mesh->data_lightmapcolor4f, vertices * sizeof(float[4]));
+	print_array("elements", mesh->data_element3i, triangles * sizeof(int[3]));
+	print_array("short elements", mesh->data_element3s, triangles * sizeof(short[3]));
+	print_array("table", mesh->data_vertexhash, mesh->num_vertexhashsize * sizeof(int));
+}
+
+// Prints the buffers for a model.
+void oracle_print_mesh_buffers(const model_t *model)
+{
+	const surfmesh_t *mesh = &model->surfmesh;
+	size_t vertices = mesh->num_vertices, triangles = mesh->num_triangles;
+
+	print_buffer("short elements", mesh->data_element3s_indexbuffer, mesh->data_element3s_bufferoffset, triangles * sizeof(short[3]));
+	print_buffer("elements", mesh->data_element3i_indexbuffer, mesh->data_element3i_bufferoffset, triangles * sizeof(int[3]));
+	print_buffer("positions", mesh->data_vertex3f_vertexbuffer, mesh->data_vertex3f_bufferoffset, vertices * sizeof(float[3]));
+	print_buffer("s", mesh->data_svector3f_vertexbuffer, mesh->data_svector3f_bufferoffset, vertices * sizeof(float[3]));
+	print_buffer("t", mesh->data_tvector3f_vertexbuffer, mesh->data_tvector3f_bufferoffset, vertices * sizeof(float[3]));
+	print_buffer("normals", mesh->data_normal3f_vertexbuffer, mesh->data_normal3f_bufferoffset, vertices * sizeof(float[3]));
+	print_buffer("texcoords", mesh->data_texcoordtexture2f_vertexbuffer, mesh->data_texcoordtexture2f_bufferoffset, vertices * sizeof(float[2]));
+	print_buffer("lightmap", mesh->data_texcoordlightmap2f_vertexbuffer, mesh->data_texcoordlightmap2f_bufferoffset, vertices * sizeof(float[2]));
+	print_buffer("colors", mesh->data_lightmapcolor4f_vertexbuffer, mesh->data_lightmapcolor4f_bufferoffset, vertices * sizeof(float[4]));
+	print_buffer("bones", mesh->data_skeletalindex4ub_vertexbuffer, mesh->data_skeletalindex4ub_bufferoffset, vertices * 4);
+	print_buffer("weights", mesh->data_skeletalweight4ub_vertexbuffer, mesh->data_skeletalweight4ub_bufferoffset, vertices * 4);
+}
+
+// Puts data for bones into a model, or takes it away.
+void oracle_set_mesh_bones(model_t *model, unsigned char *bones, unsigned char *weights)
+{
+	model->surfmesh.data_skeletalindex4ub = bones;
+	model->surfmesh.data_skeletalweight4ub = weights;
+}
+
+// Replaces a number in a triangle.
+void oracle_break_mesh(model_t *model, int element, int vertex)
+{
+	model->surfmesh.data_element3i[element] = vertex;
+}
+
+// Materials for surfaces that no model has in its list.
+texture_t *oracle_mesh_textures(void)
+{
+	static texture_t textures[4];
+	static const int flags[4] = {0, MATERIALFLAG_SKY | MATERIALFLAG_CAMERA, MATERIALFLAG_REFLECTION, MATERIALFLAG_WATERSHADER | MATERIALFLAG_CAMERA | MATERIALFLAG_REFRACTION};
+	int i;
+
+	for (i = 0;i < 4;i++)
+		textures[i].basematerialflags = flags[i];
+	return textures;
+}
+
+size_t oracle_mesh_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(texture_t), sizeof(msurface_t), offsetof(msurface_t, included), offsetof(texture_t, customblendfunc),
+		offsetof(texture_t, mesh_drawflag), offsetof(texture_t, mesh_defaulttexflags), offsetof(texture_t, mesh_defaultmaterialflags),
+		offsetof(model_t, submodelsurfaces_start), offsetof(model_t, modelsurfaces_sorted), offsetof(model_t, max_textures),
+		offsetof(model_t, max_surfaces), offsetof(model_t, DrawSky), offsetof(model_t, DrawAddWaterPlanes),
+		offsetof(model_t, surfmesh), offsetof(surfmesh_t, data_texcoordtexture2f), offsetof(surfmesh_t, data_lightmapcolor4f),
+		offsetof(surfmesh_t, data_element3i_indexbuffer), offsetof(surfmesh_t, data_element3s), offsetof(surfmesh_t, data_vertex3f_vertexbuffer),
+		offsetof(surfmesh_t, data_skeletalweight4ub_bufferoffset), offsetof(surfmesh_t, num_vertexhashsize),
+		offsetof(surfmesh_t, data_vertexhash), offsetof(surfmesh_t, max_vertices), offsetof(surfmesh_t, max_triangles),
+		MATERIALFLAG_SKY, MATERIALFLAG_WATERSHADER | MATERIALFLAG_REFRACTION | MATERIALFLAG_REFLECTION | MATERIALFLAG_CAMERA,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
 }
