@@ -9,7 +9,8 @@ Checks:
     lists        makefile, BSDmakefile, dp-ffi and oracle name the same C files
     rust         formatting, lints and unit tests of the Rust crates
     compile      every C file and the Rust library, for both values of DP_RUST
-    link         server and client, for both; Rust exports what the C file did
+    link         server and client, for both; Rust exports what the C file did; the server
+                 also with the memory system of the other (DP_ALLOC)
     equivalence  Rust against the original C functions, called side by side
     runtime      both servers and both clients run a generated map (rust/smoke)
     demos        the same demos, frame by frame, in both servers and both clients
@@ -40,6 +41,8 @@ RUST = ROOT / "rust"
 OUT = ROOT / "build-obj" / "verify"
 STATUS = ROOT / "BUILD_STATUS.md"
 CONFIGS = ("disabled", "enabled")
+# The memory system of one with everything else of the other: DP_RUST and DP_ALLOC.
+MIXED = {"disabled-rust": ("disabled", "rust"), "enabled-c": ("enabled", "c")}
 SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
 TARGETS = ("sv-release", "sdl-release")
 # Exported by the C file, deliberately absent from Rust, and used by nothing.
@@ -71,6 +74,7 @@ NOT_REPLACED = {
     "r_stats": {"r_speeds_longestitem", "r_speeds_timestring", "r_stat_name", "r_timereport_current",
                 "r_timereport_start", "r_timereport_temp", "speedstringcount"},
     "utf8lib": {"u8_mbstowcs", "u8_wcstombs", "utf8_lengths", "utf8_range"},
+    "zone": {"mem_mutex", "sentinel_seed"},
     "world": {"World_ClearLink", "World_InsertLinkBefore", "World_RemoveLink"},
     "sv_ents": {"EntityFrame_AddFrame_Server", "EntityFrame_WriteFrame", "EntityState_DeltaBits",
                 "EntityState_WriteExtendBits", "EntityState_WriteFields"},
@@ -101,8 +105,8 @@ def run(*command, cwd=ROOT, env=None):
     return done.stdout
 
 
-def make(config, *arguments, cwd=ROOT):
-    return run("make", f"-j{os.cpu_count()}", *TARGETS, f"DP_RUST={config}", "STRIP=:",
+def make(config, *arguments, cwd=ROOT, targets=TARGETS):
+    return run("make", f"-j{os.cpu_count()}", *targets, f"DP_RUST={config}", "STRIP=:",
                f"CC={os.environ.get('CC', 'cc')} -Werror", *arguments, cwd=cwd)
 
 
@@ -179,6 +183,12 @@ def check_compile():
 
 def check_link():
     whole = {}
+    for name, (config, memory) in MIXED.items():
+        make(config, f"DP_ALLOC={memory}", targets=TARGETS[:1])
+        if (b"zone.rs" in (ROOT / SERVER).read_bytes()) != (memory == "rust"):
+            raise Failed(f"{SERVER}, DP_RUST={config} DP_ALLOC={memory}: the wrong memory system")
+        (OUT / name).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / SERVER, OUT / name / SERVER)
     for config in CONFIGS:
         out = make(config)
         if config == "disabled":
@@ -205,7 +215,7 @@ def check_link():
     for name, before in whole.items():
         if missing := before - symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported:
             raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but not without the parts that are replaced")
-    return "server and client, both configurations"
+    return "server and client, both configurations; server also with the other memory system"
 
 
 def symbols(path):
@@ -220,7 +230,8 @@ def check_equivalence():
 
 def check_runtime():
     binaries = {executable: [OUT / config / executable for config in CONFIGS] for executable in (SERVER, CLIENT)}
-    if not all(path.exists() for paths in binaries.values() for path in paths):
+    mixed = [OUT / name / SERVER for name in MIXED]
+    if not all(path.exists() for paths in (*binaries.values(), mixed) for path in paths):
         raise NotRun("run the link check first")
     if not (shutil.which("fteqcc") or shutil.which("fteqcc64")):
         raise NotRun("needs fteqcc")
@@ -231,10 +242,11 @@ def check_runtime():
         data = Path(tmp) / "data"
         run(*smoke, "--write-data", data)
         smoke += ["--data", data]
-        server = pool.submit(run, *smoke, *binaries[SERVER])
+        # One after the other, because all servers use the same ports.
+        server = pool.submit(lambda: [run(*smoke, *paths) for paths in (binaries[SERVER], mixed)][0])
         client = display and pool.submit(run, display, "-a", "-s", "-screen 0 1024x768x24", *smoke, "--client",
                                          "--screenshots", OUT / "screenshots", *binaries[CLIENT])
-    server = server.result().splitlines()[-1]
+    server = server.result().splitlines()[-1] + ", also with the other memory system"
     if not client:
         raise NotRun(f"server {server}, but the client needs xvfb-run")
     client = client.result().splitlines()[-1]

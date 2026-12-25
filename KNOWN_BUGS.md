@@ -136,6 +136,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [191](#191) | Unknown functions in saved games | `prvm_edict.c` | A space is missing | Compared with C | Same as C |
 | [192](#192) | Breakpoints for wrong entities | `prvm_edict.c` | Programs can't be loaded anymore | By reading | Same as C |
 | [193](#193) | Loading entities | `prvm_edict.c` | A setting stays after an error | By reading | Same as C |
+| [196](#196) | Too little memory on Windows | `zone.c` | Waits for minutes instead of half a second | By reading | Same as C |
+| [197](#197) | `memlist` and `memstats` | `zone.c` | The "actual" size only grows | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -1276,6 +1278,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `prvm_edict.c`, `PRVM_ED_LoadFromFile`. It sets `prvm_reuseedicts_always_allow` for the time of loading, and an error in between leaves it set until the next level is loaded.
 - **Reproduce:** an error of the program while a map is loaded. It is harmless, because that also ends the game.
 - **Solution:** set it back when a program is reset.
+- **In Rust:** the same as in C.
+
+## 196
+
+**The engine waits for minutes before it says that there is no memory**
+
+- **Location:** `zone.c`, `attempt_malloc`, only on Windows. It tries again 500 times and wants to wait for a millisecond in between, but `Sys_Sleep` takes seconds now and gets 1000, which it shortens to about one.
+- **Reproduce:** on Windows, load something that needs more memory than there is. It takes up to 8 minutes until the error comes.
+- **Solution:** `Sys_Sleep(0.001)`.
+- **In Rust:** the same as in C, but other threads can use the memory meanwhile.
+
+## 197
+
+**The size of all memory only grows**
+
+- **Location:** `zone.c`, `_Mem_FreeBlock`. `_Mem_Alloc` adds the space for alignment to `realsize` of the pool, and freeing a block doesn't subtract it.
+- **Reproduce:** `memlist` or `memstats` during a long game. The "actual" and "total allocated size" grow by 16 bytes with each block that was freed, even if all memory is given back.
+- **Solution:** subtract the alignment, too.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

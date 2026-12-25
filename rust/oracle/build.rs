@@ -905,6 +905,42 @@ const FILES: &[(&str, &[&str])] = &[
             "World_LinkEdict",
         ],
     ),
+    (
+        "zone.c",
+        &[
+            "Mem_ExpandableArray_AllocRecord",
+            "Mem_ExpandableArray_FreeArray",
+            "Mem_ExpandableArray_FreeRecord",
+            "Mem_ExpandableArray_IndexRange",
+            "Mem_ExpandableArray_NewArray",
+            "Mem_ExpandableArray_RecordAtIndex",
+            "Mem_IsAllocated",
+            "Mem_PrintList",
+            "Mem_PrintStats",
+            "Mem_TotalAllocated",
+            "Memory_Init",
+            "Memory_Init_Commands",
+            "Memory_Shutdown",
+            "_Mem_Alloc",
+            "_Mem_AllocPool",
+            "_Mem_CheckSentinels",
+            "_Mem_CheckSentinelsGlobal",
+            "_Mem_EmptyPool",
+            "_Mem_Free",
+            "_Mem_FreePool",
+            "_Mem_strdup",
+            "developer_memory",
+            "developer_memorydebug",
+            "developer_memoryreportlargerthanmb",
+            "mem_bigendian",
+            "mem_mutex",
+            "sentinel_seed",
+            "sys_memsize_physical",
+            "sys_memsize_virtual",
+            "tempmempool",
+            "zonemempool",
+        ],
+    ),
 ];
 
 /// The parts of C files that are migrated, with the symbols they export. Each is between an
@@ -948,7 +984,7 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
 /// files uses the Rust version, so that both versions of them give programs their texts in the same
 /// way, and have the same programs and settings. Of some functions, `engine.c` has its own versions
 /// for the tests of other files; in the oracle, the Rust versions of these aren't exported.
-const USED_BY_ALL: &str = "prvm_edict.c";
+const USED_BY_ALL: [&str; 2] = ["prvm_edict.c", "zone.c"];
 /// `sv_save.c` compares the program with those in the list that all files use.
 const SAVE: &str = "#undef SV_Savegame_to\n#define SV_Savegame_to oracle_save_program\n";
 
@@ -1170,7 +1206,7 @@ fn main() {
             let path = Path::new(&out).join(file);
             std::fs::write(&path, [option, &text].concat()).unwrap();
             build.file(path);
-        } else if *file == USED_BY_ALL {
+        } else if USED_BY_ALL.contains(file) {
             let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
             let names = symbols
                 .iter()

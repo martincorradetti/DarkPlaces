@@ -75,6 +75,7 @@ mod thread_sdl;
 mod utf8lib;
 mod wad;
 mod world;
+mod zone;
 
 const SAMPLES: usize = 200;
 const SAMPLE_TIME: Duration = Duration::from_micros(500);
@@ -184,4 +185,5 @@ fn main() {
     utf8lib::run(&bench);
     wad::run(&bench);
     world::run(&bench);
+    zone::run(&bench);
 }

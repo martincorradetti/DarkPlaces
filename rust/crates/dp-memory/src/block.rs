@@ -1,0 +1,492 @@
+//! What the pools and blocks look like in memory, and the only code that looks at it.
+//!
+//! A block from the system has space for alignment, a [`Header`], the data, and a check value:
+//!
+//! ```text
+//! base ... | Header (its last field is a check value) | data | check value (4 bytes)
+//! ```
+//!
+//! Everything about a block is reached through one pointer to all of it. References to headers
+//! and pools don't exist, not even for a moment, because others can change the links between
+//! them.
+//!
+//! # Rules for all functions here
+//!
+//! - A pointer to a header or pool comes from this module and wasn't freed since.
+//! - Whoever calls a function that uses links between blocks or pools has the lock.
+
+use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
+use core::mem::{offset_of, size_of};
+use core::ptr;
+
+/// Neighbours in a ring of blocks: `llist_t`. The pool is a part of its ring.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Link {
+    previous: *mut Link,
+    next: *mut Link,
+}
+
+/// Where C or Rust code asked for something, for messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// The name of the file. It is a constant of the program, or null.
+    pub file: *const c_char,
+    /// The line.
+    pub line: c_int,
+}
+
+/// `memheader_t`, in front of the data of a block. `Mem_Size` in `zone.h` reads the size.
+#[repr(C)]
+pub struct Header {
+    base: *mut c_void,
+    link: Link,
+    pool: *mut Pool,
+    size: usize,
+    file: *const c_char,
+    line: c_int,
+    check: c_uint,
+}
+
+/// `mempool_t`. C code reads the sizes.
+#[repr(C)]
+pub struct Pool {
+    check_start: c_uint,
+    ring: Link,
+    flags: c_uint,
+    size: usize,
+    real_size: usize,
+    shown_size: usize,
+    next: *mut Pool,
+    parent: *mut Pool,
+    file: *const c_char,
+    line: c_int,
+    name: [c_char; NAME],
+    check_end: c_uint,
+}
+
+/// Space for the name of a pool, with the zero at the end.
+pub const NAME: usize = 128;
+/// What a block needs besides its data and alignment.
+pub const OVERHEAD: usize = size_of::<Header>() + size_of::<u32>();
+
+/// How the check values are made. They depend on where they are, so that a copy of one is wrong
+/// in another place.
+#[derive(Clone, Copy)]
+pub struct Seed(pub u32);
+
+impl Seed {
+    fn at<T>(self, place: *const T) -> u32 {
+        (self.0 ^ place.addr() as u32).wrapping_add(self.0)
+    }
+}
+
+/// Which check value of a block or pool was overwritten.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// The one in front of the data.
+    Front,
+    /// The one after it.
+    End,
+}
+
+/// The size of the memory that a block needs, or `None` if there can't be so much.
+pub fn space(size: usize, alignment: usize) -> Option<usize> {
+    size.checked_add(alignment)?.checked_add(OVERHEAD)
+}
+
+impl Header {
+    /// The block with this data.
+    ///
+    /// # Safety
+    ///
+    /// The data must come from [`Header::data`], see the rules of the module.
+    pub unsafe fn of(data: *mut c_void) -> *mut Self {
+        // SAFETY: the header is right in front of the data, in the same memory.
+        unsafe { data.cast::<Self>().sub(1) }
+    }
+
+    /// Its data.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn data(this: *mut Self) -> *mut c_void {
+        // SAFETY: the data comes right after the header.
+        unsafe { this.add(1).cast() }
+    }
+
+    /// Prepares a new block, which isn't in the ring of its pool yet. The data isn't set.
+    ///
+    /// # Safety
+    ///
+    /// `base` must have [`space`] for this size and alignment, and the alignment must be a power
+    /// of two.
+    pub unsafe fn write(
+        base: *mut u8,
+        pool: *mut Pool,
+        size: usize,
+        alignment: usize,
+        place: Place,
+        seed: Seed,
+    ) -> *mut Self {
+        // SAFETY: at most `alignment - 1` bytes are left out, so that all of it fits. The system
+        // aligns the base for any type, and so for the header if the alignment is smaller.
+        unsafe {
+            let data = base.addr() + size_of::<Self>();
+            let gap = data.wrapping_neg() & (alignment - 1);
+            let this = base.add(gap).cast::<Self>();
+            this.write(Self {
+                base: base.cast(),
+                link: Link {
+                    previous: ptr::null_mut(),
+                    next: ptr::null_mut(),
+                },
+                pool,
+                size,
+                file: place.file,
+                line: place.line,
+                check: seed.at(&raw const (*this).check),
+            });
+            let end = Self::end(this);
+            end.write_unaligned(seed.at(end));
+            this
+        }
+    }
+
+    unsafe fn end(this: *mut Self) -> *mut u32 {
+        // SAFETY: the check value comes right after the data.
+        unsafe { Self::data(this).byte_add((*this).size).cast() }
+    }
+
+    /// The check value that was overwritten, if any.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn damage(this: *mut Self, seed: Seed) -> Option<Side> {
+        // SAFETY: the size is right if the check value after it is. The one at the end isn't
+        // looked at otherwise.
+        unsafe {
+            if (*this).check != seed.at(&raw const (*this).check) {
+                return Some(Side::Front);
+            }
+            let end = Self::end(this);
+            (end.read_unaligned() != seed.at(end)).then_some(Side::End)
+        }
+    }
+
+    /// The pool that it belongs to.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn pool(this: *mut Self) -> *mut Pool {
+        // SAFETY: the caller guarantees this.
+        unsafe { (*this).pool }
+    }
+
+    /// The size of its data.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn size(this: *mut Self) -> usize {
+        // SAFETY: the caller guarantees this.
+        unsafe { (*this).size }
+    }
+
+    /// Where it was allocated.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn place(this: *mut Self) -> Place {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            Place {
+                file: (*this).file,
+                line: (*this).line,
+            }
+        }
+    }
+
+    /// Whether its neighbours in the ring know it.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn is_linked(this: *mut Self) -> bool {
+        // SAFETY: neighbours in a ring are always valid.
+        unsafe {
+            let link = &raw mut (*this).link;
+            let Link { previous, next } = *link;
+            (*previous).next == link && (*next).previous == link
+        }
+    }
+
+    /// Takes it out of its pool, and returns the memory from the system.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module. It must be in the ring.
+    pub unsafe fn unlink(this: *mut Self) -> *mut u8 {
+        // SAFETY: as above, and a block's pool exists as long as the block.
+        unsafe {
+            let Link { previous, next } = (*this).link;
+            (*previous).next = next;
+            (*next).previous = previous;
+            let (pool, size) = ((*this).pool, (*this).size);
+            (*pool).size = (*pool).size.wrapping_sub(size);
+            // The space for alignment was added, but isn't removed, as in C.
+            (*pool).real_size = (*pool).real_size.wrapping_sub(OVERHEAD + size);
+            (*this).base.cast()
+        }
+    }
+}
+
+impl Pool {
+    /// Prepares a new pool without blocks.
+    ///
+    /// # Safety
+    ///
+    /// `this` must have space for a pool, and `parent` be a pool or null.
+    pub unsafe fn write(
+        this: *mut Self,
+        name: &CStr,
+        flags: c_uint,
+        parent: *mut Self,
+        next: *mut Self,
+        place: Place,
+        seed: Seed,
+    ) {
+        let mut copy = [0; NAME];
+        for (to, from) in copy[..NAME - 1].iter_mut().zip(name.to_bytes()) {
+            *to = *from as c_char;
+        }
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            let ring = &raw mut (*this).ring;
+            this.write(Self {
+                check_start: seed.at(&raw const (*this).check_start),
+                ring: Link {
+                    previous: ring,
+                    next: ring,
+                },
+                flags,
+                size: 0,
+                real_size: size_of::<Self>(),
+                shown_size: 0,
+                next,
+                parent,
+                file: place.file,
+                line: place.line,
+                name: copy,
+                check_end: seed.at(&raw const (*this).check_end),
+            });
+        }
+    }
+
+    /// The check value that was overwritten, if any.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn damage(this: *mut Self, seed: Seed) -> Option<Side> {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            if (*this).check_start != seed.at(&raw const (*this).check_start) {
+                return Some(Side::Front);
+            }
+            ((*this).check_end != seed.at(&raw const (*this).check_end)).then_some(Side::End)
+        }
+    }
+
+    /// Counts a block that is about to be allocated.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn count(this: *mut Self, size: usize, space: usize) {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            (*this).size = (*this).size.wrapping_add(size);
+            (*this).real_size = (*this).real_size.wrapping_add(space);
+        }
+    }
+
+    /// Adds a block at the front.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module. The block must be new.
+    pub unsafe fn link(this: *mut Self, block: *mut Header) {
+        // SAFETY: the ring has at least the pool itself.
+        unsafe {
+            let ring = &raw mut (*this).ring;
+            let link = &raw mut (*block).link;
+            let next = (*ring).next;
+            *link = Link {
+                previous: ring,
+                next,
+            };
+            (*next).previous = link;
+            (*ring).next = link;
+        }
+    }
+
+    /// The block after this one, or the first one for null.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module. The block must belong to the pool.
+    pub unsafe fn block_after(this: *mut Self, block: *mut Header) -> Option<*mut Header> {
+        // SAFETY: each link in the ring except for the pool's own is a part of a header.
+        unsafe {
+            let ring = &raw mut (*this).ring;
+            let next = if block.is_null() {
+                (*ring).next
+            } else {
+                (*block).link.next
+            };
+            (next != ring).then(|| next.byte_sub(offset_of!(Header, link)).cast())
+        }
+    }
+
+    /// The pool that was made before this one, or null.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn next(this: *mut Self) -> *mut Self {
+        // SAFETY: the caller guarantees this.
+        unsafe { (*this).next }
+    }
+
+    /// Changes which pool comes next.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn set_next(this: *mut Self, next: *mut Self) {
+        // SAFETY: the caller guarantees this.
+        unsafe { (*this).next = next };
+    }
+
+    /// The pool that this one is a part of, or null.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn parent(this: *mut Self) -> *mut Self {
+        // SAFETY: the caller guarantees this.
+        unsafe { (*this).parent }
+    }
+
+    /// Where it was made.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn place(this: *mut Self) -> Place {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            Place {
+                file: (*this).file,
+                line: (*this).line,
+            }
+        }
+    }
+
+    /// Its name, which ends with a zero.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module. The name exists as long as the pool.
+    pub unsafe fn name(this: *mut Self) -> *const c_char {
+        // SAFETY: the caller guarantees this.
+        unsafe { (&raw const (*this).name).cast() }
+    }
+
+    /// What `memlist` and `memstats` show of it.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn summary(this: *mut Self) -> Summary {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            Summary {
+                pool: this,
+                name: (*this).name,
+                flags: (*this).flags,
+                size: (*this).size,
+                real_size: (*this).real_size,
+                shown_size: (*this).shown_size,
+                is_empty: Self::block_after(this, ptr::null_mut()).is_none(),
+            }
+        }
+    }
+
+    /// Remembers the size that `memlist` has shown.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    pub unsafe fn set_shown(this: *mut Self, size: usize) {
+        // SAFETY: the caller guarantees this.
+        unsafe { (*this).shown_size = size };
+    }
+}
+
+/// A copy of what is known about a pool.
+#[derive(Clone, Copy)]
+pub struct Summary {
+    /// Which one it is.
+    pub pool: *mut Pool,
+    /// Its name, with a zero at the end.
+    pub name: [c_char; NAME],
+    /// `POOLFLAG_TEMP` or 0.
+    pub flags: c_uint,
+    /// Bytes that were asked for.
+    pub size: usize,
+    /// Bytes from the system.
+    pub real_size: usize,
+    /// The size when `memlist` was last used.
+    pub shown_size: usize,
+    /// Whether it has no blocks.
+    pub is_empty: bool,
+}
+
+/// The sizes and offsets of [`Header`] and [`Pool`], to compare them with C.
+pub fn memory_layout() -> [usize; 19] {
+    [
+        size_of::<Header>(),
+        offset_of!(Header, link),
+        offset_of!(Header, pool),
+        offset_of!(Header, size),
+        offset_of!(Header, file),
+        offset_of!(Header, line),
+        offset_of!(Header, check),
+        size_of::<Pool>(),
+        offset_of!(Pool, ring),
+        offset_of!(Pool, flags),
+        offset_of!(Pool, size),
+        offset_of!(Pool, real_size),
+        offset_of!(Pool, shown_size),
+        offset_of!(Pool, next),
+        offset_of!(Pool, parent),
+        offset_of!(Pool, file),
+        offset_of!(Pool, line),
+        offset_of!(Pool, name),
+        offset_of!(Pool, check_end),
+    ]
+}
+
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    // As in `zone.h`. The tests compare each field.
+    assert!(size_of::<Header>() == 56 && offset_of!(Header, size) == 32);
+    assert!(size_of::<Pool>() == 216 && offset_of!(Pool, size) == 32);
+    assert!(offset_of!(Pool, real_size) == 40);
+};

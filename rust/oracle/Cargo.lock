@@ -34,6 +34,7 @@ dependencies = [
  "dp-hash",
  "dp-image",
  "dp-math",
+ "dp-memory",
  "dp-model",
  "dp-net",
  "dp-physics",
@@ -57,6 +58,10 @@ version = "0.1.0"
 
 [[package]]
 name = "dp-math"
+version = "0.1.0"
+
+[[package]]
+name = "dp-memory"
 version = "0.1.0"
 
 [[package]]

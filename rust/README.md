@@ -7,6 +7,11 @@ build is the default and needs no Rust toolchain.
     make sv-release DP_RUST=enabled         # every available Rust replacement
     make sv-release DP_RUST="com_crc16"     # only the ones listed
 
+The memory system (`zone.c`) can also be chosen by itself, to compare or to go back:
+
+    make sv-release DP_RUST=enabled DP_ALLOC=c     # all of Rust, but C's memory system
+    make sv-release DP_ALLOC=rust                  # everything from C, but Rust's memory system
+
 `DP_RUST` works with every target of the GNU makefile. Switching it relinks the
 engine and needs no `make clean`. For Windows, add `DP_MAKE_TARGET=mingw`. When
 cross-compiling for anything else, set `RUST_TARGET` to the Rust target name.
@@ -28,11 +33,12 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-net` | Entity states, the history of frames for old protocols, and how messages store numbers, the protocols' names, the statistics of players, the updates of Quake's and DarkPlaces' protocols, the entities that games send to client programs, the messages in demos, and how fast demos are played. No `unsafe`. Needs `dp-math`, for bones. |
 | `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD), sprites, videos, and AVI files that the engine records. No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
+| `crates/dp-memory` | The pools and blocks of the engine's memory. Has `unsafe` in one module, which knows how blocks look in memory. No dependencies. |
 | `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, the sky, how sprites are turned, the light at a place of a map, and the statistics with their graph. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-tasks` | The queues that tasks wait in until a thread works on them, and how many threads there should be. No `unsafe`, no dependencies. |
-| `crates/dp-ffi` | The C entry points. The only engine code with `unsafe`. Built as the static library the engine links, with one cargo feature per replaced C file or part of one. |
+| `crates/dp-ffi` | The C entry points. The only engine code with `unsafe` besides `dp-memory`. Built as the static library the engine links, with one cargo feature per replaced C file or part of one. |
 | `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |
 | `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
 | `smoke` | Runs a generated map with small programs for the server (`smoke.qc`) and the client (`client.qc`) in the dedicated server and the client, which also joins a small QuakeWorld server written in Python. Both load and save games, and the client records and plays demos. |
@@ -43,12 +49,12 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 
     rust/tools/verify.py
 
-runs everything on Linux in about four minutes: consistent file lists, Rust lints
-and unit tests, compiling and linking both configurations, comparison with the
-original C functions, running both, playing the same demos in both, a clean
-build, and benchmarks. The first time it downloads a free game of 115 MB. Name checks to
-run only those, for example `verify.py compile link`. It needs `libsdl2-dev`,
-`libjpeg-dev`, `fteqcc`, `xvfb` and Mesa's software OpenGL.
+runs everything on Linux in about 20 to 30 minutes, over half of it for the benchmarks:
+consistent file lists, Rust lints and unit tests, compiling and linking both
+configurations, comparison with the original C functions, running both, playing the same
+demos in both, a clean build, and benchmarks. The first time it downloads a free game of
+115 MB. Name checks to run only those, for example `verify.py compile link`. It needs
+`libsdl2-dev`, `libjpeg-dev`, `fteqcc`, `xvfb` and Mesa's software OpenGL.
 
 GitHub runs the same checks on Linux and Windows for every push to
 `rust-migration`, see `.github/workflows/rust-migration.yml`.

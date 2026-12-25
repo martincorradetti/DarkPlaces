@@ -3,7 +3,7 @@
 State of the `rust-migration` branch in its two configurations:
 
 - `DP_RUST=disabled`: the original C files. This is the default.
-- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cd_shared.c`, `cl_collision.c`, `cl_demo.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `csprogs.c`, `curves.c`, `cvar.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `prvm_exec.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, and only in the client `cap_avi.c`, `cap_ogg.c`, `snd_mem.c`, `snd_mix.c`, `snd_ogg.c`, `snd_sdl.c`, `snd_wav.c`, `snd_xmp.c`, `thread_sdl.c`.
+- `DP_RUST=enabled`: every C file that has a Rust replacement is left out, and the Rust library is linked instead. So far: `bih.c`, `cd_shared.c`, `cl_collision.c`, `cl_demo.c`, `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `collision.c`, `com_crc16.c`, `com_ents.c`, `com_ents4.c`, `com_game.c`, `com_infostring.c`, `com_msg.c`, `csprogs.c`, `curves.c`, `cvar.c`, `dpvsimpledecode.c`, `filematch.c`, `fractalnoise.c`, `hmac.c`, `mathlib.c`, `matrixlib.c`, `mdfour.c`, `meshqueue.c`, `model_sprite.c`, `mod_skeletal_animatevertices_generic.c`, `mod_skeletal_animatevertices_sse.c`, `palette.c`, `phys.c`, `polygon.c`, `portals.c`, `protocol.c`, `prvm_exec.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c`, `sv_demo.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c`, `sv_move.c`, `sv_save.c`, `svbsp.c`, `taskqueue.c`, `utf8lib.c`, `wad.c`, `world.c`, `zone.c`, and only in the client `cap_avi.c`, `cap_ogg.c`, `snd_mem.c`, `snd_mix.c`, `snd_ogg.c`, `snd_sdl.c`, `snd_wav.c`, `snd_xmp.c`, `thread_sdl.c`.
 
 Results for each push are on the [Actions page](https://github.com/martincorradetti/darkplaces/actions/workflows/rust-migration.yml?query=branch%3Arust-migration).
 
@@ -40,15 +40,15 @@ Last full local run: 2026-12-25, x86_64 Linux, cc (Ubuntu 13.3.0-6ubuntu2~24.04.
 
 | Check | Result | Detail |
 |---|---|---|
-| lists | passed | 65 migrated files and parts of 1 file |
-| rust | passed | no warnings, 225 unit tests |
+| lists | passed | 66 migrated files and parts of 1 file |
+| rust | passed | no warnings, 229 unit tests |
 | compile | passed | 226 objects, no warnings, and the Rust library |
-| link | passed | server and client, both configurations |
-| equivalence | passed | 259 differential tests |
-| runtime | passed | server identical: 1774 lines, and 5 saved games; client identical: 2196 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
+| link | passed | server and client, both configurations; server also with the other memory system |
+| equivalence | passed | 266 differential tests |
+| runtime | passed | server identical: 1774 lines, and 5 saved games, also with the other memory system; client identical: 2196 lines, 6 screenshots, the sound and 5 saved games, 3 demos |
 | demos | passed | identical: 4 simulations and 5 playbacks |
 | clean | passed | built from tracked files; 224 objects compared, none stale |
-| bench | passed | 251 benchmarks, over 10% slower: AVI, 1000 sounds +16.2%, CL_TraceBox, far, 64 +10.4%, EntityStateQW_ReadPlayerUpdate +10.8%, COM_InitGameType +19.1%, InfoString_GetValue last key +13.4%, CSQC_AddRenderEdict, a frame with 8 entities C +12.8%, CL_VM_Event_Sound, without the program C +12.4%, stringlist, 500 names +44.6%, AnglesFromVectors, 256 +21.3%, Matrix4x4_ToBonePose7s, 64 +48.3%, AnimateVertices_SSE, positions +24.1%, PHYS_NudgeOutOfSolid, stuck +10.1%, PRVM_GarbageCollection, 50 frames +13.7%, SVVM_ExecuteProgram, numbers +52.1%, SVVM_ExecuteProgram, vectors +15.6%, S_MixToBuffer, mono +16.8%, S_MixToBuffer, mono, 8 speakers +10.7%, S_MixToBuffer, no sounds, 16 bits +40.7%, S_MixToBuffer, no sounds, 8 speakers C +45.2%, S_MixToBuffer, no sounds, effects +14.3%, getsamplesfloat, Ogg, 1000 +20.0%, 1024 frames, around the end +20.1%, getsamplesfloat, 16 bits, 1000 +18.0%, EntityFrame_WriteFrame +35.3%, EntityFrame4_WriteFrame and ack +13.7%, EntityFrameCSQC_WriteFrame +12.3%, SV_movestep +11.0%, SVBSP 200 queries +23.8%, u8_strlen, mixed +17.7%, u8_tolower, 31 characters +76.9%, World_EntitiesInBox, small, 64 +21.1%, World_EntitiesInBox, large, 64 +39.9% |
+| bench | passed | 259 benchmarks, over 10% slower: AVI, 1000 sounds +17.4%, CL_TracePoint, 64 +21.6%, CL_TraceLine, near, 64 +14.5%, CL_TraceBox, near, 64 +16.0%, EntityStateQW_ReadPlayerUpdate +11.8%, COM_InitGameType +23.2%, MSG_Write, 32 entities, Quake +17.0%, CSQC_AddRenderEdict, a frame with 8 entities C +14.8%, stringlist, 500 names +50.6%, AnglesFromVectors, 256 +21.1%, Matrix4x4_ToBonePose7s, 64 +48.0%, AnimateVertices_SSE, positions +24.3%, AnimateVertices_SSE, with normals +10.1%, PHYS_NudgeOutOfSolid, stuck +11.7%, PRVM_GarbageCollection, 50 frames +21.4%, SVVM_ExecuteProgram, numbers +48.7%, SVVM_ExecuteProgram, vectors +13.6%, SVVM_ExecuteProgram, calls of the engine C +15.3%, S_MixToBuffer, mono +14.9%, S_MixToBuffer, mono, 8 speakers +12.1%, S_MixToBuffer, no sounds, 16 bits +40.2%, S_MixToBuffer, no sounds, 8 speakers C +46.6%, S_MixToBuffer, no sounds, effects +13.7%, getsamplesfloat, Ogg, 1000 +19.1%, 1024 frames, around the end +14.9%, getsamplesfloat, 8 bits, 1000 +13.4%, getsamplesfloat, 16 bits, 1000 +17.5%, EntityFrame_WriteFrame +33.4%, EntityFrame4_WriteFrame and ack +13.5%, EntityFrameCSQC_WriteFrame +12.3%, SV_movestep +11.0%, SVBSP 200 queries +25.3%, u8_tolower, 31 characters +76.9%, World_EntitiesInBox, small, 64 +21.1% |
 <!-- verify.py end -->
 
 Written by `rust/tools/verify.py --write-status`.
@@ -112,6 +112,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `prvm_edict.c`, texts | 5 | 4 | All texts that the programs of the test use. The server's program also keeps up to 200 texts, forgets some and uses their places again. If a list loses one text when it grows, the test fails. Losing temporary texts when their buffer grows isn't noticed |
 | `prvm_edict.c`, loader | 18 | 22 | All programs of the test. On the server, one is also loaded with a translation, with the lines and columns of its statements, and while a file for translators is written. It forgets a text and entities, and the messages about them are compared. Leaving out the columns, the values of settings, the translations or a reason to keep an entity makes the test fail, and so does a wrong place of a field |
 | `prvm_edict.c`, entities | 6 | 48 | The entities of the map, also with angles, backslashes, comments, unknown keys and missing functions, and about 45 commands that print, read, change and watch entities and variables. An angle in the wrong direction makes the test fail |
+| `zone.c` | 7 | 8 | All memory of the engine. The server also runs with the other memory system in each configuration, so C's with the Rust version and Rust's with the C version. New memory that isn't cleared makes the engine crash at the start. A copy that loses its last byte when a block changes its size isn't noticed |
 | `prvm_exec.c` | 5 | 5 | All QuakeC programs of the test. One also calculates, divides by zero, changes the world, calls itself forever and never ends, on the server and the client. Its instructions, statistics, breakpoints and coverage are printed and compared |
 | `cvar.c` | 5 | 7 | About 60 commands that show, make, change, save, reset and delete settings, some of them also used by the QuakeC program, on the server and the client. The messages and the saved files are compared |
 | `thread_sdl.c` | 1 | 3 | Four threads that calculate light, only in the Rust version, and the locks of the engine, client only. If a lock isn't given back, the test doesn't end. Nothing in the engine uses condition variables, barriers and shared numbers |
@@ -130,7 +131,7 @@ The runtime test (`rust/smoke`) also covers a curved surface, 1,200 traces, a bo
 
 The runtime test finds large errors, not subtle ones. Moving polygon points by 1/32 unit makes it fail, but widening one tolerance by the same amount doesn't. The differential tests are what catches those.
 
-The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 56 files:
+The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's input of four demos in the server, plays five demos in the client, and compares every frame. To see what it notices, faults were put into the Rust code on purpose, so far in 57 files:
 
 | C file | Fault | Noticed by the demos |
 |---|---|---|
@@ -184,6 +185,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `prvm_edict.c`, texts | The last character of temporary texts is missing | No, the games of the demos hardly use them |
 | `prvm_edict.c`, loader | The places of two fields are swapped | Yes, the simulations end with an error. The runtime test notices it, too |
 | `prvm_edict.c`, entities | An angle is stored in the wrong direction | Yes, in three of nine simulations and playbacks. The runtime test notices it, too |
+| `zone.c` | The last byte is lost when a block changes its size | No, neither by the runtime test. Only the differential tests notice it. If new memory of 4 KiB or more isn't cleared, the server crashes at the start and the clients of the demos hang |
 | `world.c` | All cells of the grid shifted by one | No, the objects found are the same |
 | `mathlib.c` | A wrong sign when a direction points straight up | No |
 | `matrixlib.c` | Scale off by 0.01% when inverting | No |

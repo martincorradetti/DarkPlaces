@@ -41,11 +41,19 @@ jobs:
         run: make -j"$(nproc)" sv-release sdl-release DP_RUST=${{ matrix.rust }} CC="cc -Werror" STRIP=true DO_LD=true
       - name: Link
         run: make -j"$(nproc)" sv-release sdl-release DP_RUST=${{ matrix.rust }} CC="cc -Werror" STRIP=true
+      - name: Server with the other memory system
+        run: |
+          mv darkplaces-dedicated kept
+          make -j"$(nproc)" sv-release DP_RUST=${{ matrix.rust }} CC="cc -Werror" STRIP=true \
+            DP_ALLOC=${{ matrix.rust == 'enabled' && 'c' || 'rust' }}
+          mv darkplaces-dedicated darkplaces-dedicated-mixed
+          mv kept darkplaces-dedicated
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.rust }}
           path: |
             darkplaces-dedicated
+            darkplaces-dedicated-mixed
             darkplaces-sdl
 
   linux-equivalence:
@@ -84,6 +92,8 @@ jobs:
       - run: chmod +x linux-*/darkplaces-*
       - name: Dedicated server
         run: python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated
+      - name: Dedicated server with the other memory system
+        run: python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated-mixed linux-enabled/darkplaces-dedicated-mixed
       - name: Client
         run: |
           xvfb-run -a -s "-screen 0 1024x768x24" python3 rust/smoke/smoke.py --client --screenshots screenshots \

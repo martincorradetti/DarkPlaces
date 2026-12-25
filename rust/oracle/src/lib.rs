@@ -3977,6 +3977,86 @@ pub mod csprogs {
     }
 }
 
+/// `zone.c`
+pub mod zone {
+    use super::*;
+    use dp_ffi::zone::Setting;
+    use dp_ffi::zone::{Array, Pool};
+    #[allow(missing_docs, non_upper_case_globals)]
+    unsafe extern "C" {
+        pub static mut c_developer_memory: Setting;
+        pub static mut c_developer_memorydebug: Setting;
+        pub static mut c_developer_memoryreportlargerthanmb: Setting;
+        pub static mut c_sys_memsize_physical: Setting;
+        pub static mut c_sys_memsize_virtual: Setting;
+        pub static mut c_tempmempool: *mut Pool;
+        pub static mut c_zonemempool: *mut Pool;
+        pub static mut c_mem_bigendian: bool;
+        pub fn c__Mem_Alloc(
+            pool: *mut Pool,
+            old: *mut c_void,
+            size: usize,
+            alignment: usize,
+            file: *const c_char,
+            line: c_int,
+        ) -> *mut c_void;
+        pub fn c__Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
+        pub fn c__Mem_AllocPool(
+            name: *const c_char,
+            flags: c_uint,
+            parent: *mut Pool,
+            file: *const c_char,
+            line: c_int,
+        ) -> *mut Pool;
+        pub fn c__Mem_FreePool(pointer: *mut *mut Pool, file: *const c_char, line: c_int);
+        pub fn c__Mem_EmptyPool(pool: *mut Pool, file: *const c_char, line: c_int);
+        pub fn c__Mem_CheckSentinels(data: *mut c_void, file: *const c_char, line: c_int);
+        pub fn c__Mem_CheckSentinelsGlobal(file: *const c_char, line: c_int);
+        pub fn c__Mem_strdup(
+            pool: *mut Pool,
+            text: *const c_char,
+            file: *const c_char,
+            line: c_int,
+        ) -> *mut c_char;
+        pub fn c_Mem_IsAllocated(pool: *mut Pool, data: *const c_void) -> bool;
+        pub fn c_Mem_TotalAllocated() -> usize;
+        pub fn c_Mem_PrintStats();
+        pub fn c_Mem_PrintList(smallest: usize);
+        pub fn c_Memory_Init();
+        pub fn c_Memory_Init_Commands();
+        pub fn c_Memory_Shutdown();
+        pub fn c_Mem_ExpandableArray_NewArray(
+            array: *mut Array,
+            pool: *mut Pool,
+            record_size: usize,
+            piece: c_int,
+        );
+        pub fn c_Mem_ExpandableArray_FreeArray(array: *mut Array);
+        pub fn c_Mem_ExpandableArray_AllocRecord(array: *mut Array) -> *mut c_void;
+        pub fn c_Mem_ExpandableArray_FreeRecord(array: *mut Array, record: *mut c_void);
+        pub fn c_Mem_ExpandableArray_IndexRange(array: *const Array) -> usize;
+        pub fn c_Mem_ExpandableArray_RecordAtIndex(
+            array: *const Array,
+            index: usize,
+        ) -> *mut c_void;
+
+        /// Calls a function that may end the engine. Returns whether it did.
+        pub fn oracle_catch_with(
+            call: unsafe extern "C" fn(*mut c_void),
+            data: *mut c_void,
+        ) -> bool;
+        pub fn oracle_try_command(
+            command: unsafe extern "C" fn(*mut c_void),
+            count: c_int,
+            words: *const *const c_char,
+        ) -> bool;
+        pub fn oracle_same_setting(a: *const c_void, b: *const c_void) -> bool;
+        pub fn oracle_memory_layout(out: *mut usize) -> usize;
+        /// The function of a command.
+        pub fn oracle_known_command(name: *const c_char) -> unsafe extern "C" fn(*mut c_void);
+    }
+}
+
 /// SplitMix64: small, seedable, and good enough to generate test input.
 pub struct Rng(pub u64);
 

@@ -1011,6 +1011,33 @@ qbool oracle_catch_call(void (*call)(void))
 	return false;
 }
 
+// The same with something for the function.
+qbool oracle_catch_with(void (*call)(void *), void *data)
+{
+	if (setjmp(abortframe))
+		return true;
+	call(data);
+	return false;
+}
+
+size_t oracle_memory_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(memheader_t), offsetof(memheader_t, list), offsetof(memheader_t, pool), offsetof(memheader_t, size),
+		offsetof(memheader_t, filename), offsetof(memheader_t, fileline), offsetof(memheader_t, sentinel),
+		sizeof(mempool_t), offsetof(mempool_t, chain), offsetof(mempool_t, flags), offsetof(mempool_t, totalsize),
+		offsetof(mempool_t, realsize), offsetof(mempool_t, lastchecksize), offsetof(mempool_t, next), offsetof(mempool_t, parent),
+		offsetof(mempool_t, filename), offsetof(mempool_t, fileline), offsetof(mempool_t, name), offsetof(mempool_t, sentinel2),
+		sizeof(memexpandablearray_t), offsetof(memexpandablearray_t, numrecordsperarray), offsetof(memexpandablearray_t, arrays),
+		sizeof(memexpandablearray_array_t), offsetof(memexpandablearray_array_t, numflaggedrecords),
+		POOLNAMESIZE, POOLFLAG_TEMP, CF_READONLY, alignof(max_align_t),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
 size_t oracle_queue_layout(size_t *out)
 {
 	size_t layout[] =

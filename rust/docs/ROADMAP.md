@@ -36,4 +36,16 @@ The order comes from [migration_order.csv](analysis/data/migration_order.csv), e
 | 7. Server, client, sound | `sv_*`, `cl_*`, `snd_*`, `host` | `sv`, `svs`, `cl` and `cls` owned by Rust |
 | 8. Renderer | `gl_*`, `r_*`, `vid_*` | Reference images from a machine with a GPU |
 
+## Memory system
+
+`zone.c` belongs to stage 2, but it gets more than a replacement. Each step is a commit of its own with all checks:
+
+| Step | What | State |
+|---|---|---|
+| 1 | The pools and blocks in Rust, equal to C. `DP_ALLOC` chooses the version | Done |
+| 2 | What uses how much: now, at most, per frame and per part of the engine, with console commands | Next |
+| 3 | A strict mode that tests more, finds memory that is never freed, and reports in detail | |
+| 4 | A mode with protected pages around blocks, and runs with sanitizers | |
+| 5 | Long games, changes of maps, demos and players in a network, compared with C in memory and time | |
+
 Stages overlap where the dependencies allow it. Stage 1 is 2% of the code and stages 7 and 8 are over 40%, so early speed says little about the total.

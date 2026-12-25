@@ -64,7 +64,6 @@ OBJ_COMMON= \
 	sys_shared.o \
 	vid_shared.o \
 	view.o \
-	zone.o \
 	$(OBJ_MIGRATED)
 
 OBJ_MENU= \

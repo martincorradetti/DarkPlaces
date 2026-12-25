@@ -1,6 +1,7 @@
 //! C entry points for the engine modules that have been migrated to Rust.
 //!
-//! This is the only crate in the workspace that contains `unsafe` engine code.
+//! This and `dp-memory`, the blocks and pools of `zone.c`, are the only crates in the workspace
+//! that contain `unsafe` engine code.
 //! Each module exports the symbols of one C file with their original names and
 //! signatures, turns raw pointers into slices, and calls a safe crate.
 
@@ -255,6 +256,8 @@ pub mod wad;
 mod waiting;
 #[cfg(feature = "world")]
 pub mod world;
+#[cfg(feature = "zone")]
+pub mod zone;
 
 /// Functions of the C code that the replacements call.
 #[allow(dead_code, reason = "which ones are used depends on the features")]
@@ -262,6 +265,7 @@ mod engine {
     use core::cell::UnsafeCell;
     use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
     use core::ptr;
+    use core::sync::atomic::{AtomicI32, AtomicU32, Ordering::Relaxed};
 
     /// `cvar_t`, a setting. C code changes it when the user does.
     #[repr(C)]
@@ -338,14 +342,18 @@ mod engine {
 
         /// The value as a whole number.
         pub fn integer(&self) -> c_int {
-            // SAFETY: always valid, and see above.
-            unsafe { (*self.0.get()).integer }
+            // SAFETY: always valid. Other threads read some settings while the engine changes
+            // them.
+            unsafe { AtomicI32::from_ptr(&raw mut (*self.0.get()).integer).load(Relaxed) }
         }
 
         /// The value.
         pub fn value(&self) -> f32 {
             // SAFETY: as above.
-            unsafe { (*self.0.get()).value }
+            let bits = unsafe {
+                AtomicU32::from_ptr((&raw mut (*self.0.get()).value).cast()).load(Relaxed)
+            };
+            f32::from_bits(bits)
         }
 
         /// The value as it was entered.

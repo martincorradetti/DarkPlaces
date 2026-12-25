@@ -1,11 +1,11 @@
 # Progress
 
-Last updated: 2026-12-23
+Last updated: 2026-12-25
 
 | Stage | State |
 |---|---|
 | 1. Self-contained code | All 10 files migrated, C is still the default |
-| 2. Engine services | All 10 files migrated, C is still the default |
+| 2. Engine services | All 10 files migrated, and the memory system, `zone.c`, C is still the default |
 | 3. Collision and world | All 4 parts migrated: `collision.c`, `world.c`, `cl_collision.c` and the traces through trees of `model_brush.c`. The traces of Quake 1 maps are still in C |
 | 4. Files and formats | 7 files migrated: `wad.c`, `palette.c`, `snd_wav.c`, `com_game.c`, `model_sprite.c`, `dpvsimpledecode.c`, `snd_ogg.c` |
 | 5. Network | 11 files migrated: `cl_ents.c`, `cl_ents4.c`, `cl_ents5.c`, `cl_ents_nq.c`, `cl_ents_qw.c`, `protocol.c`, `sv_ents.c`, `sv_ents_nq.c`, `sv_ents4.c`, `sv_ents5.c`, `sv_ents_csqc.c` |
@@ -13,9 +13,9 @@ Last updated: 2026-12-23
 | 7. Server, client, sound | 13 files migrated: `snd_mem.c`, `snd_mix.c`, `snd_sdl.c`, `sv_move.c`, `phys.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `sv_demo.c`, `cl_demo.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c` |
 | 8. Renderer | 7 files migrated: `meshqueue.c`, `r_explosion.c`, `r_lightning.c`, `r_modules.c`, `r_sky.c`, `r_sprites.c`, `r_stats.c` |
 
-65 of 118 C files have a Rust replacement, and a part of `model_brush.c`: about 30,500 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
+66 of 118 C files have a Rust replacement, and a part of `model_brush.c`: about 31,300 of 138,471 code lines. Of `world.c`, only the 200 lines that aren't about the physics engine ODE are counted. About 2,100 of those are the table of upper and lower case letters in `utf8lib.c`. All are off by default. The first seven gave the same results as C with the maps and three demos of two real games, see [BUILD_STATUS.md](../../BUILD_STATUS.md). On 2026-12-23 Martin played Xonotic on a real PC, most likely with a build that has these seven, and it worked. The others haven't been played with.
 
-The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c`, `snd_ogg.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c`, `thread_sdl.c`, `cvar.c`, `prvm_exec.c` (with `prvm_execprogram.h`), `csprogs.c`, the traces and places of `model_brush.c` and the texts of `prvm_edict.c` were reviewed later in the same way: no difference that the engine can reach, except for the bitrate of key frames in `cap_ogg.c` with extreme settings (corrected) and which statement `prvm_exec.c` names while debugging (corrected). The reviewer of `prvm_edict.c` found no difference for programs that aren't damaged, added five tests and tried 20 deliberate mistakes; the four of those that no test noticed are partly covered now.
+The eight files from `protocol.c` to `snd_mix.c` in the table below were written in parallel and then compared with the C code by an independent reviewer, who found one difference (corrected). The files before them were checked by the tests, but not by a second reader. `sv_move.c`, `phys.c`, `sv_ents_csqc.c`, `cl_ents_nq.c`, `sv_ents5.c`, `cl_ents5.c`, `cl_ents.c`, `cl_ents4.c`, `com_game.c`, `r_modules.c`, `cl_ents_qw.c`, `snd_mem.c`, `model_sprite.c`, `sv_ents.c`, `r_lightning.c`, `r_explosion.c`, `r_sprites.c`, `snd_sdl.c`, `r_sky.c`, `r_stats.c`, `dpvsimpledecode.c`, `taskqueue.c`, `sv_save.c`, `cap_avi.c`, `cl_collision.c`, `sv_demo.c`, `cl_demo.c`, `snd_ogg.c`, `cd_shared.c`, `cap_ogg.c`, `snd_xmp.c`, `thread_sdl.c`, `cvar.c`, `prvm_exec.c` (with `prvm_execprogram.h`), `csprogs.c`, the traces and places of `model_brush.c` and the texts of `prvm_edict.c` were reviewed later in the same way: no difference that the engine can reach, except for the bitrate of key frames in `cap_ogg.c` with extreme settings (corrected) and which statement `prvm_exec.c` names while debugging (corrected). The reviewer of `prvm_edict.c` found no difference for programs that aren't damaged, added five tests and tried 20 deliberate mistakes; the four of those that no test noticed are partly covered now. The reviewer of `zone.c` found the same behaviour; lists that are printed while another thread frees memory, and slow long lists were corrected.
 
 ## Migrated files
 
@@ -90,6 +90,7 @@ The eight files from `protocol.c` to `snd_mix.c` in the table below were written
 | `prvm_edict.c`, texts (7 functions, 190 code lines) | Same numbers, texts, lists, messages and errors for 4,000 random programs with 100 steps each, 1,200 texts at once and 256 MiB of temporary texts | Reading a text 15% faster, temporary ones 2 to 9% slower, the others equal | C |
 | `prvm_edict.c`, loader (22 functions, 1,520 code lines) | Same programs down to each statement, variable, name and place, messages, settings, translations, memory blocks and errors for 300 random programs in all three formats, and for each error that C knows. Same forgotten texts and entities in 400 programs, and the same search for unused texts in 250 over 14 frames. Same for the three programs of Xonotic, in four languages | A program with 30,000 statements 6 to 7% faster, Xonotic's equal, searching for unused texts 7% slower (70 nanoseconds in a frame) | C |
 | `prvm_edict.c`, entities (48 functions, 1,350 code lines) | Same entities, variables, texts, messages, files, results and errors for 1,800 random programs with 40 steps each and 1,500 odd maps, and the same entities used again for 3,000 sequences of times | Loading the entities of a map 74% faster, finding names 66%, making entities 14%, writing them 7% slower | C |
+| `zone.c` (21 functions, 840 code lines) | Same contents, sizes, places in the block, order, lists, messages, settings and errors for 2 million random requests, for arrays and for pools with many blocks, on Linux and Windows. In Xonotic, both need the same memory, and 0.1% of the time | Blocks of 8 bytes 4% faster, larger ones, changing sizes and freeing a pool equal, arrays 11 to 51% faster | C |
 
 Times are the fastest of 200 samples on a shared 4-core x86-64 machine, GCC 13 at the engine's release flags against rustc 1.97 or 1.100. Differences under 5% are noise. Repeat with `cargo bench` in `rust/oracle`.
 
@@ -101,6 +102,8 @@ Build, platform and test status is in [BUILD_STATUS.md](../../BUILD_STATUS.md). 
 
 Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined behaviour is kept.
 
+- `zone.c`: messages about the memory name `zone.rs` and its lines. `mem_mutex` and `sentinel_seed` can't be used by other files, which none does. Names of pools that are too long are cut without a warning of the compiler. The check values around blocks come from the system's random numbers; the engine's own random numbers stay the same. On Windows, other threads can use the memory while one waits for more. If the check value in front of a block or pool is wrong, the message says `unknown` instead of where it was allocated. The options `MEMCLUMPING` and `FILE_BACKED_MALLOC`, which are off, don't exist in Rust.
+- `zone.c`: `DP_ALLOC=c` or `DP_ALLOC=rust` chooses its version separately from the others.
 - `sv_ents.c`: frames of the protocols DP1 to DP3 are remembered with their entities ([bug 7](../../KNOWN_BUGS.md#7)). Still nobody can join, because of the other part of this bug. Angles are compared as on x86.
 - `EntityFrame_AddFrame_Server`, `EntityFrame_WriteFrame`, `EntityState_DeltaBits`, `EntityState_WriteExtendBits` and `EntityState_WriteFields` don't exist in the Rust build. Nothing else calls them.
 - `EntityFrameQW_AllocDatabase` and `EntityFrameQW_FreeDatabase` don't exist in the Rust build. Nothing else calls them.
@@ -175,6 +178,7 @@ Bugs of the C code are listed in [KNOWN_BUGS.md](../../KNOWN_BUGS.md). Defined b
 
 - `COM_InitGameType`: about 0.1 microseconds more, once when the program starts.
 - `R_Modules_DeviceLost`: 3 nanoseconds more for 12 parts, when the graphics device is lost.
+- `Mem_Alloc` and `Mem_Free` with a lock, as in the client: 4 nanoseconds more for a block of 64 bytes, which takes 41. Xonotic uses about 500 blocks per second in a match.
 - `EntityStateQW_ReadPlayerUpdate`: 6 nanoseconds more for each player that a QuakeWorld server tells about, because two functions in C have to say where everything is.
 - `EntityFrame_WriteFrame`: about 0.4 microseconds more for 60 entities, only with the protocols DP1 to DP3, which nobody can join.
 - `cap_avi.c`, sound: about 0.5 microseconds more for a block of 2,048 samples, which is 12 microseconds for a second of video. Probably because of numbers that don't fit.
