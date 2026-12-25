@@ -411,7 +411,7 @@ fn damaged_lists_end_the_engine() {
         // The links of the pool itself.
         for i in [0, 1] {
             for has_block in [false, true] {
-                for what in 0..4 {
+                for what in 0..5 {
                     start(&[c"-memdebug", c"strict"]);
                     go_on(1);
                     let place = c"pool.c".as_ptr();
@@ -421,12 +421,21 @@ fn damaged_lists_end_the_engine() {
                     }
                     let ring = pool.byte_add(memory_layout()[8]).cast::<*mut u8>();
                     *ring.add(i) = std::ptr::without_provenance_mut(64);
+                    // What only prints leaves the blocks out.
+                    let (ended, text) = command(&[c"memlist", c"0"]);
+                    assert!(!ended);
+                    expect(&text, &[" broken ("]);
+                    assert!(!text.contains("pool.c:2"), "{text}");
                     let (ended, text) = match what {
                         0 => command(&[c"memcheck"]),
                         1 => caught(|| {
                             _Mem_Alloc(pool, null_mut(), 5, 16, place, 3);
                         }),
                         2 => caught(|| _Mem_EmptyPool(pool, place, 3)),
+                        3 => caught(|| {
+                            let mut pool = pool;
+                            _Mem_FreePool(&raw mut pool, place, 3);
+                        }),
                         _ => {
                             developer_memorydebug.change(1.0);
                             let result = caught(|| {
@@ -448,8 +457,39 @@ fn damaged_lists_end_the_engine() {
                 }
             }
         }
+
+        // All of the pool, with the way to the next one.
+        for has_block in [false, true] {
+            start(&[c"-memdebug", c"strict"]);
+            let place = c"pool.c".as_ptr();
+            let pool = _Mem_AllocPool(c"broken".as_ptr(), 0, null_mut(), place, 1);
+            if has_block {
+                _Mem_Alloc(pool, null_mut(), 5, 16, place, 2);
+            }
+            pool.cast::<u8>().write_bytes(0x41, 100);
+            let (ended, text) = caught(|| _Mem_CheckSentinelsGlobal(place, 6));
+            assert!(ended, "{text}");
+            expect(&text, &["error: system: "]);
+        }
     }
     go_on(0);
+}
+
+/// What the engine says about each block is the same as in other modes, and the space is counted.
+#[test]
+fn messages_and_sizes_are_as_always() {
+    let _guard = lock();
+    start(&[c"-memdebug", c"strict", c"-memwidth", c"100"]);
+    let data = block(10, 3);
+    // Two pools, and what the block needs besides its data.
+    let (_, text) = command(&[c"memreport"]);
+    let size = 2 * 216 + 10 + 16 + 60 + 32 + 100;
+    expect(&text, &[&format!("All pools with headers: {size} B\n")]);
+    developer_memory.change(1.0);
+    free(data, 4);
+    developer_memory.change(0.0);
+    let wanted = "Mem_Free: pool Zone, alloc made.c:3, free freed.c:4, size 10 bytes\n";
+    expect(&printed(), &[wanted]);
 }
 
 /// Mistakes during a report are only counted.

@@ -8,10 +8,7 @@ use core::fmt::{self, Write};
 use std::collections::HashMap;
 use std::ffi::CString;
 
-use dp_memory::{
-    Blocks, Counters, Frames, GROUPS, Header, NAME, Place, Pool, Side, Span, Summary, Usage, short,
-    subsystem,
-};
+use dp_memory::{Counters, Frames, GROUPS, NAME, Place, Span, Usage, short, subsystem};
 
 use super::{
     _Mem_CheckSentinelsGlobal, BOTH, Bridge_Argument, Bridge_ArgumentCount, Cmd_AddCommand, FILE,
@@ -119,23 +116,13 @@ fn origins() -> Vec<Origin> {
     let (found, pools) = with(|all| {
         let mut found: HashMap<_, (usize, usize)> = HashMap::new();
         let mut pools = HashMap::new();
-        for pool in all.pools() {
-            // SAFETY: pools in the list exist, and so do their blocks.
-            unsafe {
-                pools.insert(pool, Pool::summary(pool).name);
-                for block in Blocks::of(pool) {
-                    let damaged = Header::damage(block, all.seed()) == Some(Side::Front);
-                    let (place, size) = if damaged {
-                        (UNKNOWN, 0)
-                    } else {
-                        (Header::place(block), Header::size(block))
-                    };
-                    let entry = found.entry((place.file, place.line, pool)).or_default();
-                    entry.0 += 1;
-                    entry.1 += size;
-                }
-            }
-        }
+        pools.extend(all.summaries().map(|pool| (pool.pool, pool.name)));
+        all.for_each_block(|pool, known| {
+            let (size, place) = known.unwrap_or((0, UNKNOWN));
+            let entry = found.entry((place.file, place.line, pool)).or_default();
+            entry.0 += 1;
+            entry.1 += size;
+        });
         (found, pools)
     });
     let origins = found.into_iter().map(|((path, line, pool), row)| Origin {
@@ -356,9 +343,8 @@ fn write_report(out: &mut String) -> fmt::Result {
     )?;
     // The pools can grow while this makes room for the list.
     let ((size, counters), real_size, mut pools) = with(|all| {
-        // SAFETY: pools in the list exist.
-        let pools = all.pools().map(|pool| unsafe { Pool::summary(pool) });
-        (all.counters(), all.total(), pools.collect::<Vec<Summary>>())
+        let pools: Vec<_> = all.summaries().collect();
+        (all.counters(), all.total(), pools)
     });
     write_counters(out, "All pools", size, counters)?;
     let real_size = real_size.wrapping_add(counters.blocks * diagnostics::more_space());

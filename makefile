@@ -544,6 +544,11 @@ $(file >parts.stamp,$(CFLAGS_PARTS))
 endif
 $(OBJ_PARTS): $(wildcard parts.stamp)
 
+# zone.h leaves out what the Rust version of the memory system has
+ifneq ($(filter zone,$(RUST_MODULES)),)
+override CFLAGS+=-DDP_RUST_ZONE
+endif
+
 # Recompile when the compiler or its flags change, because make only compares
 # file times and would link objects built with different flags
 OBJ_FLAGS=$(strip $(CC) $(WINDRES) $(CFLAGS) $(CFLAGS_ODE) $(CFLAGS_CRYPTO) $(CFLAGS_CRYPTO_RIJNDAEL) $(CFLAGS_SSE))

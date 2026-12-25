@@ -37,7 +37,7 @@ The user, the console of a server and `rcon` can use these. Other players can't.
 | `DP_ALLOC_DIAG=1` | `strict` | Also whether blocks are used as they should be |
 | `DP_ALLOC_DIAG=1` | `guard` | The same, and for some pools also the instruction that uses memory it shouldn't, even if it only reads |
 
-`-memdebug` and one of these words on the command line chooses the mode. A diagnostic build needs 32 bytes more for each block, in all modes, and the area behind it in the mode `strict`. `memlist` doesn't show these, but "with headers" in `memreport` has them. Neither has the pages of the mode `guard`.
+`-memdebug` and one of these words on the command line chooses the mode. A diagnostic build needs 32 bytes more for each block, in all modes, and the area behind it in the mode `strict`. `memlist` doesn't show these, and leaves out the blocks of a pool if the list of them is damaged, which `memcheck` reports. But "with headers" in `memreport` has them. Neither has the pages of the mode `guard`.
 
 `DP_ALLOC_DIAG=1` needs the Rust version, so either `DP_RUST=enabled` or `DP_ALLOC=rust`.
 

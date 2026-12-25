@@ -77,7 +77,7 @@ fn make(mistake: &str) {
     };
     match mistake {
         "read past" => read(small.wrapping_add(24)),
-        "read behind" => read(large.wrapping_add(20_000)),
+        "read behind" => read(large.wrapping_add(200_000)),
         "write past" => write(large.wrapping_add(10_100)),
         "read freed" => {
             free(data);
@@ -262,7 +262,7 @@ fn pages_without_a_block_are_reported() {
         format!("Memory mistake: something was {what} where no block is\n"),
         String::from("  the nearest one in front of it is\n"),
         String::from("of 10000 bytes at 0x"),
-        String::from(" is 10000 bytes after the end\n"),
+        String::from(" is 190000 bytes after the end\n"),
         String::from("  by the instruction at 0x"),
     ] {
         assert!(text.contains(&part), "no {part:?} in {text}");
@@ -396,6 +396,12 @@ fn there_are_limits() {
     // Windows has no limit, but Wine has that of Linux and doesn't say so.
     let count = if cfg!(windows) { 20_000 } else { 40_000 };
     let blocks: Vec<_> = (0..count).map(|_| block(24, 16)).collect();
+    #[cfg(target_os = "linux")]
+    {
+        let read = |path| std::fs::read_to_string(path).unwrap();
+        let most: usize = read("/proc/sys/vm/max_map_count").trim().parse().unwrap();
+        assert!(read("/proc/self/maps").lines().count() < most - 10_000);
+    }
     std::thread::spawn(|| vec![1_u8; 1 << 24].len())
         .join()
         .unwrap();

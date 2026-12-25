@@ -119,10 +119,14 @@ char *_Mem_strdup(mempool_t *pool, const char *s, const char *filename, int file
 
 /// Returns the current size of an allocation
 // not a macro so that it doesn't allow the size to be changed.
+#ifdef DP_RUST_ZONE
+size_t Mem_Size(void *data);
+#else
 static inline size_t Mem_Size(void *data)
 {
 	return ((memheader_t *)((unsigned char *)data - sizeof(memheader_t)))->size;
 }
+#endif
 
 typedef struct memexpandablearray_array_s
 {

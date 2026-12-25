@@ -441,13 +441,93 @@ impl Memory {
         }
     }
 
-    /// Bytes that all pools together got from the source.
-    pub fn total(&self) -> usize {
+    /// What is known about all pools, the newest one first.
+    pub fn summaries(&self) -> impl Iterator<Item = Summary> {
+        // SAFETY: pools in the list exist.
+        self.pools().map(|pool| unsafe { Pool::summary(pool) })
+    }
+
+    /// The pools that are a part of this one, the newest one first. It may be any pointer.
+    pub fn parts(&self, of: *mut Pool) -> impl Iterator<Item = *mut Pool> {
         // SAFETY: pools in the list exist.
         self.pools()
-            .map(|pool| unsafe { Pool::summary(pool).real_size })
+            .filter(move |&pool| unsafe { Pool::parent(pool) } == of)
+    }
+
+    /// Notes the size of a pool that was shown last, if it is in the list.
+    pub fn set_shown(&mut self, pool: *mut Pool, size: usize) {
+        if let Some(pool) = self.pools().find(|&other| other == pool) {
+            // SAFETY: pools in the list exist.
+            unsafe { Pool::set_shown(pool, size) };
+        }
+    }
+
+    /// Bytes that all pools together got from the source.
+    pub fn total(&self) -> usize {
+        self.summaries()
+            .map(|pool| pool.real_size)
             .fold(0, usize::wrapping_add)
     }
+
+    /// Calls something for each block with its pool, and the size and place, unless the values in
+    /// front of the block are damaged.
+    pub fn for_each_block(&self, mut call: impl FnMut(*mut Pool, Option<(usize, Place)>)) {
+        // SAFETY: pools in the list exist, and so do their blocks.
+        unsafe {
+            for pool in self.pools() {
+                for block in Blocks::of(pool) {
+                    let damaged = Header::damage(block, self.seed) == Some(Side::Front);
+                    let known = || (Header::size(block), Header::place(block));
+                    call(pool, (!damaged).then(known));
+                }
+            }
+        }
+    }
+
+    /// Copies the sizes and places of the next blocks of a pool that aren't smaller than this, and
+    /// returns how many. The pool may be any pointer: there is nothing to copy if it doesn't exist,
+    /// or if its list is damaged and [`Memory::strict`] can tell.
+    pub fn copy_blocks(
+        &self,
+        pool: *mut Pool,
+        smallest: usize,
+        position: &mut Position,
+        to: &mut [(usize, Place)],
+    ) -> usize {
+        let Some(pool) = self.pools().find(|&other| other == pool) else {
+            return 0;
+        };
+        // SAFETY: the pool exists, and so do its blocks, also the last one if nothing was removed.
+        unsafe {
+            let (blocks, skipped) = match position.last {
+                Some((block, removals)) if removals == self.removals => (Blocks { pool, block }, 0),
+                _ => {
+                    #[cfg(feature = "diagnostics")]
+                    if self.check_links(pool).is_some() {
+                        return 0;
+                    }
+                    (Blocks::of(pool), position.done)
+                }
+            };
+            let blocks = blocks.filter(|&block| Header::size(block) >= smallest);
+            let mut count = 0;
+            for (to, block) in to.iter_mut().zip(blocks.skip(skipped)) {
+                *to = (Header::size(block), Header::place(block));
+                position.last = Some((block, self.removals));
+                count += 1;
+            }
+            position.done += count;
+            count
+        }
+    }
+}
+
+/// How far [`Memory::copy_blocks`] is in a pool.
+#[derive(Default)]
+pub struct Position {
+    done: usize,
+    /// The last block, and what [`Memory::removals`] was then.
+    last: Option<(*mut Header, usize)>,
 }
 
 /// See [`Memory::pools`].
@@ -471,7 +551,7 @@ impl Iterator for Pools<'_> {
 }
 
 /// The blocks of a pool, the newest one first.
-pub struct Blocks {
+struct Blocks {
     pool: *mut Pool,
     block: *mut Header,
 }
@@ -482,20 +562,11 @@ impl Blocks {
     /// # Safety
     ///
     /// The pool must exist and not change while this is in use.
-    pub unsafe fn of(pool: *mut Pool) -> Self {
+    unsafe fn of(pool: *mut Pool) -> Self {
         Self {
             pool,
             block: ptr::null_mut(),
         }
-    }
-
-    /// Those that come after this block of the pool.
-    ///
-    /// # Safety
-    ///
-    /// The same, and the block must exist.
-    pub unsafe fn after(pool: *mut Pool, block: *mut Header) -> Self {
-        Self { pool, block }
     }
 }
 

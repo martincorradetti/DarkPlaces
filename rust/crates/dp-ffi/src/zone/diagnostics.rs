@@ -508,9 +508,9 @@ fn report_mistakes(found: &[Mistake], count: usize, place: Place) {
     for mistake in found.iter().take(most) {
         let pool = with(|all| {
             let Some(block) = mistake.block else {
-                let pool = all.pools().find(|pool| pool.addr() == mistake.address)?;
-                // SAFETY: pools in the list exist.
-                return Some(unsafe { Pool::summary(pool) }.name);
+                let mut pools = all.summaries();
+                let pool = pools.find(|pool| pool.pool.addr() == mistake.address)?;
+                return Some(pool.name);
             };
             let tracker = all.tracker.as_ref()?;
             let record = tracker.records().get(block.origin.place as usize)?;

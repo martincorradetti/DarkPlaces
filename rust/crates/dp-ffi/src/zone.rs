@@ -26,10 +26,10 @@ use core::ptr;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering::Relaxed};
 use std::hash::{BuildHasher, Hasher, RandomState};
 
-use dp_memory::{
-    Blocks, Memory, Moment, OVERHEAD, POOL_SPACE, Place, Seed, Side, Summary, Violation, space,
-};
 pub use dp_memory::{Header, Pool, memory_layout};
+use dp_memory::{
+    Memory, Moment, OVERHEAD, POOL_SPACE, Place, Position, Seed, Side, Summary, Violation, space,
+};
 
 use crate::engine::{self, Sys_Error};
 pub use crate::engine::{OwnSetting, Setting};
@@ -529,6 +529,10 @@ pub unsafe extern "C" fn _Mem_FreePool(pointer: *mut *mut Pool, file: *const c_c
         if pool.is_null() {
             return;
         }
+        if !diagnostics::has_pool(pool, place) {
+            let text = c"Mem_FreePool: pool already free (freepool at %s:%i)".as_ptr();
+            Sys_Error(text, file, line);
+        }
         match with(|all| all.remove_pool(pool)) {
             Ok(()) => {}
             Err(Violation::Pool(side, made)) => {
@@ -540,8 +544,7 @@ pub unsafe extern "C" fn _Mem_FreePool(pointer: *mut *mut Pool, file: *const c_c
             }
         }
         free_blocks(pool, place);
-        while let Some(mut part) = with(|all| all.pools().find(|&part| Pool::parent(part) == pool))
-        {
+        while let Some(mut part) = with(|all| all.parts(pool).next()) {
             _Mem_FreePool(&raw mut part, file, line);
         }
         free(pool.cast());
@@ -575,14 +578,23 @@ pub unsafe extern "C" fn _Mem_EmptyPool(pool: *mut Pool, file: *const c_char, li
         }
         free_blocks(pool, place);
         for i in 0.. {
-            let part = with(|all| {
-                let mut parts = all.pools().filter(|&part| Pool::parent(part) == pool);
-                parts.nth(i)
-            });
-            let Some(part) = part else { break };
+            let Some(part) = with(|all| all.parts(pool).nth(i)) else {
+                break;
+            };
             _Mem_EmptyPool(part, file, line);
         }
     }
+}
+
+/// The size of a block, for C code. It is part of `zone.h` if the memory system is from C.
+///
+/// # Safety
+///
+/// The block must exist.
+#[cfg_attr(not(feature = "oracle"), unsafe(no_mangle))]
+pub unsafe extern "C" fn Mem_Size(data: *mut c_void) -> usize {
+    // SAFETY: the caller guarantees this.
+    unsafe { Header::size(Header::of(data)) }
 }
 
 /// Bytes that all pools together got from the system.
@@ -698,11 +710,10 @@ fn summaries() -> impl Iterator<Item = Summary> {
             let place = |pool| all.pools().position(|other| other == pool);
             let next = place(known[0]).map(|place| place + 1);
             let number = next.or_else(|| place(known[1])).unwrap_or(number);
-            let mut pools = all.pools().skip(number);
-            let pool = pools.next()?;
-            known = [pool, pools.next().unwrap_or(ptr::null_mut())];
-            // SAFETY: pools in the list exist.
-            Some(unsafe { Pool::summary(pool) })
+            let summary = all.summaries().nth(number)?;
+            let after = all.pools().nth(number + 1);
+            known = [summary.pool, after.unwrap_or(ptr::null_mut())];
+            Some(summary)
         })
     })
 }
@@ -712,42 +723,19 @@ const PIECE: usize = 256;
 
 /// Prints the blocks of a pool from this size on. It may go away meanwhile.
 fn print_blocks(pool: *mut Pool, smallest: usize) {
-    let mut done = 0;
-    // The last block that was printed, and what `removals` was then.
-    let mut last = None;
+    let mut position = Position::default();
     loop {
-        let mut piece = [(0, ptr::null::<c_char>(), 0); PIECE];
-        let count = with(|all| {
-            if !all.has_pool(pool) {
-                return 0;
-            }
-            // SAFETY: the pool exists, and so does the last block if nothing was removed.
-            let (blocks, skipped) = unsafe {
-                match last {
-                    Some((block, removals)) if removals == all.removals() => {
-                        (Blocks::after(pool, block), 0)
-                    }
-                    _ => (Blocks::of(pool), done),
-                }
-            };
-            // SAFETY: the blocks of a pool exist.
-            let blocks = blocks.filter(|&block| unsafe { Header::size(block) } >= smallest);
-            let mut count = 0;
-            for (to, block) in piece.iter_mut().zip(blocks.skip(skipped)) {
-                // SAFETY: as above.
-                let (size, place) = unsafe { (Header::size(block), Header::place(block)) };
-                *to = (size, place.file, place.line);
-                last = Some((block, all.removals()));
-                count += 1;
-            }
-            count
-        });
-        for &(size, file, line) in &piece[..count] {
+        let nothing = Place {
+            file: ptr::null(),
+            line: 0,
+        };
+        let mut piece = [(0, nothing); PIECE];
+        let count = with(|all| all.copy_blocks(pool, smallest, &mut position, &mut piece));
+        for &(size, place) in &piece[..count] {
             let text = c"%10lu bytes allocated at %s:%i\n".as_ptr();
             // SAFETY: the format fits the arguments, and names of files are constants.
-            unsafe { engine::Con_Printf(text, size as c_ulong, file, line) };
+            unsafe { engine::Con_Printf(text, size as c_ulong, place.file, place.line) };
         }
-        done += count;
         if count < PIECE {
             return;
         }
@@ -760,12 +748,10 @@ pub extern "C" fn Mem_PrintStats() {
     check_if_wanted(line!());
     let (mut count, mut size, mut real_size) = (0_usize, 0_usize, 0_usize);
     with(|all| {
-        for pool in all.pools() {
-            // SAFETY: pools in the list exist.
-            let summary = unsafe { Pool::summary(pool) };
+        for pool in all.summaries() {
             count += 1;
-            size = size.wrapping_add(summary.size);
-            real_size = real_size.wrapping_add(summary.real_size);
+            size = size.wrapping_add(pool.size);
+            real_size = real_size.wrapping_add(pool.real_size);
         }
     });
     // SAFETY: the formats fit the arguments.
@@ -822,13 +808,9 @@ pub extern "C" fn Mem_PrintList(smallest: usize) {
                     c"".as_ptr()
                 },
             );
-            with(|all| {
-                if all.has_pool(pool.pool) {
-                    Pool::set_shown(pool.pool, pool.size);
-                }
-            });
-            print_blocks(pool.pool, smallest);
         }
+        with(|all| all.set_shown(pool.pool, pool.size));
+        print_blocks(pool.pool, smallest);
     }
 }
 

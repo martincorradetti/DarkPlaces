@@ -321,8 +321,18 @@ impl Strict {
         most: usize,
         seed: Seed,
     ) -> (Vec<Mistake>, usize) {
-        // SAFETY: the caller guarantees this.
-        let pools = pools.filter_map(|pool| unsafe { self.check_pool(pool) });
+        // What comes after a damaged pool can't be trusted, so it isn't even asked for.
+        let mut pools = pools;
+        let mut is_right = true;
+        let pools = core::iter::from_fn(|| {
+            let pool = if is_right { pools.next()? } else { return None };
+            // SAFETY: the caller guarantees this.
+            unsafe {
+                is_right = Pool::damage(pool, seed).is_none();
+                Some(self.check_pool(pool))
+            }
+        });
+        let pools = pools.flatten();
         let blocks = self.blocks.values();
         // SAFETY: blocks in the table exist.
         let blocks =
