@@ -107,6 +107,24 @@ ThreadSanitizer finds nothing in the test where threads use the memory at the sa
     CFLAGS=-fsanitize=thread RUSTFLAGS=-Zsanitizer=thread cargo +nightly test --release -Zbuild-std \
         --target x86_64-unknown-linux-gnu --features memory_diagnostics --test zone -- threads
 
+## Compared with C
+
+Measured on 2026-12-25 with Xonotic 0.8.6 on Linux, a computer with 4 shared cores, and OpenGL calls that draw nothing. Everything but the memory system was the same Rust code. Each number is the median of 5 runs, in turn with C's and Rust's memory system.
+
+| | Demo | 8 bots | Time trial | Capture the flag, 10 bots |
+|---|---|---|---|---|
+| Average frame, C / Rust | 2.98 / 2.96 ms | 4.01 / 4.01 ms | 4.00 / 4.02 ms | 4.03 / 4.03 ms |
+| 99% of the frames are below | 4.88 / 4.88 ms | 7.18 / 7.09 ms | 4.80 / 5.03 ms | 7.71 / 7.85 ms |
+| Processor time for a frame | not measured | 2.85 / 2.81 ms | 2.18 / 2.26 ms | 3.10 / 3.19 ms |
+| Memory of the process, at most | 1,723 / 1,730 MB | 3,087 / 3,087 MB | 3,025 / 3,026 MB | 3,295 / 3,298 MB |
+
+- Runs of the same program differ by more than these numbers do. The matches are limited to 250 frames in a second, so their average says little, and the other rows say more.
+- The longest frame of a run is between 7 and 105 ms with C, and between 11 and 207 ms with Rust. The 207 ms were in the very first run after the computer started, the next is 76 ms. Neither version is the better one in all four.
+- A small block takes 3 to 4 ns more than in C (17 ns) to allocate and free, because more is counted. The client allocates 46 blocks in an average frame, and none in more than half of them. Blocks of 4 KB and more take the same time, and going through an array of the engine half the time.
+- Long runs: a server with 8 bots stayed at 325 to 331 MB for 100 minutes. The one step in between is the list of entities, which grows by 256 when a match needs more, as in C. Another server went through 87 changes of maps and had 305.6 MB after the first few and 305.7 MB at the end. A client was at 590 MB after 4 changes and after 16.
+- In the strict mode, 100 minutes of the same match had no mistakes. Neither had matches of the client in the strict and in the guard mode.
+- Not tested here: a real graphics driver or sound card, macOS, BSD, ARM, and programs for 32 bits or browsers.
+
 ## How it is made
 
 - `crates/dp-memory` has the pools, blocks and counters. All `unsafe` code that reads or writes blocks is in `block.rs`, with the rules at its start. Miri runs its tests, in both kinds of builds.
