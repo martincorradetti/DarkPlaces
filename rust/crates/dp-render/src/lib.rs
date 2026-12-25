@@ -4,6 +4,7 @@
 
 pub mod appearance;
 pub mod explosion;
+pub mod frame_memory;
 pub mod light_grid;
 pub mod lightning;
 pub mod modules;

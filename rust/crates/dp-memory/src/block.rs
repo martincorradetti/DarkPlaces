@@ -73,7 +73,7 @@ pub struct Place {
     pub line: c_int,
 }
 
-/// `memheader_t`, in front of the data of a block. `Mem_Size` in `zone.h` reads the size.
+/// `memheader_t`, in front of the data of a block. C code only knows this if `zone.c` is used.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Header {

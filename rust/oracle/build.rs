@@ -947,6 +947,21 @@ const FILES: &[(&str, &[&str])] = &[
 /// `#ifndef` with its name and the `#endif` or `#else` for it.
 const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     (
+        "gl_rmain.c",
+        "gl_rmain_framedata",
+        &[
+            "R_BufferData_NewFrame",
+            "R_BufferData_Reset",
+            "R_BufferData_Store",
+            "R_FrameData_Alloc",
+            "R_FrameData_NewFrame",
+            "R_FrameData_Reset",
+            "R_FrameData_ReturnToMark",
+            "R_FrameData_SetMark",
+            "R_FrameData_Store",
+        ],
+    ),
+    (
         "model_brush.c",
         "model_brush_bsp",
         &[
@@ -1238,8 +1253,9 @@ fn main() {
         println!("cargo::rerun-if-changed={}", path.display());
         let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
         let mut code = String::new();
-        // This one is a list for macros, in the middle of a function.
-        let is_header = |line: &&str| line.starts_with("#include") && !line.contains("offsets");
+        // These are lists in the middle of something else.
+        let is_list = |line: &str| line.contains("offsets") || line.contains("shader_glsl");
+        let is_header = |line: &&str| line.starts_with("#include") && !is_list(line);
         for line in text.lines().filter(is_header) {
             code += &[line, "\n"].concat();
         }

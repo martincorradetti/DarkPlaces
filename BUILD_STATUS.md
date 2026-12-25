@@ -107,6 +107,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `cl_demo.c` | 4 | 3 | Records a demo, plays, pauses and repeats it, and measures its speed with a fixed time for each frame, client only. A picture is compared, too. Old view angles make the test fail |
 | `snd_ogg.c` | 5 | 4 | Two Ogg files, one that is repeated and one that is streamed, client only. Clearing the wrong part at the end makes the test fail. Without libvorbisfile, it only says that this is missing |
 | `csprogs.c` | 7 | 4 | The client's program of the test: how it starts, what it knows about the map, and 50 things that the server shares with it. That program only draws on the screen, so programs that draw the world, as Xonotic's, aren't reached. Xonotic was played with C and with Rust instead |
+| `gl_rmain.c`, memory for one frame | 4 | 2 | All memory and buffers that the renderer uses for one frame, client only. If all parts of the memory start at the same place, or buffers are used 16 bytes too late, the screenshots are blank |
 | `model_brush.c`, traces | 9 | 2 | Players, objects and shots in the map of the test, on the server and the client. A box that is too small makes the test fail |
 | `model_brush.c`, places | 5 | 11 | Everything the server and the client look for in the map, and light and visibility at 100 places on the server. Lost parts of the tree or a slightly wrong light make the test fail |
 | `prvm_edict.c`, texts | 5 | 4 | All texts that the programs of the test use. The server's program also keeps up to 200 texts, forgets some and uses their places again. If a list loses one text when it grows, the test fails. Losing temporary texts when their buffer grows isn't noticed |
@@ -180,6 +181,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `snd_xmp.c` | No smooth interpolation | No, the demos run without sound. The runtime test notices it |
 | `cap_ogg.c` | The end of the pictures isn't marked | No, the demos don't record videos. The runtime test notices it |
 | `csprogs.c` | The view that the program chose isn't used | No, the game of the demos has no such program |
+| `gl_rmain.c`, memory for one frame | All parts of the memory start at the same place | Yes, the client hangs in the first playback. The runtime test notices it, too |
 | `model_brush.c`, traces | A box that is too small | Yes, in one of the simulations. The runtime test notices it, too |
 | `model_brush.c`, places | Parts of the tree are left out when a box is searched | Yes, in six of nine simulations and playbacks. The runtime test notices it, too |
 | `prvm_edict.c`, texts | The last character of temporary texts is missing | No, the games of the demos hardly use them |

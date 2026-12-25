@@ -207,6 +207,7 @@ typedef struct sceneview_s
 }
 sceneview_t;
 
+int *Bridge_StatisticsList(void);
 statisticsview_t Bridge_Statistics(void);
 sceneview_t Bridge_StatisticsScene(void);
 
@@ -684,6 +685,12 @@ int Bridge_ArgumentCount(cmd_state_t *cmd)
 const char *Bridge_Argument(cmd_state_t *cmd, int arg)
 {
 	return Cmd_Argv(cmd, arg);
+}
+
+// Only the list, which gl_rmain_framedata.rs needs often.
+int *Bridge_StatisticsList(void)
+{
+	return r_refdef.stats;
 }
 
 statisticsview_t Bridge_Statistics(void)

@@ -3479,6 +3479,8 @@ qbool R_CullBox(const vec3_t mins, const vec3_t maxs, int numplanes, const mplan
 
 //==================================================================================
 
+// replaced by rust/crates/dp-ffi/src/gl_rmain_framedata.rs
+#ifndef DP_RUST_GL_RMAIN_FRAMEDATA
 // LadyHavoc: this stores temporary data used within the same frame
 
 typedef struct r_framedata_mem_s
@@ -3749,6 +3751,8 @@ r_meshbuffer_t *R_BufferData_Store(size_t datasize, const void *data, r_bufferda
 
 	return mem->buffer;
 }
+
+#endif // DP_RUST_GL_RMAIN_FRAMEDATA
 
 //==================================================================================
 

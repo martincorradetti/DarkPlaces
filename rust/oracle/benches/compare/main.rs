@@ -31,6 +31,7 @@ mod cvar;
 mod dpvsimpledecode;
 mod filematch;
 mod fractalnoise;
+mod gl_rmain_framedata;
 mod hmac;
 mod mathlib;
 mod matrixlib;
@@ -141,6 +142,7 @@ fn main() {
     dpvsimpledecode::run(&bench);
     filematch::run(&bench);
     fractalnoise::run(&bench);
+    gl_rmain_framedata::run(&bench);
     hmac::run(&bench);
     mathlib::run(&bench);
     matrixlib::run(&bench);

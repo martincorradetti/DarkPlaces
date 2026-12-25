@@ -82,6 +82,8 @@ mod file;
 pub mod filematch;
 #[cfg(feature = "fractalnoise")]
 pub mod fractalnoise;
+#[cfg(feature = "gl_rmain_framedata")]
+pub mod gl_rmain_framedata;
 #[cfg(feature = "hmac")]
 pub mod hmac;
 #[cfg(any(

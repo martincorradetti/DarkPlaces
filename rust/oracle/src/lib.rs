@@ -2252,6 +2252,45 @@ pub mod r_lightning {
     }
 }
 
+/// The memory for one frame in `gl_rmain.c`.
+pub mod gl_rmain_framedata {
+    use super::*;
+    use dp_ffi::gl_rmain_framedata::MeshBuffer;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_R_FrameData_Reset();
+        pub fn c_R_FrameData_NewFrame();
+        pub fn c_R_FrameData_Alloc(size: usize) -> *mut c_void;
+        pub fn c_R_FrameData_Store(size: usize, data: *const c_void) -> *mut c_void;
+        pub fn c_R_FrameData_SetMark();
+        pub fn c_R_FrameData_ReturnToMark();
+        pub fn c_R_BufferData_Reset();
+        pub fn c_R_BufferData_NewFrame();
+        pub fn c_R_BufferData_Store(
+            size: usize,
+            data: *const c_void,
+            kind: c_int,
+            offset: *mut c_int,
+        ) -> *mut MeshBuffer;
+        /// What the start of buffers for shaders has to be a multiple of, for both versions.
+        pub static mut r_uniformbufferalignment: c_int;
+        /// Sets how many megabytes there are of memory (-1) or of a kind of buffer.
+        pub fn oracle_set_frame_size(kind: c_int, megabytes: f32);
+        /// `r_refdef.stats` of the C version, or of the Rust version.
+        pub fn oracle_frame_statistics(c: bool) -> *mut c_int;
+        /// Whether buffers print nothing.
+        pub fn oracle_quiet_buffers(quiet: bool);
+        /// What is in a buffer.
+        pub fn oracle_buffer_data(buffer: *const MeshBuffer) -> *const u8;
+        /// The number of blocks of memory that this thread has.
+        pub fn oracle_allocations() -> c_int;
+        /// The size of the last new block of memory.
+        pub fn oracle_last_allocation() -> usize;
+        /// Calls a function that may leave with an error. Returns whether it did.
+        pub fn oracle_catch_call(call: unsafe extern "C" fn()) -> bool;
+    }
+}
+
 /// `r_modules.c`
 pub mod r_modules {
     use super::*;

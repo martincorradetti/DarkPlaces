@@ -7713,3 +7713,72 @@ void oracle_print_entities(const prvm_prog_t *prog)
 	for (var = entitygame.settings.vars;var;var = var->next)
 		Con_Printf("setting %s %x \"%s\"\n", var->name, var->flags, var->string);
 }
+
+// For gl_rmain_framedata.rs: buffers that keep what is copied to them.
+
+#define FRAME_SETTINGS \
+{ \
+	{CF_CLIENT, "r_buffermegs_vertex", "4", ""}, \
+	{CF_CLIENT, "r_buffermegs_index16", "1", ""}, \
+	{CF_CLIENT, "r_buffermegs_index32", "1", ""}, \
+	{CF_CLIENT, "r_buffermegs_uniform", "0.25", ""}, \
+}
+
+cvar_t r_framedatasize = {CF_CLIENT, "r_framedatasize", "0.5", ""}, c_r_framedatasize = {CF_CLIENT, "r_framedatasize", "0.5", ""};
+cvar_t r_buffermegs[R_BUFFERDATA_COUNT] = FRAME_SETTINGS, c_r_buffermegs[R_BUFFERDATA_COUNT] = FRAME_SETTINGS;
+r_refdef_t c_r_refdef;
+int r_uniformbufferalignment = 32;
+static qbool quiet_buffers;
+
+// Sets one of the settings for both versions: the size of the memory, or that of a kind of buffer.
+void oracle_set_frame_size(int kind, float megabytes)
+{
+	oracle_change_value(kind < 0 ? &r_framedatasize : &r_buffermegs[kind], megabytes);
+	oracle_change_value(kind < 0 ? &c_r_framedatasize : &c_r_buffermegs[kind], megabytes);
+}
+
+// The statistics of the C version, or of the Rust version.
+int *oracle_frame_statistics(qbool c)
+{
+	return c ? c_r_refdef.stats : r_refdef.stats;
+}
+
+void oracle_quiet_buffers(qbool quiet)
+{
+	quiet_buffers = quiet;
+}
+
+const unsigned char *oracle_buffer_data(const r_meshbuffer_t *buffer)
+{
+	return (const unsigned char *)buffer->devicebuffer;
+}
+
+r_meshbuffer_t *R_Mesh_CreateMeshBuffer(const void *data, size_t size, const char *name, qbool isindexbuffer, qbool isuniformbuffer, qbool isdynamic, qbool isindex16)
+{
+	r_meshbuffer_t *buffer = (r_meshbuffer_t *)calloc(1, sizeof(*buffer));
+
+	if (!buffer || !(buffer->devicebuffer = calloc(size, 1)))
+		abort();
+	buffer->size = size;
+	if (!quiet_buffers)
+		Con_Printf("new buffer %s, %i bytes, %i %i %i %i %i\n", name, (int)size, data != NULL, isindexbuffer, isuniformbuffer, isdynamic, isindex16);
+	return buffer;
+}
+
+void R_Mesh_UpdateMeshBuffer(r_meshbuffer_t *buffer, const void *data, size_t size, qbool subdata, size_t offset)
+{
+	if (offset + size > buffer->size)
+		abort();
+	if (data)
+		memcpy((unsigned char *)buffer->devicebuffer + offset, data, size);
+	if (!quiet_buffers)
+		Con_Printf("copy %i bytes to %i of %i, %i %i\n", (int)size, (int)offset, (int)buffer->size, data != NULL, subdata);
+}
+
+void R_Mesh_DestroyMeshBuffer(r_meshbuffer_t *buffer)
+{
+	if (!quiet_buffers)
+		Con_Printf("free a buffer of %i bytes\n", (int)buffer->size);
+	free(buffer->devicebuffer);
+	free(buffer);
+}
