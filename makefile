@@ -125,6 +125,20 @@ $(error DP_ALLOC_DIAG: only the Rust memory system has this, so choose DP_ALLOC=
 endif
 	RUST_MODULES+=memory_diagnostics
 endif
+# DP_SANITIZE=address builds with AddressSanitizer, which finds wrong uses of memory in C code. The
+# diagnostic memory system tells it about each block.
+DP_SANITIZE?=
+CFLAGS_SANITIZE=
+ifneq ($(filter-out address,$(DP_SANITIZE)),)
+$(error DP_SANITIZE: choose address, or leave it empty)
+endif
+ifeq ($(DP_SANITIZE), address)
+ifneq ($(DP_ALLOC_DIAG), 1)
+$(error DP_SANITIZE: it only knows the blocks of the memory system with DP_ALLOC_DIAG=1)
+endif
+	RUST_MODULES+=memory_asan
+	CFLAGS_SANITIZE=-fsanitize=address -fno-omit-frame-pointer -g
+endif
 # The Rust versions of csprogs.c and world.c don't support the physics engine.
 ifneq ($(DP_LINK_ODE),)
 	RUST_MODULES:=$(filter-out csprogs world,$(RUST_MODULES))
@@ -470,7 +484,7 @@ CFLAGS_NET=
 
 ##### GNU Make specific definitions #####
 
-DO_LD=$(CC) -o ../../../$@ $(filter-out %.stamp,$^) $(LDFLAGS) $(LIBS_RUST)
+DO_LD=$(CC) $(CFLAGS_SANITIZE) -o ../../../$@ $(filter-out %.stamp,$^) $(LDFLAGS) $(LIBS_RUST)
 
 
 ##### Definitions shared by all makefiles #####

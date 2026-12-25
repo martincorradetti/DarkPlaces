@@ -10,6 +10,9 @@ publish.workspace = true
 [features]
 # Knows for each block when, where and by whom it was allocated. Needs 32 bytes more for each.
 diagnostics = []
+# Tells AddressSanitizer about headers, check areas and freed blocks. Only for programs that are
+# linked with it.
+asan = ["diagnostics"]
 
 [lints]
 workspace = true

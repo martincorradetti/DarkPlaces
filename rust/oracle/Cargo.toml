@@ -22,6 +22,8 @@ dp-render = { path = "../crates/dp-render" }
 [features]
 # The memory system as in builds with DP_ALLOC_DIAG=1. Only for the tests that start with `zone`.
 memory_diagnostics = ["dp-ffi/memory_diagnostics"]
+# The same with AddressSanitizer, see the test zone_asan.
+memory_asan = ["memory_diagnostics", "dp-ffi/memory_asan"]
 
 [build-dependencies]
 cc = "1"

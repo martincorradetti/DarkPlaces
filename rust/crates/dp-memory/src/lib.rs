@@ -15,6 +15,10 @@ extern crate std;
 mod block;
 mod frames;
 #[cfg(feature = "diagnostics")]
+mod guard;
+#[cfg(feature = "diagnostics")]
+mod poison;
+#[cfg(feature = "diagnostics")]
 mod strict;
 mod subsystem;
 #[cfg(feature = "diagnostics")]
@@ -30,6 +34,8 @@ pub use block::{
     memory_layout, space,
 };
 pub use frames::{Frames, GROUPS, Span, Usage};
+#[cfg(feature = "diagnostics")]
+pub use guard::{Found, Guard, Page, Range, look_up};
 #[cfg(feature = "diagnostics")]
 pub use strict::{KEEP, Kind, Known, Mistake, Strict, WIDTH};
 pub use subsystem::{short, subsystem};
@@ -67,6 +73,9 @@ pub struct Memory {
     /// Finds mistakes, if that is wanted. Only with a tracker.
     #[cfg(feature = "diagnostics")]
     pub strict: Option<Strict>,
+    /// Gives some blocks pages of their own, if that is wanted. Only with `strict`.
+    #[cfg(feature = "diagnostics")]
+    pub guard: Option<Guard>,
 }
 
 impl Memory {
@@ -88,6 +97,8 @@ impl Memory {
             tracker: None,
             #[cfg(feature = "diagnostics")]
             strict: None,
+            #[cfg(feature = "diagnostics")]
+            guard: None,
         }
     }
 
@@ -139,7 +150,8 @@ impl Memory {
     ///
     /// The memory must be for this only and have [`space`] for the size and alignment, which
     /// must be a power of two. The pool must exist. With [`Memory::strict`], there must be as much
-    /// more space as its check areas are wide.
+    /// more space as its check areas are wide. Memory from [`Guard::take`] must be for the same
+    /// size and alignment.
     pub unsafe fn insert(
         &mut self,
         memory: *mut u8,
@@ -152,13 +164,31 @@ impl Memory {
         // SAFETY: the caller guarantees this.
         unsafe {
             Pool::count(pool, size, alignment + OVERHEAD + size);
+            #[cfg(feature = "diagnostics")]
+            let guarded = self.guard.as_ref().and_then(|guard| guard.data(memory));
+            #[cfg(feature = "diagnostics")]
+            let block = if let Some((data, rest)) = guarded {
+                let parts = (memory, data, rest);
+                Header::write_guarded(parts, pool, size, alignment, place, self.seed)
+            } else {
+                Header::write(memory, pool, size, alignment, place, self.seed)
+            };
+            #[cfg(not(feature = "diagnostics"))]
             let block = Header::write(memory, pool, size, alignment, place, self.seed);
             Pool::link(pool, block);
             #[cfg(feature = "diagnostics")]
             if let Some(tracker) = &mut self.tracker {
                 let name = Pool::name_number(pool);
-                Header::set_origin(block, tracker.add(place, name, size, moment));
+                let guarded = Header::origin(block).guarded;
+                let origin = Origin {
+                    guarded,
+                    ..tracker.add(place, name, size, moment)
+                };
+                Header::set_origin(block, origin);
                 Self::note_thread(tracker, pool, moment);
+                if let Some(guard) = &mut self.guard {
+                    guard.describe(memory, place, origin, Pool::summary(pool).name);
+                }
             }
             #[cfg(feature = "diagnostics")]
             if let Some(strict) = &mut self.strict {
@@ -217,8 +247,8 @@ impl Memory {
     }
 
     /// Takes a block out of its pool, and returns the memory that [`Memory::insert`] got, or null
-    /// if [`Memory::strict`] keeps it. Its check values have to be right, see [`Header::damage`].
-    /// `by` says who frees it, and `alone` that it isn't freed with the whole pool.
+    /// if [`Memory::strict`] keeps it or its pages are closed. Its check values have to be right,
+    /// see [`Header::damage`]. `by` says who frees it, and `alone` that it isn't freed with the whole pool.
     ///
     /// # Safety
     ///
@@ -249,9 +279,19 @@ impl Memory {
                     tracker.remove(origin, size, alone.then_some(by), moment);
                     Self::note_thread(tracker, Header::pool(block), moment);
                 }
+                #[cfg(feature = "diagnostics")]
+                if let Some(strict) = &self.strict {
+                    strict.open(block);
+                }
                 let memory = Header::unlink(block);
                 #[cfg(feature = "diagnostics")]
                 if let Some(strict) = &mut self.strict {
+                    if let Some(guard) = &mut self.guard {
+                        if guard.free(memory, by, moment) {
+                            strict.forget(block);
+                            return Ok(ptr::null_mut());
+                        }
+                    }
                     if strict.free(block, by, moment) {
                         return Ok(ptr::null_mut());
                     }
@@ -261,6 +301,30 @@ impl Memory {
                 Err(Violation::NotLinked)
             }
         }
+    }
+
+    /// Tests a block before it is used, and says what is wrong. Repairs it, if possible.
+    /// Without [`Memory::strict`], this knows of nothing wrong.
+    #[cfg(feature = "diagnostics")]
+    pub fn check_use(&self, address: usize) -> Option<Mistake> {
+        let mistake = self.strict.as_ref()?.check(address, self.seed)?;
+        if mistake.kind != Kind::NotAllocated || mistake.block.is_some() {
+            return Some(mistake);
+        }
+        // Freed blocks with closed pages are only known here.
+        let found = self.guard.as_ref().and_then(|guard| guard.find(address));
+        let block = found.map(|found| found.block);
+        let block = block.filter(|block| address.wrapping_sub(block.address) < block.size);
+        let is_freed = block.is_some_and(|block| block.address == address);
+        Some(Mistake {
+            kind: if is_freed {
+                Kind::FreedTwice
+            } else {
+                Kind::NotAllocated
+            },
+            block,
+            ..mistake
+        })
     }
 
     /// Takes a pool out of the list, so that it can be emptied and its memory given back.

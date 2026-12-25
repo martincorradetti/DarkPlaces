@@ -1614,7 +1614,7 @@ def main():
     parser.add_argument("--write-data", type=Path, metavar="DIR", help="only write the game data, to a new directory")
     parser.add_argument("--data", type=Path, metavar="DIR", help="use game data written earlier")
     parser.add_argument("--screenshots", type=Path, metavar="DIR", help="copy the screenshots here")
-    parser.add_argument("--strict-memory", action="store_true", help="the last executable tests its memory strictly (needs DP_ALLOC_DIAG=1)")
+    parser.add_argument("--memory", metavar="MODE", help="what the last executable does to test its memory: strict or guard (needs DP_ALLOC_DIAG=1)")
     parser.add_argument("executables", nargs="*")
     args = parser.parse_args()
     assert md4(b"abc").hex() == "a448017aaf21d8525fc10ae87aa6729d"
@@ -1623,8 +1623,8 @@ def main():
         return
     if len(args.executables) not in (1, 2):
         parser.error("give one or two executables")
-    if args.strict_memory:
-        OPTIONS[args.executables[-1]] = ["-memdebug", "strict"]
+    if args.memory:
+        OPTIONS[args.executables[-1]] = ["-memdebug", args.memory] + ["-memguard", "*"] * (args.memory == "guard")
 
     results = []
     with tempfile.TemporaryDirectory(prefix="dp-smoke-") as tmp:

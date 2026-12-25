@@ -1114,6 +1114,13 @@ fn visible(code: &str, symbols: &[&str]) -> String {
 }
 
 fn main() {
+    if std::env::var_os("CARGO_FEATURE_MEMORY_ASAN").is_some() {
+        // AddressSanitizer has to be a part of the program: as a library, it wants to be the first.
+        for argument in ["--whole-archive", "-l:libasan.a", "--no-whole-archive"] {
+            println!("cargo:rustc-link-arg=-Wl,{argument}");
+        }
+        println!("cargo:rustc-link-arg=-lstdc++");
+    }
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut build = cc::Build::new();
     // The flags of the engine's release build (OPTIM_RELEASE in makefile.inc),

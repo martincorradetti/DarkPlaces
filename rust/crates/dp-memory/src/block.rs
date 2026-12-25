@@ -12,6 +12,10 @@
 //! With the feature `diagnostics`, an [`Origin`] is in front of the header. A pool has its
 //! [`Counters`] behind the part that C knows.
 //!
+//! A block with pages of its own, see `Guard`, has nothing after the data except for the bytes
+//! that are left up to the next page because of the alignment. They have the value [`AREA`], and
+//! the shift is in the origin.
+//!
 //! Everything about a block is reached through one pointer to all of it. References to headers
 //! and pools don't exist, not even for a moment, because others can change the links between
 //! them.
@@ -24,6 +28,9 @@
 use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use core::mem::{offset_of, size_of};
 use core::ptr;
+
+#[cfg(feature = "diagnostics")]
+use crate::poison::{allow, forbid};
 
 /// Neighbours in a ring of blocks: `llist_t`. The pool is a part of its ring.
 #[repr(C)]
@@ -123,8 +130,8 @@ pub struct Origin {
     pub sequence: u64,
     /// The number of the place, see `Tracker`.
     pub place: u32,
-    /// So that all bytes have a value.
-    pub spare: u32,
+    /// The shift of a block with pages of its own, plus one. Others have 0.
+    pub guarded: u32,
 }
 
 /// The space for an [`Origin`], which keeps the data aligned as without it.
@@ -133,6 +140,10 @@ const EXTRA: usize = if cfg!(feature = "diagnostics") {
 } else {
     0
 };
+
+/// All that is in front of the data.
+#[cfg(feature = "diagnostics")]
+pub(crate) const FRONT: usize = EXTRA + size_of::<Header>();
 
 /// Space for the name of a pool, with the zero at the end.
 pub const NAME: usize = 128;
@@ -207,6 +218,31 @@ impl Header {
             let this = base.add(gap + EXTRA).cast::<Self>();
             #[cfg(feature = "diagnostics")]
             Self::set_origin(this, Origin::default());
+            Self::write_at(this, base, pool, size, place, seed);
+            let end = Self::end(this);
+            end.write_unaligned(seed.at(end));
+            end.add(1)
+                .cast::<u8>()
+                .write(alignment.trailing_zeros() as u8);
+            this
+        }
+    }
+
+    /// Writes the header.
+    ///
+    /// # Safety
+    ///
+    /// There must be space for it, in the memory that starts at `base`.
+    unsafe fn write_at(
+        this: *mut Self,
+        base: *mut u8,
+        pool: *mut Pool,
+        size: usize,
+        place: Place,
+        seed: Seed,
+    ) {
+        // SAFETY: the caller guarantees this.
+        unsafe {
             this.write(Self {
                 base: base.cast(),
                 link: Link {
@@ -219,12 +255,48 @@ impl Header {
                 line: place.line,
                 check: seed.at(&raw const (*this).check),
             });
-            let end = Self::end(this);
-            end.write_unaligned(seed.at(end));
-            end.add(1)
-                .cast::<u8>()
-                .write(alignment.trailing_zeros() as u8);
+        }
+    }
+
+    /// Like [`Header::write`], for a block with pages of its own. Its data is at `data`, with
+    /// `rest` more bytes behind it.
+    ///
+    /// # Safety
+    ///
+    /// All of that and [`FRONT`] bytes in front of it must be in the memory that starts at
+    /// `base`.
+    #[cfg(feature = "diagnostics")]
+    pub(crate) unsafe fn write_guarded(
+        (base, data, rest): (*mut u8, *mut u8, usize),
+        pool: *mut Pool,
+        size: usize,
+        alignment: usize,
+        place: Place,
+        seed: Seed,
+    ) -> *mut Self {
+        // SAFETY: the caller guarantees this.
+        unsafe {
+            let this = data.cast::<Self>().sub(1);
+            let origin = Origin {
+                guarded: alignment.trailing_zeros() + 1,
+                ..Origin::default()
+            };
+            Self::set_origin(this, origin);
+            Self::write_at(this, base, pool, size, place, seed);
+            data.add(size).write_bytes(AREA, rest);
             this
+        }
+    }
+
+    /// How many bytes there are after the data of a block with pages of its own, or `None` for
+    /// another block.
+    #[cfg(feature = "diagnostics")]
+    unsafe fn rest(this: *mut Self) -> Option<usize> {
+        // SAFETY: all callers have a block that exists.
+        unsafe {
+            let shift = Self::origin(this).guarded.checked_sub(1)?;
+            let size = (*this).size;
+            Some(guarded_size(size, 1_usize.wrapping_shl(shift)).wrapping_sub(size))
         }
     }
 
@@ -252,6 +324,11 @@ impl Header {
 
     /// Its alignment.
     unsafe fn alignment(this: *mut Self) -> usize {
+        #[cfg(feature = "diagnostics")]
+        // SAFETY: all callers have a block that exists.
+        if let Some(shift) = unsafe { Self::origin(this) }.guarded.checked_sub(1) {
+            return 1_usize.wrapping_shl(shift);
+        }
         // SAFETY: the byte comes right after the check value at the end.
         1_usize.wrapping_shl(unsafe { Self::end(this).add(1).cast::<u8>().read() }.into())
     }
@@ -274,6 +351,11 @@ impl Header {
                 return Some(Side::Front);
             }
             let end = Self::end(this);
+            #[cfg(feature = "diagnostics")]
+            if let Some(rest) = Self::rest(this) {
+                let wrong = Damage::find(end.cast(), rest, 0, |_| AREA);
+                return wrong.map(|_| Side::End);
+            }
             (end.read_unaligned() != seed.at(end)).then_some(Side::End)
         }
     }
@@ -613,8 +695,16 @@ pub struct Copied {
     origin: Origin,
     /// The byte after the check value at the end.
     shift: u8,
-    /// How wide the check area is, which comes next.
+    /// How wide the check area is, which comes next. For a block with pages of its own, it is all
+    /// that comes after the data.
     width: usize,
+}
+
+/// How many bytes a block with pages of its own uses from the start of its data up to the page
+/// that nothing can use. The header in front of the data is aligned, too.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn guarded_size(size: usize, alignment: usize) -> usize {
+    size.next_multiple_of(alignment.max(align_of::<Origin>()))
 }
 
 /// What check areas and freed blocks are filled with.
@@ -667,7 +757,8 @@ impl Damage {
 
 #[cfg(feature = "diagnostics")]
 impl Copied {
-    /// Of a new block, which gets a check area with this width. There must be space for it.
+    /// Of a new block, which gets a check area with this width. There must be space for it, unless
+    /// the block has pages of its own.
     ///
     /// # Safety
     ///
@@ -675,6 +766,14 @@ impl Copied {
     pub unsafe fn new(this: *mut Header, width: usize) -> Self {
         // SAFETY: the area comes after the shift.
         unsafe {
+            if let Some(rest) = Header::rest(this) {
+                return Self {
+                    header: *this,
+                    origin: Header::origin(this),
+                    shift: 0,
+                    width: rest,
+                };
+            }
             let shift = Header::end(this).add(1).cast::<u8>();
             shift.add(1).write_bytes(AREA, width);
             Self {
@@ -707,6 +806,62 @@ impl Copied {
     /// When it was allocated, and more.
     pub fn origin(&self) -> Origin {
         self.origin
+    }
+
+    /// Allows the engine to use the data, and nothing else of the block except for the size, which
+    /// `Mem_Size` reads. This only matters for AddressSanitizer.
+    ///
+    /// # Safety
+    ///
+    /// As for [`Copied::damage`].
+    pub(crate) unsafe fn close(&self, this: *mut Header) {
+        // SAFETY: all of this is in the memory of the block.
+        unsafe {
+            let base = self.base();
+            let size = (&raw const (*this).size).cast::<u8>();
+            forbid(base, size.addr() - base.addr());
+            let after = size.add(size_of::<usize>());
+            let data = Header::data(this).cast::<u8>();
+            forbid(after, data.addr() - after.addr());
+            forbid(data.add(self.size()), self.behind());
+        }
+    }
+
+    /// Forbids to use the size and the data, too.
+    ///
+    /// # Safety
+    ///
+    /// The same.
+    pub(crate) unsafe fn close_all(&self, this: *mut Header) {
+        // SAFETY: as above.
+        unsafe {
+            let size = (&raw const (*this).size).cast::<u8>();
+            let data = Header::data(this).cast::<u8>();
+            forbid(size, data.addr() - size.addr() + self.size());
+        }
+    }
+
+    /// Allows everything.
+    ///
+    /// # Safety
+    ///
+    /// The same.
+    pub(crate) unsafe fn open(&self, this: *mut Header) {
+        // SAFETY: as above.
+        unsafe {
+            let data = Header::data(this).cast::<u8>();
+            let front = data.addr() - self.base().addr();
+            allow(self.base(), front + self.size() + self.behind());
+        }
+    }
+
+    /// How many bytes after the data are checked.
+    fn behind(&self) -> usize {
+        if self.origin.guarded != 0 {
+            self.width
+        } else {
+            size_of::<u32>() + 1 + self.width
+        }
     }
 
     /// Writes the header, except for the links, and what is in front of it.
@@ -747,7 +902,6 @@ impl Copied {
     ///
     /// `this` must be the block that this was made of, which wasn't given back to the system.
     pub unsafe fn damage(&self, this: *mut Header, seed: Seed) -> Option<Damage> {
-        const FRONT: usize = EXTRA + size_of::<Header>();
         #[repr(C, align(16))]
         struct Front([u8; FRONT]);
         let mut expected = Front([0; FRONT]);
@@ -763,14 +917,17 @@ impl Copied {
                 return front;
             }
             let end = Header::end(this);
+            let size = self.header.size as isize;
+            if self.origin.guarded != 0 {
+                return Damage::find(end.cast(), self.width, size, |_| AREA);
+            }
             let check = seed.at(end).to_ne_bytes();
             let after = |i: usize| match i {
                 0..4 => check[i],
                 4 => self.shift,
                 _ => AREA,
             };
-            let length = size_of::<u32>() + 1 + self.width;
-            Damage::find(end.cast(), length, self.header.size as isize, after)
+            Damage::find(end.cast(), self.behind(), size, after)
         }
     }
 
@@ -784,6 +941,10 @@ impl Copied {
         unsafe {
             self.write_front(this);
             let end = Header::end(this);
+            if self.origin.guarded != 0 {
+                end.cast::<u8>().write_bytes(AREA, self.width);
+                return;
+            }
             end.write_unaligned(seed.at(end));
             let shift = end.add(1).cast::<u8>();
             *shift = self.shift;

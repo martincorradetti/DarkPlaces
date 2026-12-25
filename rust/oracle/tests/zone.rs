@@ -86,6 +86,11 @@ fn after_address(word: &str) -> Option<&str> {
 /// What was printed, without addresses and the places inside of the versions.
 fn printed() -> String {
     let mut text = String::from_utf8(console()).unwrap();
+    // Only the guard mode says this.
+    if let Some(at) = text.find("^3Memory guard: ") {
+        let end = at + text[at..].find('\n').unwrap() + 1;
+        text.replace_range(at..end, "");
+    }
     // The Rust version doesn't say where these were allocated.
     for start in ["head sentinel (alloc at ", "pool sentinel 1 (allocpool at "] {
         while let Some(at) = text.find(start) {
@@ -176,33 +181,50 @@ fn debug(messages: c_int, checks: c_int, larger: f32) {
 }
 
 /// The arguments of the engine. Diagnostic builds know more about blocks, but do the same.
-struct Arguments([[*const c_char; 4]; 3]);
+struct Arguments([[*const c_char; 10]; 4]);
 
 // SAFETY: constants.
 unsafe impl Sync for Arguments {}
 
 static ARGUMENTS: Arguments = Arguments({
-    let (name, option) = (c"darkplaces".as_ptr(), c"-memdebug".as_ptr());
+    const fn mode(name: &'static CStr) -> [*const c_char; 10] {
+        [
+            c"darkplaces".as_ptr(),
+            c"-memdebug".as_ptr(),
+            name.as_ptr(),
+            // Only for the mode guard, which has to work without space for all blocks.
+            c"-memguard".as_ptr(),
+            c"*".as_ptr(),
+            c"-memguardblocks".as_ptr(),
+            c"60".as_ptr(),
+            c"-memguardsize".as_ptr(),
+            c"2".as_ptr(),
+            null(),
+        ]
+    }
     [
-        [name, option, c"count".as_ptr(), null()],
-        [name, option, c"track".as_ptr(), null()],
-        [name, option, c"strict".as_ptr(), null()],
+        mode(c"count"),
+        mode(c"track"),
+        mode(c"strict"),
+        mode(c"guard"),
     ]
 });
 
 /// What diagnostic builds can do. Others only have one mode.
 const MODES: &[usize] = if cfg!(feature = "memory_diagnostics") {
-    &[0, 1, 2]
+    &[0, 1, 2, 3]
 } else {
     &[0]
 };
+/// This one and those after it find mistakes.
 const STRICT: usize = 2;
+const GUARD: usize = 3;
 
 /// Starts both versions again, without a lock.
 fn start(mode: usize) {
     // SAFETY: the caller has the lock. Pools of earlier tests stay.
     unsafe {
-        oracle_set_arguments(3, ARGUMENTS.0[mode].as_ptr());
+        oracle_set_arguments(9, ARGUMENTS.0[mode].as_ptr());
         c_Memory_Init();
         Memory_Init();
         c_Memory_Shutdown();
@@ -355,7 +377,7 @@ impl Game {
                     assert_eq!(data.addr() % alignment, 0);
                     assert!(bytes(data, size).iter().all(|&byte| byte == 0));
                 }
-                if alignment <= 16 {
+                if alignment <= 16 && self.mode != GUARD {
                     let more = 32 * usize::from(cfg!(feature = "memory_diagnostics"));
                     assert_eq!(offset(data[0]) + more, offset(data[1]));
                 }
@@ -414,7 +436,9 @@ impl Game {
                     let all = text.as_bytes_with_nul();
                     assert!(data.iter().all(|&data| bytes(data, all.len()) == all));
                     let more = 32 * usize::from(cfg!(feature = "memory_diagnostics"));
-                    assert_eq!(offset(data[0]) + more, offset(data[1]));
+                    if self.mode != GUARD {
+                        assert_eq!(offset(data[0]) + more, offset(data[1]));
+                    }
                     self.note(data, all.len(), 1, pool);
                 }
             }
@@ -540,8 +564,18 @@ impl Game {
                     return;
                 }
                 let i = self.rng.below(self.blocks.len());
-                let Block { data, size, .. } = self.blocks[i];
-                let place = [-4, -1, size as isize, size as isize + 3][self.rng.below(4)];
+                let Block {
+                    data,
+                    size,
+                    alignment,
+                    ..
+                } = self.blocks[i];
+                let mut place = [-4, -1, size as isize, size as isize + 3][self.rng.below(4)];
+                // The closed page can begin right after the data, or up to 7 bytes later.
+                if self.mode == GUARD && place >= 0 {
+                    let has_rest = size % alignment.max(8) != 0;
+                    place = if has_rest { size as isize } else { -1 };
+                }
                 let bit = 1 << self.rng.below(8);
                 let what = self.rng.below(4);
                 let flip = |data: *mut c_void| {
@@ -549,7 +583,7 @@ impl Game {
                     unsafe { *data.cast::<u8>().offset(place) ^= bit };
                 };
                 data.into_iter().for_each(flip);
-                if self.mode == STRICT {
+                if self.mode >= STRICT {
                     // This repairs the block, and has other messages.
                     let call = |functions: &Functions, data: *mut c_void| {
                         let ended = caught(|| {

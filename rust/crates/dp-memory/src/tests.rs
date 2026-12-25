@@ -503,3 +503,225 @@ fn strict_mode_finds_mistakes() {
     }
     pools.give(pool.cast());
 }
+
+/// Pages that are only marked as closed, for the tests of [`Guard`].
+#[cfg(feature = "diagnostics")]
+mod pages {
+    use super::*;
+    use core::cell::RefCell;
+
+    std::thread_local! {
+        /// Where the closed pages are.
+        static CLOSED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+        /// How many pages can be open.
+        static LEFT: RefCell<usize> = const { RefCell::new(0) };
+    }
+
+    pub const PAGE: usize = 256;
+
+    pub fn is_closed(address: usize) -> bool {
+        CLOSED.with_borrow(|closed| closed.contains(&(address & !(PAGE - 1))))
+    }
+
+    unsafe fn open(start: *mut u8, size: usize) -> bool {
+        assert!(size % PAGE == 0 && start.addr() % PAGE == 0);
+        let count = size / PAGE;
+        if LEFT.with_borrow(|left| *left < count) {
+            return false;
+        }
+        LEFT.with_borrow_mut(|left| *left -= count);
+        for i in 0..count {
+            let page = start.addr() + i * PAGE;
+            CLOSED.with_borrow_mut(|closed| {
+                let place = closed.iter().position(|&one| one == page);
+                closed.swap_remove(place.expect("a page is used twice"));
+            });
+        }
+        true
+    }
+
+    unsafe fn close(start: *mut u8, size: usize) {
+        LEFT.with_borrow_mut(|left| *left += size / PAGE);
+        // SAFETY: the pages are open. The next block must not need what is there.
+        unsafe { start.write_bytes(0x99, size) };
+        CLOSED.with_borrow_mut(|closed| {
+            closed.extend((0..size / PAGE).map(|i| start.addr() + i * PAGE));
+        });
+    }
+
+    fn layouts(count: usize) -> [Layout; 2] {
+        [
+            Layout::from_size_align(count * PAGE, PAGE).unwrap(),
+            Layout::array::<Page>(count).unwrap(),
+        ]
+    }
+
+    /// Gives all back when nothing uses it.
+    pub fn end(range: Range) {
+        let [start, table] = layouts(range.count);
+        // SAFETY: both are from `range`.
+        unsafe {
+            dealloc(range.start, start);
+            dealloc(range.pages.cast(), table);
+        }
+    }
+
+    /// Closed pages, of which not more than `most` can be open.
+    pub fn range(count: usize, most: usize) -> Range {
+        // SAFETY: the sizes aren't zero.
+        let [start, table] =
+            layouts(count).map(|layout| unsafe { std::alloc::alloc_zeroed(layout) });
+        CLOSED.set((0..count).map(|i| start.addr() + i * PAGE).collect());
+        LEFT.set(most);
+        Range {
+            start,
+            pages: table.cast(),
+            count,
+            page: PAGE,
+            open,
+            close,
+        }
+    }
+}
+
+#[cfg(feature = "diagnostics")]
+#[test]
+fn guarded_blocks_have_their_own_pages() {
+    use pages::{PAGE, is_closed};
+
+    let mut all = Checked::new(77);
+    let range = pages::range(40, 30);
+    all.memory.tracker = Some(Tracker::default());
+    all.memory.strict = Some(Strict::new(1000, 32));
+    // SAFETY: the range is new.
+    all.memory.guard = Some(unsafe { Guard::new(range, 6, b"maps,sound*") });
+    let pool = all.pool(c"sound: files", 0);
+    let other = all.pool(c"map", 0);
+    let name = |pool| {
+        // SAFETY: the pool exists.
+        unsafe { Pool::summary(pool).name }
+    };
+    let guard = |all: &Checked, pool| all.memory.guard.as_ref().unwrap().wants(&name(pool));
+    assert!(guard(&all, pool) && !guard(&all, other));
+
+    let place = |line| Place { line, ..HERE };
+    let moment = |frame| Moment {
+        frame,
+        ..Moment::default()
+    };
+    let make = |all: &mut Checked, size, alignment, line| {
+        let guard = all.memory.guard.as_mut().unwrap();
+        let memory = guard.take(size, alignment)?;
+        // SAFETY: the memory is for this block.
+        let data = unsafe {
+            let place = place(line);
+            all.memory
+                .insert(memory, pool, size, alignment, place, moment(line as u32))
+        };
+        // SAFETY: the block has this size.
+        unsafe { data.write_bytes(3, size) };
+        Some(data)
+    };
+    let free = |all: &mut Checked, data, line| {
+        // SAFETY: the block exists.
+        unsafe {
+            let (block, place) = (Header::of(data), place(line));
+            assert_eq!(all.memory.check_use(data.addr()).map(|_| ()), None);
+            assert_eq!(Header::damage(block, all.memory.seed()), None);
+            let memory = all.memory.remove(block, place, true, moment(line as u32));
+            assert!(memory.unwrap().is_null());
+        }
+    };
+    let header = |data| {
+        // SAFETY: the tests only have data of blocks.
+        unsafe { Header::of(data) }
+    };
+    let find = |address| {
+        // SAFETY: the table stays until the end.
+        unsafe { look_up(&range, address) }
+    };
+
+    // The data ends as close to the closed page as the alignment allows.
+    let mut line = 0;
+    let mut last = 0;
+    for size in [1, 8, 13, 100, PAGE - 88, PAGE - 87, PAGE, 3 * PAGE + 5] {
+        for alignment in [1, 2, 16, 64, PAGE] {
+            line += 1;
+            let data = make(&mut all, size, alignment, line).unwrap();
+            assert_eq!(data.addr() % alignment.max(8), 0);
+            let end = data.addr() + size.next_multiple_of(alignment.max(8));
+            assert!(end % PAGE == 0 && is_closed(end) && !is_closed(end - 1));
+            for address in [data.addr() - 88, data.addr(), end - 1, end, end + PAGE - 1] {
+                let found = find(address).unwrap();
+                assert_eq!(found.block.address, data.addr());
+                assert_eq!((found.block.size, found.block.place.line), (size, line));
+                assert!(found.block.freed.is_none());
+                assert_eq!(found.pool, name(pool));
+            }
+            assert_eq!(all.memory.check(), Ok(()));
+            // The rest of the page is checked.
+            if size % alignment.max(8) != 0 {
+                // SAFETY: this is in the page of the block.
+                unsafe { data.cast::<u8>().add(size).write(1) };
+                let block = header(data);
+                // SAFETY: the block exists.
+                let damage = unsafe { Header::damage(block, all.memory.seed()) };
+                assert_eq!(damage, Some(Side::End));
+                let mistake = all.memory.check_use(data.addr()).unwrap();
+                assert_eq!(mistake.kind, Kind::WrittenPastEnd);
+                assert_eq!(mistake.damage.unwrap().offset, size as isize);
+            }
+            free(&mut all, data, -line);
+            assert!(is_closed(data.addr()) && is_closed(end - 1));
+            let mistake = all.memory.check_use(data.addr()).unwrap();
+            assert_eq!(mistake.kind, Kind::FreedTwice);
+            let known = mistake.block.unwrap();
+            assert_eq!(known.freed, Some((place(-line), moment(-line as u32))));
+            assert_eq!(known.origin.moment, moment(line as u32));
+            if size > 1 {
+                let mistake = all.memory.check_use(data.addr() + 1).unwrap();
+                assert_eq!(mistake.kind, Kind::NotAllocated);
+                assert_eq!(mistake.block.unwrap().address, data.addr());
+            }
+            // Addresses aren't used again at once.
+            assert_ne!(data.addr(), last);
+            last = data.addr();
+        }
+    }
+
+    // There are limits for blocks, pages, sizes and alignments.
+    let blocks: Vec<_> = (0..6).map(|i| make(&mut all, 40, 16, i).unwrap()).collect();
+    assert!(make(&mut all, 40, 16, 6).is_none());
+    free(&mut all, blocks[3], 1);
+    assert!(make(&mut all, 40, 2 * PAGE, 6).is_none());
+    assert!(make(&mut all, 10 * PAGE + 1, 16, 6).is_none());
+    assert!(make(&mut all, usize::MAX, 16, 6).is_none());
+    // The space between blocks is found, too.
+    let large = make(&mut all, 7 * PAGE, 16, 6).unwrap();
+    free(&mut all, large, 1);
+    free(&mut all, blocks[0], 1);
+    let large = [0, 1].map(|_| make(&mut all, 5 * PAGE, 16, 7));
+    assert!(large[0].is_some() && large[1].is_some());
+    assert!(make(&mut all, 5 * PAGE, 16, 7).is_none());
+    assert_eq!(all.memory.guard.as_ref().unwrap().counts().0, 6);
+    assert!(find(range.start.addr() + 40 * PAGE).is_none());
+    assert!(find(range.start.addr() - 1).is_none());
+
+    // Other blocks are as in the strict mode, and the pool can have both.
+    let memory = all.take(space(20, 16).unwrap() + 32);
+    // SAFETY: the memory is new.
+    unsafe {
+        let data = all.memory.insert(memory, pool, 20, 16, HERE, moment(1));
+        assert_eq!(all.memory.check(), Ok(()));
+        let kept = all.memory.remove(Header::of(data), HERE, true, moment(1));
+        assert!(kept.unwrap().is_null());
+        let (seed, strict) = (all.memory.seed(), all.memory.strict.as_mut().unwrap());
+        let (memory, mistake) = strict.release(true, seed).unwrap();
+        assert!(mistake.is_none());
+        all.give(memory);
+    }
+    let (_, counters) = all.memory.counters();
+    assert_eq!(counters.blocks, 6);
+    all.end();
+    pages::end(range);
+}

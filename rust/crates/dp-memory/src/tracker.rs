@@ -247,7 +247,7 @@ impl Tracker {
             moment,
             sequence: self.sequence,
             place: number,
-            spare: 0,
+            guarded: 0,
         }
     }
 

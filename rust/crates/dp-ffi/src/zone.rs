@@ -14,6 +14,8 @@
 pub mod counting;
 #[cfg(feature = "memory_diagnostics")]
 mod diagnostics;
+#[cfg(feature = "memory_diagnostics")]
+mod guard;
 mod report;
 #[cfg(feature = "memory_diagnostics")]
 pub use diagnostics::{MEMORY_GO_ON, MEMORY_REPORTS};
@@ -335,9 +337,12 @@ pub unsafe extern "C" fn _Mem_Alloc(
                 size as f64 / MEGABYTE,
             );
         }
-        let space = space(size, alignment);
-        let space = space.and_then(|space| space.checked_add(diagnostics::width()));
-        let memory = space.map_or(ptr::null_mut(), |space| system_memory(space, place));
+        let mut memory = diagnostics::guarded_memory(pool, size, alignment);
+        if memory.is_null() {
+            let space = space(size, alignment);
+            let space = space.and_then(|space| space.checked_add(diagnostics::width()));
+            memory = space.map_or(ptr::null_mut(), |space| system_memory(space, place));
+        }
         if memory.is_null() {
             // What diagnostic builds need in addition isn't shown.
             let space = size.saturating_add(alignment + OVERHEAD);
@@ -913,6 +918,10 @@ mod diagnostics {
         0
     }
 
+    pub unsafe fn guarded_memory(_pool: *mut Pool, _size: usize, _alignment: usize) -> *mut u8 {
+        core::ptr::null_mut()
+    }
+
     pub fn set_main_thread() {}
 
     pub fn start() {}
@@ -943,6 +952,10 @@ mod diagnostics {
 
     pub fn check_all(_place: Place) -> Option<usize> {
         None
+    }
+
+    pub fn mode() -> &'static str {
+        "count"
     }
 
     pub fn summary() -> Option<String> {

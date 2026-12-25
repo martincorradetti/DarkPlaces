@@ -112,7 +112,11 @@ impl Strict {
     /// The block must exist and have space for the check area.
     pub(crate) unsafe fn add(&mut self, header: *mut Header) {
         // SAFETY: the caller guarantees this.
-        let copy = unsafe { Copied::new(header, self.width) };
+        let copy = unsafe {
+            let copy = Copied::new(header, self.width);
+            copy.close(header);
+            copy
+        };
         self.blocks.insert(header.addr(), (header, copy));
     }
 
@@ -177,7 +181,9 @@ impl Strict {
             if linked && damage.is_none() {
                 return None;
             }
+            copy.open(header);
             copy.repair(header, seed);
+            copy.close(header);
             let past_end = damage.is_some_and(|damage| damage.offset >= 0);
             Some(Mistake {
                 kind: if past_end && linked {
@@ -190,6 +196,18 @@ impl Strict {
                 damage,
                 repaired: linked,
             })
+        }
+    }
+
+    /// Says that a block is about to be freed, so that all of it can be used.
+    ///
+    /// # Safety
+    ///
+    /// The block must exist.
+    pub(crate) unsafe fn open(&self, header: *mut Header) {
+        if let Some((_, copy)) = self.blocks.get(&header.addr()) {
+            // SAFETY: the caller guarantees this.
+            unsafe { copy.open(header) };
         }
     }
 
@@ -206,7 +224,11 @@ impl Strict {
             return false;
         }
         // SAFETY: the caller guarantees this.
-        unsafe { copy.fill(header) };
+        unsafe {
+            copy.fill(header);
+            copy.close(header);
+            copy.close_all(header);
+        }
         let number = self.gone + self.kept.len() as u64;
         self.kept_places.insert(header.addr(), number);
         self.kept_size += copy.size();
@@ -218,10 +240,16 @@ impl Strict {
         true
     }
 
+    /// Forgets a block that was just taken out of its pool, whose pages will be closed.
+    pub(crate) fn forget(&mut self, header: *mut Header) {
+        self.blocks.remove(&header.addr());
+    }
+
     /// Tests a kept block. Repairs it.
     fn check_kept(kept: &Kept, seed: Seed) -> Option<Mistake> {
         // SAFETY: kept blocks weren't given back to the system.
         let damage = unsafe {
+            kept.copy.open(kept.header);
             let damage = kept.copy.damage(kept.header, seed);
             if damage.is_some() {
                 kept.copy.repair(kept.header, seed);
@@ -230,6 +258,8 @@ impl Strict {
             if written.is_some() {
                 kept.copy.fill(kept.header);
             }
+            kept.copy.close(kept.header);
+            kept.copy.close_all(kept.header);
             damage.or(written)
         };
         let block = Self::known(kept.header, &kept.copy, Some(kept.freed));
@@ -254,7 +284,10 @@ impl Strict {
         self.gone += 1;
         self.kept_size -= kept.copy.size();
         self.kept_places.remove(&kept.header.addr());
-        Some((kept.copy.base(), Self::check_kept(&kept, seed)))
+        let mistake = Self::check_kept(&kept, seed);
+        // SAFETY: the block wasn't given back yet.
+        unsafe { kept.copy.open(kept.header) };
+        Some((kept.copy.base(), mistake))
     }
 
     /// Tests everything, and returns the first `most` mistakes and how many there are.

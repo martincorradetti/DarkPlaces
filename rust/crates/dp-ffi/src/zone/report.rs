@@ -352,11 +352,7 @@ fn write_report(out: &mut String) -> fmt::Result {
         out,
         "Memory in frame {}, mode {}",
         frames.number(),
-        match tracking {
-            false => "count",
-            true if diagnostics::width() > 0 => "strict",
-            true => "track",
-        }
+        diagnostics::mode()
     )?;
     // The pools can grow while this makes room for the list.
     let ((size, counters), real_size, mut pools) = with(|all| {

@@ -1,9 +1,10 @@
 //! What only builds with `DP_ALLOC_DIAG=1` do: they know where each block comes from, and in the
-//! strict mode, they find blocks that aren't used as they should be.
+//! modes strict and guard, they find blocks that aren't used as they should be.
 
 use core::cell::Cell;
 use core::ffi::{CStr, c_void};
 use core::fmt::{self, Write};
+use core::ptr;
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::ffi::CString;
 use std::io::Write as _;
@@ -15,13 +16,17 @@ use dp_memory::{
 };
 
 use super::report::{self, By, Origin, Row, Time, arguments, file, name, print, save};
-use super::{BOTH, Cmd_AddCommand, OwnSetting, argument, engine, free, moment, with};
+use super::{BOTH, Cmd_AddCommand, OwnSetting, argument, engine, free, guard, moment, with};
 
 static TRACKING: AtomicBool = AtomicBool::new(false);
+/// Also in the guard mode.
 static STRICT: AtomicBool = AtomicBool::new(false);
+static GUARD: AtomicBool = AtomicBool::new(false);
+/// Whether a block should have had pages of its own, but there were no more.
+static FULL: AtomicBool = AtomicBool::new(false);
 /// The space for the check area behind each block.
 static WIDTH_NOW: AtomicUsize = AtomicUsize::new(0);
-static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+pub static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 /// The thread that started the engine.
 static MAIN: AtomicU32 = AtomicU32::new(0);
 /// Whether a mistake is reported now. That allocates memory, too.
@@ -36,19 +41,32 @@ static REPORTS: Mutex<String> = Mutex::new(String::new());
 const MISTAKES_FILE: &CStr = c"memmistakes.txt";
 const LEAKS_FILE: &CStr = c"memleaks.txt";
 
+/// Pools whose blocks get pages of their own, if nothing else is said: those with many blocks for
+/// data from files and the network, that aren't used for each frame.
+const GUARDED: &[u8] =
+    b"Temporary Memory,client*,server*,network connections,file management,sound,q3shaders,crypto";
+/// Megabytes of addresses for them.
+const GUARD_SIZE: usize = if cfg!(target_pointer_width = "64") {
+    1024
+} else {
+    128
+};
+/// How many of them there can be. Each is two parts of the 65530 that a program can have on Linux.
+const GUARD_BLOCKS: usize = 25_000;
+
 /// Whether to go on after a mistake.
 pub static MEMORY_GO_ON: OwnSetting = OwnSetting::new(
     BOTH,
     c"memory_go_on",
     c"0",
-    c"with -memdebug strict: 0 stops the engine if memory isn't used as it should be, 1 only reports it, where that is possible",
+    c"with -memdebug strict or guard: 0 stops the engine if memory isn't used as it should be, 1 only reports it, where that is possible",
 );
 /// How many mistakes to describe.
 pub static MEMORY_REPORTS: OwnSetting = OwnSetting::new(
     BOTH,
     c"memory_reports",
     c"20",
-    c"with -memdebug strict: how many mistakes are reported in detail if the engine goes on",
+    c"with -memdebug strict or guard: how many mistakes are reported in detail if the engine goes on",
 );
 
 /// Which thread this is. The main thread is the first one.
@@ -72,6 +90,45 @@ pub fn add_to(moment: &mut Moment) {
     }
 }
 
+/// Memory with pages of its own for a new block, or null if it should be from the system.
+///
+/// # Safety
+///
+/// The pool must exist.
+pub unsafe fn guarded_memory(pool: *mut Pool, size: usize, alignment: usize) -> *mut u8 {
+    if !GUARD.load(Relaxed) {
+        return ptr::null_mut();
+    }
+    // SAFETY: the caller guarantees this.
+    let found = with(|all| unsafe {
+        let guard = all.guard.as_mut()?;
+        let wanted = guard.wants(&Pool::summary(pool).name);
+        wanted.then(|| guard.take(size, alignment))
+    });
+    let Some(memory) = found else {
+        return ptr::null_mut();
+    };
+    if memory.is_none() && !FULL.swap(true, Relaxed) {
+        print(
+            "^3Memory guard: a block has no pages of its own, because there are too many or it is too large. This and others are only watched as in the strict mode.\n",
+        );
+    }
+    memory.unwrap_or(ptr::null_mut())
+}
+
+/// Which mode this is.
+pub fn mode() -> &'static str {
+    if GUARD.load(Relaxed) {
+        "guard"
+    } else if STRICT.load(Relaxed) {
+        "strict"
+    } else if TRACKING.load(Relaxed) {
+        "track"
+    } else {
+        "count"
+    }
+}
+
 /// How much more space each block needs behind it.
 pub fn width() -> usize {
     WIDTH_NOW.load(Relaxed)
@@ -89,19 +146,40 @@ pub fn set_main_thread() {
     MAIN.store(thread(), Relaxed);
 }
 
+/// The mode that the user has chosen. AddressSanitizer only knows about blocks in the strict mode.
+fn mode_wanted() -> &'static [u8] {
+    argument(c"-memdebug").unwrap_or(if cfg!(feature = "memory_asan") {
+        b"strict"
+    } else {
+        b"track"
+    })
+}
+
 /// Finds out what the user wants, before anything is allocated.
 pub fn start() {
-    // COMMANDLINEOPTION: Memory: -memdebug MODE chooses what a diagnostic build does: count, track (default, knows where each block comes from and how long it lives) or strict (also finds blocks that aren't used as they should be, slow)
-    let mode = argument(c"-memdebug");
-    let strict = mode == Some(b"strict");
-    let tracking = mode != Some(b"count");
+    // COMMANDLINEOPTION: Memory: -memdebug MODE chooses what a diagnostic build does: count, track (default, knows where each block comes from and how long it lives), strict (also finds blocks that aren't used as they should be, slow) or guard (also stops at the instruction that uses memory after the end of a block or after it was freed, slower)
+    let mode = mode_wanted();
+    let guarded = mode == b"guard";
+    let strict = guarded || mode == b"strict";
+    let tracking = mode != b"count";
     // COMMANDLINEOPTION: Memory: -memkeep MB is how much freed memory -memdebug strict keeps for a while, to see if something still writes to it (default 64)
     let keep = number(c"-memkeep", KEEP >> 20, 1 << 20) << 20;
     // COMMANDLINEOPTION: Memory: -memwidth BYTES is how many bytes behind each block -memdebug strict watches (default 32, at least 32)
     let width = number(c"-memwidth", WIDTH, 1 << 16).max(WIDTH);
+    // COMMANDLINEOPTION: Memory: -memguard POOLS chooses the memory pools for -memdebug guard: names with commas between them, * at the end of one for all that start like this, or only * for all
+    let pools = argument(c"-memguard").unwrap_or(GUARDED);
+    // COMMANDLINEOPTION: Memory: -memguardsize MB is how much space -memdebug guard has for blocks and closed pages (default 1024, or 128 in programs for 32 bits)
+    let size = number(c"-memguardsize", GUARD_SIZE, 1 << 20).min(isize::MAX as usize >> 20) << 20;
+    // COMMANDLINEOPTION: Memory: -memguardblocks NUMBER is how many blocks -memdebug guard watches like this at the same time (default 25000), all others are only watched as with -memdebug strict
+    let blocks = number(c"-memguardblocks", GUARD_BLOCKS, 1 << 24);
+    LazyLock::force(&START);
+    let guard = guarded.then(|| guard::start(size, blocks, pools)).flatten();
+    GUARD.store(guard.is_some(), Relaxed);
+    FULL.store(false, Relaxed);
     with(|all| {
         all.tracker = tracking.then(Tracker::default);
         all.strict = strict.then(|| Strict::new(keep, width));
+        all.guard = guard;
     });
     TRACKING.store(tracking, Relaxed);
     STRICT.store(strict, Relaxed);
@@ -112,11 +190,13 @@ pub fn start() {
 
 /// Says what is chosen, and adds the settings and commands.
 pub fn announce() {
-    print(match argument(c"-memdebug") {
-        Some(b"count") => "Memory diagnostics: count\n",
-        Some(b"strict") => "Memory diagnostics: strict\n",
-        None | Some(b"track") => "Memory diagnostics: track\n",
-        Some(_) => "^3-memdebug: choose count, track or strict. This is track\n",
+    print(match mode_wanted() {
+        b"count" => "Memory diagnostics: count\n",
+        b"strict" => "Memory diagnostics: strict\n",
+        b"guard" if GUARD.load(Relaxed) => "Memory diagnostics: guard\n",
+        b"guard" => "^3Memory diagnostics: strict, there is no space for guard\n",
+        b"track" => "Memory diagnostics: track\n",
+        _ => "^3-memdebug: choose count, track, strict or guard. This is track\n",
     });
     MEMORY_GO_ON.register();
     MEMORY_REPORTS.register();
@@ -165,10 +245,7 @@ pub fn can_use(data: *mut c_void, place: Place) -> bool {
     if !STRICT.load(Relaxed) {
         return true;
     }
-    let found = with(|all| {
-        let seed = all.seed();
-        all.strict.as_ref()?.check(data.addr(), seed)
-    });
+    let found = with(|all| all.check_use(data.addr()));
     let Some(mistake) = found else { return true };
     report_mistakes(&[mistake], 1, place);
     !matches!(mistake.kind, Kind::FreedTwice | Kind::NotAllocated)
@@ -396,9 +473,15 @@ pub fn summary() -> Option<String> {
     let (count, size) = with(|all| Some(all.strict.as_ref()?.kept()))?;
     let mistakes = MISTAKES.load(Relaxed);
     let size = report::Size(size as u64);
-    Some(format!(
-        "Strict: {mistakes} mistakes so far, {count} freed blocks with {size} are kept\n"
-    ))
+    let mut text =
+        format!("Strict: {mistakes} mistakes so far, {count} freed blocks with {size} are kept\n");
+    if let Some((now, all)) = with(|all| Some(all.guard.as_ref()?.counts())) {
+        _ = writeln!(
+            text,
+            "Guard: {now} blocks have pages of their own, {all} had them"
+        );
+    }
+    Some(text)
 }
 
 /// What there is more than at the mark, or than nothing.
@@ -433,7 +516,7 @@ unsafe extern "C" fn mark(_command: *mut c_void) {
     let done = with(|all| all.tracker.as_mut().map(|tracker| tracker.set_mark(frame)));
     print(&match done {
         Some(()) => format!("memleaks will show what is added after frame {frame}.\n"),
-        None => String::from("This needs -memdebug track or strict.\n"),
+        None => String::from("This doesn't work with -memdebug count.\n"),
     });
 }
 
@@ -450,7 +533,7 @@ unsafe extern "C" fn leaks(command: *mut c_void) {
         return print("usage: memleaks [lines]\n");
     };
     let Some((frame, origins)) = grown(true) else {
-        return print("Use memmark first. This needs -memdebug track or strict.\n");
+        return print("Use memmark first. This doesn't work with -memdebug count.\n");
     };
     let blocks: usize = origins.iter().map(|origin| origin.row.blocks).sum();
     print(&format!("More than in frame {frame}: {blocks} blocks\n"));
@@ -471,7 +554,7 @@ unsafe extern "C" fn notices(_command: *mut c_void) {
         ))
     });
     let Some((mut notices, records, names)) = found else {
-        return print("This needs -memdebug track or strict.\n");
+        return print("This doesn't work with -memdebug count.\n");
     };
     let mut lines: Vec<(u64, String)> = Vec::new();
     for (notice, count) in notices.drain(..) {

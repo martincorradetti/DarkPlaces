@@ -35,8 +35,9 @@ The user, the console of a server and `rcon` can use these. Other players can't.
 | All | `count` | Current and highest use, blocks and calls for each pool and for all together, blocks for each frame, and which places the blocks that exist come from |
 | `DP_ALLOC_DIAG=1` | `track`, the default there | Also how many blocks each place has allocated so far, how long they lived, and for each block its number, frame, time and thread |
 | `DP_ALLOC_DIAG=1` | `strict` | Also whether blocks are used as they should be |
+| `DP_ALLOC_DIAG=1` | `guard` | The same, and for some pools also the instruction that uses memory it shouldn't, even if it only reads |
 
-`-memdebug count`, `-memdebug track` or `-memdebug strict` on the command line chooses the mode. A diagnostic build needs 32 bytes more for each block, in all modes. `memlist` doesn't show these.
+`-memdebug` and one of these words on the command line chooses the mode. A diagnostic build needs 32 bytes more for each block, in all modes. `memlist` doesn't show these.
 
 `DP_ALLOC_DIAG=1` needs the Rust version, so either `DP_RUST=enabled` or `DP_ALLOC=rust`.
 
@@ -60,9 +61,50 @@ The strict mode knows all blocks from a table of its own, so it doesn't have to 
 - A report has the block, its pool and size, how far away the change is and what is there now, and where, when and in which thread the block was allocated and freed, and the mistake was noticed. It is printed, and is in `memmistakes.txt` in the directory of the user.
 - Then the engine stops. With `memory_go_on 1` it goes on: a wrong free is ignored, and what was changed is repaired. If the list of the pool is damaged, it stops anyway. `memory_reports` is how many mistakes are described then, 20 if nothing else is set. Others are counted. Both settings can be changed at any time.
 
-It doesn't find anything that is only read, such as data that was never written or that is freed already, although the pattern `dd` often shows the latter. It doesn't find writes that miss the areas, or memory that isn't from the pools, or which line wrote something. Sanitizers do.
+It doesn't find anything that is only read, such as data that was never written or that is freed already, although the pattern `dd` often shows the latter. It doesn't find writes that miss the areas, or memory that isn't from the pools, or which line wrote something. The guard mode and AddressSanitizer do.
 
 A small block takes about 0.3 to 0.5 µs instead of 0.12 µs with `track`, and one of 1 MB about 0.4 ms, because all of it is filled and tested. A server with a small map uses about 36 MB more.
+
+## Guard mode
+
+The guard mode does all that the strict mode does. In addition, each block of some pools has pages of its own. After the last one is a page that nothing can use, and when the block is freed, all of its pages become like that. A wrong use stops the engine at the instruction that does it:
+
+    Memory mistake: something was written past the end of a block
+      block 2857 of 100 bytes at 0x7fd3b3e3cf90 in the pool Temporary Memory
+      the address 0x7fd3b3e3d001 is 13 bytes after the end
+      allocated at plant.c:7 in frame 428 by thread 1, 0 ms ago
+      by the instruction at 0x7fd3f37061b1
+      which is p.so+0x11b1
+
+This goes to the standard error output, and on Windows also to a debugger. Then the engine handles the crash as always, with the functions that led there where the system can tell. `memory_go_on` has no effect on this. `addr2line` finds the line for the last number, if the engine is built with `STRIP=:` and `CFLAGS_EXTRA=-g`.
+
+| Option | Meaning | Without it |
+|---|---|---|
+| `-memguard POOLS` | Which pools, with commas between the names. `*` at the end of a name stands for the rest of it, and `*` alone for all pools | `Temporary Memory`, `client*`, `server*`, `network connections`, `file management`, `sound`, `q3shaders` and `crypto` |
+| `-memguardblocks NUMBER` | How many blocks can have their own pages at the same time | 25,000 |
+| `-memguardsize MB` | How much space there is for addresses. Only blocks that exist need real memory | 1024, or 128 in programs for 32 bits |
+
+- The data ends as close to the closed page as its alignment allows. Up to 15 bytes can be between them with the usual alignment. A pattern is there, so a change is noticed when the block is freed, as in the strict mode, but reading isn't noticed.
+- What is in front of a block is only tested as in the strict mode.
+- Addresses of freed blocks are used again as late as possible, after all others. Until then, using them stops the engine.
+- If there are too many blocks, or no space for a large one, the engine says so once. Such blocks are only watched as in the strict mode. Linux limits how many parts with different rights a program can have, to 65,530 if nobody has changed it. Each block needs two.
+- Each block needs at least one page of memory, 4 KB on most computers, and some microseconds more. All blocks of a server with a small map can have their own pages with `-memguard '*'`.
+- The report exists on Linux (x86 and ARM with 64 bits) and Windows. Elsewhere, the engine only crashes.
+- If the system uses the memory for the engine, for example when it reads from a file, it returns an error instead of stopping the engine.
+
+## AddressSanitizer
+
+    make sv-release DP_RUST=enabled DP_ALLOC_DIAG=1 DP_SANITIZE=address STRIP=:
+
+This builds an engine in which the compiler tests each use of memory in C code, on Linux. The memory system tells it which bytes belong to nobody: headers, the areas behind blocks, and freed blocks as long as they are kept. The strict mode does that, so it is the default in such a build. Without this, a sanitizer only knows what the system gave to the engine, and misses the area between the data and the end of that.
+
+It finds more than the guard mode: reads in front of blocks, all pools at once, and variables that aren't in a pool. It doesn't test Rust code, except for functions of the C library that Rust calls. The engine is slower in all it does.
+
+ThreadSanitizer finds nothing in the test where threads use the memory at the same time. It needs a nightly version of Rust:
+
+    cd rust/oracle
+    CFLAGS=-fsanitize=thread RUSTFLAGS=-Zsanitizer=thread cargo +nightly test --release -Zbuild-std \
+        --target x86_64-unknown-linux-gnu --features memory_diagnostics --test zone -- threads
 
 ## How it is made
 
@@ -70,5 +112,7 @@ A small block takes about 0.3 to 0.5 µs instead of 0.12 µs with `track`, and o
 - `crates/dp-ffi/src/zone.rs` is what C calls: it locks, asks the system for memory and prints.
 - `crates/dp-ffi/src/zone/report.rs` has the commands. They copy what they need while the pools are locked, and write the text afterwards.
 - `crates/dp-ffi/src/zone/diagnostics.rs` has the modes of diagnostic builds and the texts about mistakes. `crates/dp-memory/src/strict.rs` finds them. No function of the engine is called while the pools are locked, and a report that needs memory itself doesn't start another one.
-- `rust/oracle/tests/zone_strict.rs` makes each mistake of the table on purpose. The other tests of the memory system run in all modes, and `smoke.py --strict-memory` and `verify.py` run a server in the strict mode.
+- `rust/oracle/tests/zone_strict.rs` makes each mistake of the table on purpose. The other tests of the memory system run in all modes, and `smoke.py --memory strict`, `smoke.py --memory guard` and `verify.py` run a server in these modes.
+- `crates/dp-memory/src/guard.rs` has a table with an entry for each page, which says what block it belongs to. `crates/dp-ffi/src/zone/guard.rs` asks the system for pages, and has what runs after a wrong use. That can happen at any moment, so it only reads the table, without a lock and without allocating anything. It comes before the function of the engine for crashes, and always leaves the rest to that one. `rust/oracle/tests/zone_guard.rs` makes such mistakes in processes of their own.
+- `crates/dp-memory/src/poison.rs` tells AddressSanitizer about blocks. `rust/oracle/tests/zone_asan.rs` tests this byte by byte, and GitHub runs it and a server with AddressSanitizer.
 - `crates/dp-ffi/src/zone/counting.rs` counts the memory of Rust code, without a lock, because Rust may allocate at any time and in any thread.
