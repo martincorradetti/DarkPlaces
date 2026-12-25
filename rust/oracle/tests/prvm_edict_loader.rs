@@ -1214,7 +1214,7 @@ fn odd_translations_match() {
     unsafe { set("prvm_language", c"xx") };
     let words = [
         "Hello", "x", " ", "\\n", "\\\"", "\"", "\\\\", "\\400", "\\777", "\\08", "\\1234", "\\0",
-        "\\x41", "ä", "#", "msgid ", "\\\r", "\t", "\\8", "\x01",
+        "\\x41", "ä", "#", "msgstr ", "\\\r", "\t", "\\8", "\x01",
     ];
     let ends = [
         "\"\n", "\"\r\n", "\" \n", "\n", "\"\n\n", "\"\r\r\n", "\"\n\t",
@@ -1222,16 +1222,20 @@ fn odd_translations_match() {
     let mut found = 0;
     for _ in 0..600 {
         let mut file = String::from("msgid \"Hello\"\nmsgstr \"first\"\n");
-        let line = |rng: &mut Rng| {
+        // An original text always starts with a complete line.
+        let line = |rng: &mut Rng, is_complete: bool| {
             let mut s = String::from("\"");
             for _ in 0..1 + rng.below(4) {
                 s += words[rng.below(words.len())];
             }
-            let end = ends[[0, 0, 0, 0, 1, 1, 2, 3, 4, 5, 6][rng.below(11)]];
-            s + "z" + end
+            let mut end = [0, 0, 0, 0, 1, 1, 2, 3, 4, 5, 6][rng.below(11)];
+            if is_complete && [2, 3, 5].contains(&end) {
+                end = 0;
+            }
+            s + "z" + ends[end]
         };
         for _ in 0..rng.below(12) {
-            file += [
+            let start = [
                 "msgid ",
                 "msgid ",
                 "msgid ",
@@ -1245,8 +1249,9 @@ fn odd_translations_match() {
                 "msgid\t",
                 "msgstr[0] ",
             ][rng.below(12)];
-            for _ in 0..1 + rng.below(3) {
-                file += &line(&mut rng);
+            file += start;
+            for i in 0..1 + rng.below(3) {
+                file += &line(&mut rng, i == 0 && start == "msgid ");
             }
             if rng.below(6) == 0 {
                 file += "msgid \"Hello\"\n";
