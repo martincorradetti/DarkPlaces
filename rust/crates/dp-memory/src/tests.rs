@@ -827,3 +827,33 @@ fn guarded_blocks_have_their_own_pages() {
     all.end();
     pages::end(range);
 }
+
+/// If the system can't open pages, there is no block, and nothing is noted.
+#[cfg(feature = "diagnostics")]
+#[test]
+fn pages_that_stay_closed_are_not_used() {
+    use pages::{PAGE, is_closed};
+
+    let range = pages::range(40, 10);
+    // SAFETY: the range is new.
+    let mut guard = unsafe { Guard::new(range, 6, b"*") };
+    let first = guard.take(7 * PAGE, 16).unwrap();
+    let next = first.addr() + 9 * PAGE;
+    assert!(guard.take(3 * PAGE, 16).is_none());
+    assert_eq!(guard.counts(), (1, 1));
+    assert!(is_closed(next));
+    // SAFETY: the table stays until the end.
+    let find = |address| unsafe { look_up(&range, address) };
+    assert!(find(next).is_none());
+    // SAFETY: as above.
+    let near = |address| unsafe { look_up_before(&range, address) };
+    assert_eq!(near(next + 5 * PAGE).unwrap().block.size, 7 * PAGE);
+    assert!(near(first.addr()).is_none() && near(first.addr() - 1).is_none());
+    assert!(range.contains(next) && range.contains(range.start.addr()));
+    assert!(!range.contains(range.start.addr() - 1));
+    assert!(!range.contains(range.start.addr() + 40 * PAGE));
+    let second = guard.take(20, 16).unwrap();
+    assert_eq!(second.addr(), next);
+    assert_eq!(guard.counts(), (2, 2));
+    pages::end(range);
+}

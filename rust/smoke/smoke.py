@@ -775,13 +775,28 @@ def without_diagnostics(lines):
         if line.startswith(("memory_go_on is ", "memory_reports is ")):
             count += 1
             continue
-        if line.startswith("Memory diagnostics: "):
+        if line.startswith(("Memory diagnostics: ", "Memory guard: the system ")):
             continue
         if count and re.match(r"\d+ cvar", line):
             number, rest = line.split(" ", 1)
             line, count = f"{int(number) - count} {rest}", 0
         result.append(line)
     return result
+
+
+def check_memory(binary, gamedir, data, mode):
+    """Whether the engine really tests its memory in this way, and not only thinks so."""
+    shutil.copytree(data, gamedir)
+    command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-port", "26125", "+map", "flooded",
+               "+defer", "1", "memreport", "+defer", "1.5", "quit"]
+    done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, cwd=gamedir, timeout=TIMEOUT)
+    text = re.sub("\x1b\\[[0-9;]*m", "", done.stdout.decode(errors="replace")).replace("\r", "")
+    wanted = [rf"Memory diagnostics: {mode}$", r"Strict: 0 mistakes so far, "]
+    if mode == "guard":
+        wanted.append(r"Guard: [1-9]\d* blocks have pages of their own, ")
+    for line in wanted:
+        if done.returncode or not re.search("^" + line, text, re.M):
+            raise SystemExit(f"{binary}: exit code {done.returncode}, no line like {line!r}:\n" + text[-3000:])
 
 
 def run_settings(binary, gamedir, data, client):
@@ -1614,7 +1629,7 @@ def main():
     parser.add_argument("--write-data", type=Path, metavar="DIR", help="only write the game data, to a new directory")
     parser.add_argument("--data", type=Path, metavar="DIR", help="use game data written earlier")
     parser.add_argument("--screenshots", type=Path, metavar="DIR", help="copy the screenshots here")
-    parser.add_argument("--memory", metavar="MODE", help="what the last executable does to test its memory: strict or guard (needs DP_ALLOC_DIAG=1)")
+    parser.add_argument("--memory", choices=("strict", "guard"), help="what the last executable does to test its memory (needs DP_ALLOC_DIAG=1)")
     parser.add_argument("executables", nargs="*")
     args = parser.parse_args()
     assert md4(b"abc").hex() == "a448017aaf21d8525fc10ae87aa6729d"
@@ -1664,6 +1679,8 @@ def main():
             sounds.update(run_saved_games(binary, root / "saved", data, args.client))
             sounds.update(run_settings(binary, root / "settings", data, args.client))
             sounds.update(run_programs(binary, root / "programs", data, args.client))
+            if args.memory and binary == args.executables[-1]:
+                check_memory(binary, root / "memory", data, args.memory)
             mistakes = list(root.rglob("memmistakes.txt"))
             if mistakes:
                 raise SystemExit(f"{binary}: the memory system found a mistake:\n" + mistakes[0].read_text(errors="replace"))

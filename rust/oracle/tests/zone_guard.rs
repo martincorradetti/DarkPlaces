@@ -77,6 +77,7 @@ fn make(mistake: &str) {
     };
     match mistake {
         "read past" => read(small.wrapping_add(24)),
+        "read behind" => read(large.wrapping_add(20_000)),
         "write past" => write(large.wrapping_add(10_100)),
         "read freed" => {
             free(data);
@@ -114,6 +115,11 @@ fn make(mistake: &str) {
             // SAFETY: this ends the process.
             unsafe { raise(11) };
         }
+        #[cfg(target_os = "linux")]
+        "other signal" => {
+            // SAFETY: as above.
+            unsafe { raise(7) };
+        }
         _ => unreachable!("{mistake}"),
     }
 }
@@ -132,14 +138,29 @@ extern "C" fn crash(number: c_int) {
     unsafe { _exit(40 + number) };
 }
 
+/// The same for the other signal, to see which function is called.
+#[cfg(target_os = "linux")]
+extern "C" fn other_crash(number: c_int) {
+    // SAFETY: this has no conditions.
+    unsafe { _exit(60 + number) };
+}
+
 /// Not a test by itself: the other processes run this.
 #[test]
 fn mistake() {
     let Ok(name) = std::env::var(MISTAKE) else {
         return;
     };
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: the function only ends the process.
+        unsafe { signal(7, other_crash) };
+        // Where the program starts, to compare the place of the instruction.
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+        println!("\nstart {}", maps.split('-').next().unwrap());
+    }
     #[cfg(unix)]
-    if name == "handled" || name == "sent" {
+    if ["handled", "sent", "other signal"].contains(&&name[..]) {
         // SAFETY: the function only ends the process.
         unsafe { signal(11, crash) };
     }
@@ -148,15 +169,21 @@ fn mistake() {
 
 /// Makes a mistake in another process. Returns its exit code and what it wrote.
 fn result(name: &str) -> (Option<i32>, String) {
+    let (code, text, _) = results(name);
+    (code, text)
+}
+
+/// The same, and what it printed.
+fn results(name: &str) -> (Option<i32>, String, String) {
     let program = std::env::current_exe().unwrap();
     let mut command = Command::new(program);
     command.args(["mistake", "--exact", "--nocapture", "--test-threads=1"]);
     let output = command.env(MISTAKE, name).output().unwrap();
     assert!(!output.status.success(), "{name} doesn't end the process");
     let text = String::from_utf8_lossy(&output.stderr).into_owned();
-    let all = String::from_utf8_lossy(&output.stdout);
+    let all = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(!all.contains("not stopped"), "{name}: {all}");
-    (output.status.code(), text)
+    (output.status.code(), text, all)
 }
 
 #[test]
@@ -219,6 +246,47 @@ fn wrong_accesses_are_reported() {
     }
 }
 
+/// Where no block has been, the nearest one is named.
+#[test]
+fn pages_without_a_block_are_reported() {
+    let (_, text) = result("read behind");
+    if !HAS_REPORTS {
+        return;
+    }
+    let what = if cfg!(target_arch = "aarch64") {
+        "read or written"
+    } else {
+        "read"
+    };
+    for part in [
+        format!("Memory mistake: something was {what} where no block is\n"),
+        String::from("  the nearest one in front of it is\n"),
+        String::from("of 10000 bytes at 0x"),
+        String::from(" is 10000 bytes after the end\n"),
+        String::from("  by the instruction at 0x"),
+    ] {
+        assert!(text.contains(&part), "no {part:?} in {text}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_instruction_can_be_found() {
+    if !HAS_REPORTS {
+        return;
+    }
+    let (_, text, printed) = results("read past");
+    let number = |text: &str, before: &str| {
+        let start = text.find(before).expect(before) + before.len();
+        let digits = text[start..].split(|c: char| !c.is_ascii_hexdigit());
+        usize::from_str_radix(digits.into_iter().next().unwrap(), 16).unwrap()
+    };
+    let start = number(&printed, "\nstart ");
+    let instruction = number(&text, "by the instruction at 0x");
+    let place = &text[text.find("  which is ").unwrap()..];
+    assert_eq!(number(place, "+0x"), instruction - start, "{text}");
+}
+
 /// The report comes first, and then whatever was there before.
 #[test]
 fn others_get_the_crash() {
@@ -236,6 +304,17 @@ fn others_get_the_crash() {
         assert_eq!(code, Some(51));
         assert!(!text.contains("Memory mistake"), "{text}");
     }
+    #[cfg(target_os = "linux")]
+    assert_eq!(result("other signal").0, Some(67));
+}
+
+/// How many bytes of memory the program has.
+#[cfg(target_os = "linux")]
+fn memory_used() -> usize {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let line = status.lines().find(|line| line.starts_with("VmRSS:"));
+    let number = line.unwrap().split_whitespace().nth(1).unwrap();
+    number.parse::<usize>().unwrap() << 10
 }
 
 /// More blocks than can have their own pages, and many more that come and go.
@@ -269,6 +348,8 @@ fn there_are_limits() {
     start(&[c"-memguard", c"Zone", c"-memguardsize", c"300"]);
     printed();
     let mut blocks: Vec<_> = (0..1000).map(|i| block(1 + i * 7, 16)).collect();
+    #[cfg(target_os = "linux")]
+    let used = memory_used();
     for i in 0..200_000 {
         let place = i * 7919 % blocks.len();
         free(std::mem::replace(
@@ -276,6 +357,10 @@ fn there_are_limits() {
             block(1 + i % 9000, 16),
         ));
     }
+    // The system has back what the freed ones needed. All pages together are 300 MB. The table for
+    // them takes 18, and what this test notes about locks 47.
+    #[cfg(target_os = "linux")]
+    assert!(memory_used() < used + (150 << 20));
     // SAFETY: this only writes a list.
     let text = unsafe {
         let words = [c"memreport".as_ptr()];
@@ -292,4 +377,28 @@ fn there_are_limits() {
     free(data);
     let text = printed();
     assert!(text.contains("a block was freed again\n"), "{text}");
+    // The system needs some parts for other things, whatever the user wants.
+    start(&[
+        c"-memguard",
+        c"Zone",
+        c"-memguardblocks",
+        c"9999999",
+        c"-memguardsize",
+        if cfg!(target_pointer_width = "64") {
+            c"1024"
+        } else {
+            c"128"
+        },
+    ]);
+    let text = printed();
+    let is_limited = text.contains("Memory guard: the system only has space for ");
+    assert_eq!(is_limited, cfg!(target_os = "linux"), "{text}");
+    // Windows has no limit, but Wine has that of Linux and doesn't say so.
+    let count = if cfg!(windows) { 20_000 } else { 40_000 };
+    let blocks: Vec<_> = (0..count).map(|_| block(24, 16)).collect();
+    std::thread::spawn(|| vec![1_u8; 1 << 24].len())
+        .join()
+        .unwrap();
+    blocks.into_iter().for_each(free);
+    assert!(!printed().contains("Memory mistake"));
 }

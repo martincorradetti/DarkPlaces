@@ -85,9 +85,10 @@ This goes to the standard error output, and on Windows also to a debugger. Then 
 | `-memguardsize MB` | How much space there is for addresses. Only blocks that exist need real memory | 1024, or 128 in programs for 32 bits |
 
 - The data ends as close to the closed page as its alignment allows. Up to 15 bytes can be between them with the usual alignment. A pattern is there, so a change is noticed when the block is freed, as in the strict mode, but reading isn't noticed.
+- If an address is in a closed page that belongs to no block, the report has the nearest block in front of it.
 - What is in front of a block is only tested as in the strict mode.
 - Addresses of freed blocks are used again as late as possible, after all others. Until then, using them stops the engine.
-- If there are too many blocks, or no space for a large one, the engine says so once. Such blocks are only watched as in the strict mode. Linux limits how many parts with different rights a program can have, to 65,530 if nobody has changed it. Each block needs two.
+- If there are too many blocks, or no space for a large one, the engine says so once. Such blocks are only watched as in the strict mode. Linux limits how many parts with different rights a program can have, to 65,530 if nobody has changed it. Each block needs two, and the engine keeps 15,000 for everything else, so more than about 25,000 blocks need a higher `vm.max_map_count`. It says so if `-memguardblocks` is more than that.
 - Each block needs at least one page of memory, 4 KB on most computers, and some microseconds more. All blocks of a server with a small map can have their own pages with `-memguard '*'`.
 - The report exists on Linux (x86 and ARM with 64 bits) and Windows. Elsewhere, the engine only crashes.
 - If the system uses the memory for the engine, for example when it reads from a file, it returns an error instead of stopping the engine.

@@ -294,3 +294,25 @@ pub unsafe fn look_up(range: &Range, address: usize) -> Option<Found> {
         })
     }
 }
+
+/// What [`look_up`] says about the nearest page in front of the one with this address about which
+/// it knows something.
+///
+/// # Safety
+///
+/// The same.
+pub unsafe fn look_up_before(range: &Range, address: usize) -> Option<Found> {
+    let start = range.start.addr();
+    let number = (address.checked_sub(start)? / range.page).min(range.count);
+    // SAFETY: the caller guarantees this.
+    (0..number)
+        .rev()
+        .find_map(|number| unsafe { look_up(range, start + number * range.page) })
+}
+
+impl Range {
+    /// Whether an address is in one of the pages.
+    pub fn contains(&self, address: usize) -> bool {
+        (address.wrapping_sub(self.start.addr())) / self.page < self.count
+    }
+}

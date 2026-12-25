@@ -185,7 +185,7 @@ pub fn start() {
     // COMMANDLINEOPTION: Memory: -memguardsize MB is how much space -memdebug guard has for blocks and closed pages (default 1024, or 128 in programs for 32 bits)
     let size = number(c"-memguardsize", GUARD_SIZE, 1 << 20).min(isize::MAX as usize >> 20) << 20;
     // COMMANDLINEOPTION: Memory: -memguardblocks NUMBER is how many blocks -memdebug guard watches like this at the same time (default 25000), all others are only watched as with -memdebug strict
-    let blocks = number(c"-memguardblocks", GUARD_BLOCKS, 1 << 24);
+    let blocks = blocks_wanted().min(guard::most_blocks());
     LazyLock::force(&START);
     let guard = guarded.then(|| guard::start(size, blocks, pools)).flatten();
     GUARD.store(guard.is_some(), Relaxed);
@@ -202,6 +202,11 @@ pub fn start() {
     MISTAKES.store(0, Relaxed);
 }
 
+/// How many blocks the guard mode should watch at the same time.
+fn blocks_wanted() -> usize {
+    number(c"-memguardblocks", GUARD_BLOCKS, 1 << 24)
+}
+
 /// Says what is chosen, and adds the settings and commands.
 pub fn announce() {
     print(match mode_wanted() {
@@ -212,6 +217,12 @@ pub fn announce() {
         b"track" => "Memory diagnostics: track\n",
         _ => "^3-memdebug: choose count, track, strict or guard. This is track\n",
     });
+    let most = guard::most_blocks();
+    if GUARD.load(Relaxed) && blocks_wanted() > most {
+        print(&format!(
+            "^3Memory guard: the system only has space for {most} blocks with pages of their own\n"
+        ));
+    }
     MEMORY_GO_ON.register();
     MEMORY_REPORTS.register();
     HAS_SETTINGS.store(true, Relaxed);

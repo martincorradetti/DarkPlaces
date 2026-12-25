@@ -35,7 +35,7 @@ pub use block::{
 };
 pub use frames::{Frames, GROUPS, Span, Usage};
 #[cfg(feature = "diagnostics")]
-pub use guard::{Found, Guard, Page, Range, look_up};
+pub use guard::{Found, Guard, Page, Range, look_up, look_up_before};
 #[cfg(feature = "diagnostics")]
 pub use strict::{KEEP, Kind, Known, Mistake, Strict, WIDTH};
 pub use subsystem::{short, subsystem};

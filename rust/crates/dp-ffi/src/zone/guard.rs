@@ -4,13 +4,13 @@
 //! block it was, and leaves the rest to what the engine does for all crashes. It can run at any
 //! moment and in any thread, so it never waits for a lock and never allocates anything.
 
-use core::ffi::{CStr, c_char};
+use core::ffi::CStr;
 use core::fmt::{self, Write};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 use std::time::Instant;
 
-use dp_memory::{Found, Guard, Moment, Page, Place, Range, look_up, short};
+use dp_memory::{Found, Guard, Moment, Page, Place, Range, look_up, look_up_before, short};
 
 use super::diagnostics::START;
 
@@ -22,9 +22,18 @@ static RANGE: AtomicPtr<Range> = AtomicPtr::new(ptr::null_mut());
 pub fn start(size: usize, blocks: usize, pools: &[u8]) -> Option<Guard> {
     let page = system::page_size();
     let count = (size / page).min(u32::MAX as usize - 1);
+    if count == 0 {
+        return None;
+    }
+    let table_size = count * size_of::<Page>();
+    let pages = system::table(table_size).cast::<Page>();
+    if pages.is_null() {
+        return None;
+    }
     let start = system::reserve(count * page);
-    let pages = system::table(count * size_of::<Page>()).cast::<Page>();
-    if count == 0 || start.is_null() || pages.is_null() {
+    if start.is_null() {
+        // SAFETY: nothing uses the table yet.
+        unsafe { system::release(pages.cast(), table_size) };
         return None;
     }
     let range = Range {
@@ -41,6 +50,15 @@ pub fn start(size: usize, blocks: usize, pools: &[u8]) -> Option<Guard> {
     // SAFETY: the pages are new and closed, and the table is new and zero.
     Some(unsafe { Guard::new(range, blocks, pools) })
 }
+
+/// How many blocks can have their own pages without taking from the system what the rest of the
+/// program needs.
+pub fn most_blocks() -> usize {
+    system::most_parts().saturating_sub(OTHER_PARTS) / 2
+}
+
+/// How many parts with different rights are left for threads, libraries and large blocks.
+const OTHER_PARTS: usize = 15_000;
 
 /// What an instruction did with an address.
 #[derive(Clone, Copy)]
@@ -85,10 +103,17 @@ fn fault(access: Access) -> bool {
         return false;
     }
     // SAFETY: the range stays until the end, and so does its table.
-    let Some(found) = (unsafe { look_up(&*range, access.address) }) else {
-        return false;
+    let (found, is_near) = unsafe {
+        let range = &*range;
+        if !range.contains(access.address) {
+            return false;
+        }
+        match look_up(range, access.address) {
+            Some(found) => (Some(found), false),
+            None => (look_up_before(range, access.address), true),
+        }
     };
-    say(|text| describe(text, access, &found));
+    say(|text| describe(text, access, found.as_ref(), is_near));
     // This asks the system, which could wait for something. What matters is written already.
     system::name_module(access.instruction, |name, offset| {
         say(|text| writeln!(text, "  which is {name}+{offset:#x}"));
@@ -96,25 +121,54 @@ fn fault(access: Access) -> bool {
     true
 }
 
-fn describe(text: &mut Text, access: Access, found: &Found) -> fmt::Result {
+/// `is_near` means that the address isn't in the block, which is only the nearest in front of it.
+fn describe(text: &mut Text, access: Access, found: Option<&Found>, is_near: bool) -> fmt::Result {
     let Access {
         address,
         is_write,
         instruction,
     } = access;
-    let block = &found.block;
-    let end = block.address + block.size;
     let what = match is_write {
         Some(true) => "written",
         Some(false) => "read",
         None => "read or written",
     };
+    if is_near {
+        writeln!(
+            text,
+            "\nMemory mistake: something was {what} where no block is"
+        )?;
+    }
+    if let Some(found) = found {
+        describe_block(text, address, found, is_near, what)?;
+    } else {
+        writeln!(text, "  the address is {address:#x}")?;
+    }
+    if instruction != 0 {
+        writeln!(text, "  by the instruction at {instruction:#x}")?;
+    }
+    Ok(())
+}
+
+fn describe_block(
+    text: &mut Text,
+    address: usize,
+    found: &Found,
+    is_near: bool,
+    what: &str,
+) -> fmt::Result {
+    let block = &found.block;
+    let end = block.address + block.size;
     let place = match block.freed {
         Some(_) => "in a freed block",
         None if address >= end => "past the end of a block",
         None => "in front of a block",
     };
-    writeln!(text, "\nMemory mistake: something was {what} {place}")?;
+    if is_near {
+        writeln!(text, "  the nearest one in front of it is")?;
+    } else {
+        writeln!(text, "\nMemory mistake: something was {what} {place}")?;
+    }
     let name = found.pool.map(|c| c as u8);
     let name = CStr::from_bytes_until_nul(&name).unwrap_or_default();
     writeln!(
@@ -140,9 +194,6 @@ fn describe(text: &mut Text, access: Access, found: &Found) -> fmt::Result {
     write_moment(text, "allocated", block.place, block.origin.moment)?;
     if let Some((by, moment)) = block.freed {
         write_moment(text, "freed", by, moment)?;
-    }
-    if instruction != 0 {
-        writeln!(text, "  by the instruction at {instruction:#x}")?;
     }
     Ok(())
 }
@@ -176,7 +227,14 @@ fn write_moment(text: &mut Text, title: &str, place: Place, moment: Moment) -> f
 /// # Safety
 ///
 /// The name must be a string.
-unsafe fn module(name: *const c_char, offset: usize, then: impl FnOnce(&str, usize)) {
+#[cfg(any(
+    windows,
+    all(
+        target_os = "linux",
+        any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")
+    )
+))]
+unsafe fn module(name: *const core::ffi::c_char, offset: usize, then: impl FnOnce(&str, usize)) {
     // SAFETY: the caller guarantees this.
     let name = unsafe { CStr::from_ptr(name) }.to_str().unwrap_or("?");
     then(name.rsplit(['/', '\\']).next().unwrap_or(name), offset);
@@ -184,11 +242,11 @@ unsafe fn module(name: *const c_char, offset: usize, then: impl FnOnce(&str, usi
 
 #[cfg(unix)]
 mod system {
-    use core::ffi::{c_int, c_long, c_void};
+    use core::ffi::{c_int, c_void};
     use core::ptr;
 
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    type Offset = c_long;
+    type Offset = core::ffi::c_long;
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     type Offset = i64;
 
@@ -201,6 +259,7 @@ mod system {
             file: c_int,
             offset: Offset,
         ) -> *mut c_void;
+        fn munmap(start: *mut c_void, size: usize) -> c_int;
         fn mprotect(start: *mut c_void, size: usize, protection: c_int) -> c_int;
         fn getpagesize() -> c_int;
         #[link_name = "write"]
@@ -241,10 +300,38 @@ mod system {
         map(size, READ_WRITE)
     }
 
+    /// Gives back memory from `table`.
+    ///
+    /// # Safety
+    ///
+    /// Nothing may use it anymore.
+    pub unsafe fn release(start: *mut u8, size: usize) {
+        // SAFETY: the caller guarantees this.
+        unsafe { munmap(start.cast(), size) };
+    }
+
+    /// How many parts with different rights the program can have.
+    pub fn most_parts() -> usize {
+        if cfg!(any(target_os = "linux", target_os = "android")) {
+            let text = std::fs::read_to_string("/proc/sys/vm/max_map_count");
+            let number = text.ok().and_then(|text| text.trim().parse().ok());
+            number.unwrap_or(65_530)
+        } else {
+            usize::MAX
+        }
+    }
+
     /// See `Range::open`.
     pub unsafe fn open(start: *mut u8, size: usize) -> bool {
-        // SAFETY: the caller has pages of the range. This fails if there are too many parts.
-        unsafe { mprotect(start.cast(), size, READ_WRITE) == 0 }
+        // SAFETY: the caller has pages of the range. This fails if there are too many parts, maybe
+        // after some of the pages are open.
+        unsafe {
+            let is_open = mprotect(start.cast(), size, READ_WRITE) == 0;
+            if !is_open {
+                close(start, size);
+            }
+            is_open
+        }
     }
 
     /// See `Range::close`.
@@ -519,6 +606,7 @@ mod system {
     const COMMIT: u32 = 0x1000;
     const RESERVE: u32 = 0x2000;
     const DECOMMIT: u32 = 0x4000;
+    const RELEASE: u32 = 0x8000;
     const NO_ACCESS: u32 = 1;
     const READ_WRITE: u32 = 4;
     const ACCESS_VIOLATION: u32 = 0xc000_0005;
@@ -541,6 +629,21 @@ mod system {
     pub fn table(size: usize) -> *mut u8 {
         // SAFETY: as above.
         unsafe { VirtualAlloc(ptr::null_mut(), size, RESERVE | COMMIT, READ_WRITE).cast() }
+    }
+
+    /// Gives back memory from `table`.
+    ///
+    /// # Safety
+    ///
+    /// Nothing may use it anymore.
+    pub unsafe fn release(start: *mut u8, _size: usize) {
+        // SAFETY: the caller guarantees this. The system knows the size.
+        unsafe { VirtualFree(start.cast(), 0, RELEASE) };
+    }
+
+    /// There is no limit for the number of parts.
+    pub fn most_parts() -> usize {
+        usize::MAX
     }
 
     /// See `Range::open`. Only reserving goes in steps of 64 KB, but not this.

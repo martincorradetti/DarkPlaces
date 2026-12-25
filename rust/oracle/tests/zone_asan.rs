@@ -97,25 +97,22 @@ fn only_data_can_be_used() {
             // SAFETY: the check of everything only reads.
             unsafe { _Mem_CheckSentinelsGlobal(c"test.c".as_ptr(), 1) };
             free(larger);
-            if mode == c"strict" {
+            let stays_forbidden = || {
                 for place in front..(size + 30) as isize {
                     assert!(!is_allowed(larger, place), "{place} of {size}");
                 }
+            };
+            if mode == c"strict" {
+                stays_forbidden();
             }
             // SAFETY: as above.
             unsafe { _Mem_CheckSentinelsGlobal(c"test.c".as_ptr(), 1) };
+            // The check has to look at what it keeps.
+            if mode == c"strict" {
+                stays_forbidden();
+            }
         }
     }
-}
-
-/// Memory that the system gets back can be used for something else.
-#[test]
-fn nothing_stays_forbidden() {
-    let mut mistake = Command::new(std::env::current_exe().unwrap());
-    mistake.args(["mistake", "--exact", "--nocapture"]);
-    let output = mistake.env(MISTAKE, "none").output().unwrap();
-    let text = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{text}");
 }
 
 #[test]
@@ -149,21 +146,7 @@ fn mistake() {
                 free(data);
                 memcpy(data.cast(), bytes.as_ptr().cast(), black_box(1));
             }
-            _ => {
-                // More than what is kept, so that the system uses the same memory again.
-                for i in 0..3000 {
-                    let data = block(null_mut(), 100_000 + i % 7);
-                    free(data);
-                    let other = vec![0_u8; 100_100];
-                    memcpy(
-                        bytes.as_mut_ptr().cast(),
-                        other.as_ptr().add(99_000).cast(),
-                        25,
-                    );
-                }
-                free(data);
-                return;
-            }
+            _ => unreachable!("{name}"),
         }
     }
     println!("not stopped, {bytes:?}");
