@@ -154,10 +154,26 @@ fn debug(messages: c_int, checks: c_int, larger: f32) {
     console();
 }
 
+/// The arguments of the engine. Diagnostic builds know more about blocks, but do the same.
+struct Arguments([*const c_char; 4]);
+
+// SAFETY: constants.
+unsafe impl Sync for Arguments {}
+
+static ARGUMENTS: Arguments = Arguments([
+    c"darkplaces".as_ptr(),
+    c"-memdebug".as_ptr(),
+    c"track".as_ptr(),
+    null(),
+]);
+
 /// Starts both versions again, without a lock.
 fn start() {
     // SAFETY: the caller has the lock. Pools of earlier tests stay.
     unsafe {
+        if cfg!(feature = "memory_diagnostics") {
+            oracle_set_arguments(3, ARGUMENTS.0.as_ptr());
+        }
         c_Memory_Init();
         Memory_Init();
         c_Memory_Shutdown();
@@ -294,7 +310,8 @@ impl Game {
                     assert!(bytes(data, size).iter().all(|&byte| byte == 0));
                 }
                 if alignment <= 16 {
-                    assert_eq!(offset(data[0]), offset(data[1]));
+                    let more = 32 * usize::from(cfg!(feature = "memory_diagnostics"));
+                    assert_eq!(offset(data[0]) + more, offset(data[1]));
                 }
                 self.note(data, size, pool);
             }
@@ -350,7 +367,8 @@ impl Game {
                 if !missing {
                     let all = text.as_bytes_with_nul();
                     assert!(data.iter().all(|&data| bytes(data, all.len()) == all));
-                    assert_eq!(offset(data[0]), offset(data[1]));
+                    let more = 32 * usize::from(cfg!(feature = "memory_diagnostics"));
+                    assert_eq!(offset(data[0]) + more, offset(data[1]));
                     self.note(data, all.len(), pool);
                 }
             }
@@ -834,6 +852,17 @@ fn commands_match() {
         }
         results.push(out);
     }
+    // C doesn't have these.
+    let is_new = |line: &&str| {
+        let new = ["memreport", "memtop", "memframe"].map(|name| format!("command {name} for 3: "));
+        line.starts_with("Memory diagnostics: ") || new.iter().any(|new| line.starts_with(new))
+    };
+    let new = results[1].split_inclusive('\n').filter(is_new).count();
+    assert_eq!(new, 3 + usize::from(cfg!(feature = "memory_diagnostics")));
+    let old = results[1]
+        .split_inclusive('\n')
+        .filter(|line| !is_new(line));
+    results[1] = old.collect();
     assert_eq!(results[0], results[1]);
     expect(
         &results[0],

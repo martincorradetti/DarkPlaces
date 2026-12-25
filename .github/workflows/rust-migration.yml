@@ -48,12 +48,20 @@ jobs:
             DP_ALLOC=${{ matrix.rust == 'enabled' && 'c' || 'rust' }}
           mv darkplaces-dedicated darkplaces-dedicated-mixed
           mv kept darkplaces-dedicated
+      - name: Server that knows more about its memory
+        if: matrix.rust == 'enabled'
+        run: |
+          mv darkplaces-dedicated kept
+          make -j"$(nproc)" sv-release DP_RUST=enabled DP_ALLOC_DIAG=1 CC="cc -Werror" STRIP=true
+          mv darkplaces-dedicated darkplaces-dedicated-diagnostic
+          mv kept darkplaces-dedicated
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.rust }}
           path: |
             darkplaces-dedicated
             darkplaces-dedicated-mixed
+            darkplaces-dedicated-diagnostic
             darkplaces-sdl
 
   linux-equivalence:
@@ -92,8 +100,10 @@ jobs:
       - run: chmod +x linux-*/darkplaces-*
       - name: Dedicated server
         run: python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated
-      - name: Dedicated server with the other memory system
-        run: python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated-mixed linux-enabled/darkplaces-dedicated-mixed
+      - name: Dedicated server with other memory systems
+        run: |
+          python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated-mixed linux-enabled/darkplaces-dedicated-mixed
+          python3 rust/smoke/smoke.py linux-disabled/darkplaces-dedicated linux-enabled/darkplaces-dedicated-diagnostic
       - name: Client
         run: |
           xvfb-run -a -s "-screen 0 1024x768x24" python3 rust/smoke/smoke.py --client --screenshots screenshots \
@@ -150,11 +160,19 @@ jobs:
         run: make -j"$(nproc)" sv-release sdl-release DP_MAKE_TARGET=mingw DP_LINK_JPEG=dlopen DP_RUST=${{ matrix.rust }} CC=gcc STRIP=true DO_LD=true
       - name: Link
         run: make -j"$(nproc)" sv-release sdl-release DP_MAKE_TARGET=mingw DP_LINK_JPEG=dlopen DP_RUST=${{ matrix.rust }} CC=gcc STRIP=true
+      - name: Server that knows more about its memory
+        if: matrix.rust == 'enabled'
+        run: |
+          mv darkplaces-dedicated.exe kept.exe
+          make -j"$(nproc)" sv-release DP_MAKE_TARGET=mingw DP_LINK_JPEG=dlopen DP_RUST=enabled DP_ALLOC_DIAG=1 CC=gcc STRIP=true
+          mv darkplaces-dedicated.exe darkplaces-dedicated-diagnostic.exe
+          mv kept.exe darkplaces-dedicated.exe
       - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.rust }}
           path: |
             darkplaces-dedicated.exe
+            darkplaces-dedicated-diagnostic.exe
             darkplaces-sdl.exe
 
   windows-equivalence:
@@ -175,6 +193,8 @@ jobs:
             mingw-w64-ucrt-x86_64-rust
       - name: Rust against the original C functions
         run: cd rust/oracle && cargo test --locked --release -- --include-ignored
+      - name: The memory system as in diagnostic builds
+        run: cd rust/oracle && cargo test --locked --release --features memory_diagnostics --test 'zone*'
 
   windows-runtime:
     name: Runtime / Windows
@@ -202,6 +222,8 @@ jobs:
         run: |
           python rust/smoke/smoke.py --data smoke-data \
             windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated.exe
+          python rust/smoke/smoke.py --data smoke-data \
+            windows-disabled/darkplaces-dedicated.exe windows-enabled/darkplaces-dedicated-diagnostic.exe
       - name: Client
         run: |
           for build in disabled enabled; do

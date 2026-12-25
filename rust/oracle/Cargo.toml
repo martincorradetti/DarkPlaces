@@ -19,6 +19,10 @@ dp-model = { path = "../crates/dp-model" }
 dp-net = { path = "../crates/dp-net" }
 dp-render = { path = "../crates/dp-render" }
 
+[features]
+# The memory system as in builds with DP_ALLOC_DIAG=1. Only for the tests that start with `zone`.
+memory_diagnostics = ["dp-ffi/memory_diagnostics"]
+
 [build-dependencies]
 cc = "1"
 

@@ -19,6 +19,7 @@ prvm_prog_t *Bridge_Programs(int *count);
 const char *Bridge_ForcedGame(void);
 qbool Bridge_IsDedicated(void);
 size_t Bridge_MemorySize(void *data);
+unsigned int *Bridge_FrameCounter(void);
 
 // Where the client keeps what it knows about entities. Described again in client.rs.
 typedef struct clientview_s
@@ -807,4 +808,10 @@ entityview_t Bridge_EntityView(void)
 const char *Bridge_Arguments(cmd_state_t *cmd)
 {
 	return Cmd_Args(cmd);
+}
+
+// for zone.c, which counts what is allocated in each frame
+unsigned int *Bridge_FrameCounter(void)
+{
+	return &host.framecount;
 }

@@ -3,15 +3,32 @@
 //! [`Memory`] has the list of pools and does what `zone.c` did. It never prints, never ends the
 //! engine, doesn't lock anything and doesn't ask the system for memory: the caller does all
 //! that, and reports what is wrong when nothing here is in use anymore.
+//!
+//! It counts blocks and bytes for each pool, for all together and for each frame. With the
+//! feature `diagnostics`, it can also track where each block comes from and how long it lives.
 
 #![no_std]
 
+#[cfg(any(feature = "diagnostics", test))]
+extern crate std;
+
 mod block;
+mod frames;
+mod subsystem;
+#[cfg(feature = "diagnostics")]
+mod tracker;
 
 use core::ffi::{CStr, c_uint, c_void};
 use core::ptr;
 
-pub use block::{Header, NAME, OVERHEAD, Place, Pool, Seed, Side, Summary, memory_layout, space};
+pub use block::{
+    Counters, Header, Moment, NAME, OVERHEAD, Origin, POOL_SPACE, Place, Pool, Seed, Side, Summary,
+    memory_layout, space,
+};
+pub use frames::{Frames, GROUPS, Span, Usage};
+pub use subsystem::{short, subsystem};
+#[cfg(feature = "diagnostics")]
+pub use tracker::{Name, Record, Tracker};
 
 /// A block or pool that isn't as it should be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +50,14 @@ pub struct Memory {
     seed: Seed,
     /// Changes when a block or pool goes away.
     removals: usize,
+    /// Bytes that were asked for.
+    size: usize,
+    counters: Counters,
+    /// What was allocated in which frame.
+    pub frames: Frames,
+    /// Where blocks come from, if that is wanted.
+    #[cfg(feature = "diagnostics")]
+    pub tracker: Option<Tracker>,
 }
 
 impl Memory {
@@ -42,7 +67,22 @@ impl Memory {
             pools: ptr::null_mut(),
             seed: Seed(seed),
             removals: 0,
+            size: 0,
+            counters: Counters {
+                peak: 0,
+                blocks: 0,
+                made: 0,
+                made_bytes: 0,
+            },
+            frames: Frames::new(),
+            #[cfg(feature = "diagnostics")]
+            tracker: None,
         }
+    }
+
+    /// The bytes in all pools that were asked for, and what has happened to all blocks.
+    pub fn counters(&self) -> (usize, Counters) {
+        (self.size, self.counters)
     }
 
     /// A number that changes when a block or pool goes away. While it is the same, all that
@@ -60,7 +100,7 @@ impl Memory {
     ///
     /// # Safety
     ///
-    /// The memory must be for this only, and `parent` a pool or null.
+    /// The memory must be for this only and have [`POOL_SPACE`], and `parent` a pool or null.
     pub unsafe fn insert_pool(
         &mut self,
         memory: *mut Pool,
@@ -72,6 +112,14 @@ impl Memory {
         // SAFETY: the caller guarantees this.
         unsafe { Pool::write(memory, name, flags, parent, self.pools, place, self.seed) };
         self.pools = memory;
+        #[cfg(feature = "diagnostics")]
+        if let Some(tracker) = &mut self.tracker {
+            // SAFETY: the pool is complete now.
+            unsafe {
+                let number = tracker.name_number(Pool::summary(memory).name);
+                Pool::set_name_number(memory, number);
+            }
+        }
     }
 
     /// Makes a block out of new memory, and returns where its data is, which isn't set yet.
@@ -87,12 +135,26 @@ impl Memory {
         size: usize,
         alignment: usize,
         place: Place,
+        moment: Moment,
     ) -> *mut c_void {
         // SAFETY: the caller guarantees this.
         unsafe {
             Pool::count(pool, size, alignment + OVERHEAD + size);
             let block = Header::write(memory, pool, size, alignment, place, self.seed);
             Pool::link(pool, block);
+            #[cfg(feature = "diagnostics")]
+            if let Some(tracker) = &mut self.tracker {
+                let name = Pool::name_number(pool);
+                Header::set_origin(block, tracker.add(place, name, size, moment));
+            }
+            self.size = self.size.wrapping_add(size);
+            let counters = &mut self.counters;
+            counters.peak = counters.peak.max(self.size);
+            counters.blocks += 1;
+            counters.made += 1;
+            counters.made_bytes += size as u64;
+            self.frames.advance(moment.frame);
+            self.frames.count(size);
             Header::data(block)
         }
     }
@@ -103,11 +165,25 @@ impl Memory {
     /// # Safety
     ///
     /// The block must exist.
-    pub unsafe fn remove(&mut self, block: *mut Header) -> Result<*mut u8, Violation> {
+    #[cfg_attr(
+        not(feature = "diagnostics"),
+        expect(unused_variables, reason = "only the tracker needs the moment")
+    )]
+    pub unsafe fn remove(
+        &mut self,
+        block: *mut Header,
+        moment: Moment,
+    ) -> Result<*mut u8, Violation> {
         // SAFETY: the caller guarantees this.
         unsafe {
             if Header::is_linked(block) {
                 self.removals = self.removals.wrapping_add(1);
+                self.size = self.size.wrapping_sub(Header::size(block));
+                self.counters.blocks -= 1;
+                #[cfg(feature = "diagnostics")]
+                if let Some(tracker) = &mut self.tracker {
+                    tracker.remove(Header::origin(block), Header::size(block), moment);
+                }
                 Ok(Header::unlink(block))
             } else {
                 Err(Violation::NotLinked)

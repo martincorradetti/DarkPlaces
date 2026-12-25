@@ -6,6 +6,9 @@
 //! base ... | Header (its last field is a check value) | data | check value (4 bytes)
 //! ```
 //!
+//! With the feature `diagnostics`, an [`Origin`] is in front of the header. A pool has its
+//! [`Counters`] behind the part that C knows.
+//!
 //! Everything about a block is reached through one pointer to all of it. References to headers
 //! and pools don't exist, not even for a moment, because others can change the links between
 //! them.
@@ -65,6 +68,62 @@ pub struct Pool {
     check_end: c_uint,
 }
 
+/// What has happened to blocks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counters {
+    /// The most bytes that were in use at once.
+    pub peak: usize,
+    /// How many blocks there are.
+    pub blocks: usize,
+    /// How many there have been.
+    pub made: u64,
+    /// The bytes of all those together.
+    pub made_bytes: u64,
+}
+
+/// A pool with what C doesn't know about.
+#[repr(C)]
+struct Whole {
+    pool: Pool,
+    counters: Counters,
+    /// The number of its name, see `Tracker`.
+    #[cfg(feature = "diagnostics")]
+    name: u32,
+}
+
+/// The size of the memory that a pool needs.
+pub const POOL_SPACE: usize = size_of::<Whole>();
+
+/// When and by whom something was done.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Moment {
+    /// The frame.
+    pub frame: u32,
+    /// Which thread it was. Only known if blocks are tracked.
+    pub thread: u32,
+    /// Nanoseconds since the start. Only known if blocks are tracked.
+    pub time: u64,
+}
+
+/// What is known about a block in diagnostic builds.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Origin {
+    /// When it was allocated.
+    pub moment: Moment,
+    /// Which block it was, starting with 1.
+    pub sequence: u64,
+    /// The number of the place, see `Tracker`.
+    pub place: u32,
+}
+
+/// The space for an [`Origin`], which keeps the data aligned as without it.
+const EXTRA: usize = if cfg!(feature = "diagnostics") {
+    size_of::<Origin>().next_multiple_of(16)
+} else {
+    0
+};
+
 /// Space for the name of a pool, with the zero at the end.
 pub const NAME: usize = 128;
 /// What a block needs besides its data and alignment.
@@ -92,7 +151,7 @@ pub enum Side {
 
 /// The size of the memory that a block needs, or `None` if there can't be so much.
 pub fn space(size: usize, alignment: usize) -> Option<usize> {
-    size.checked_add(alignment)?.checked_add(OVERHEAD)
+    size.checked_add(alignment)?.checked_add(OVERHEAD + EXTRA)
 }
 
 impl Header {
@@ -133,9 +192,11 @@ impl Header {
         // SAFETY: at most `alignment - 1` bytes are left out, so that all of it fits. The system
         // aligns the base for any type, and so for the header if the alignment is smaller.
         unsafe {
-            let data = base.addr() + size_of::<Self>();
+            let data = base.addr() + EXTRA + size_of::<Self>();
             let gap = data.wrapping_neg() & (alignment - 1);
-            let this = base.add(gap).cast::<Self>();
+            let this = base.add(gap + EXTRA).cast::<Self>();
+            #[cfg(feature = "diagnostics")]
+            Self::set_origin(this, Origin::default());
             this.write(Self {
                 base: base.cast(),
                 link: Link {
@@ -152,6 +213,28 @@ impl Header {
             end.write_unaligned(seed.at(end));
             this
         }
+    }
+
+    /// What is known about how it was allocated.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn origin(this: *mut Self) -> Origin {
+        // SAFETY: there is space for this in front of each header.
+        unsafe { this.byte_sub(EXTRA).cast::<Origin>().read() }
+    }
+
+    /// Changes it.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn set_origin(this: *mut Self, origin: Origin) {
+        // SAFETY: as above.
+        unsafe { this.byte_sub(EXTRA).cast::<Origin>().write(origin) };
     }
 
     unsafe fn end(this: *mut Self) -> *mut u32 {
@@ -240,6 +323,7 @@ impl Header {
             (*pool).size = (*pool).size.wrapping_sub(size);
             // The space for alignment was added, but isn't removed, as in C.
             (*pool).real_size = (*pool).real_size.wrapping_sub(OVERHEAD + size);
+            (*Pool::counters_of(pool)).blocks -= 1;
             (*this).base.cast()
         }
     }
@@ -250,7 +334,7 @@ impl Pool {
     ///
     /// # Safety
     ///
-    /// `this` must have space for a pool, and `parent` be a pool or null.
+    /// `this` must have [`POOL_SPACE`], and `parent` be a pool or null.
     pub unsafe fn write(
         this: *mut Self,
         name: &CStr,
@@ -284,7 +368,38 @@ impl Pool {
                 name: copy,
                 check_end: seed.at(&raw const (*this).check_end),
             });
+            Self::counters_of(this).write(Counters::default());
+            #[cfg(feature = "diagnostics")]
+            Self::set_name_number(this, 0);
         }
+    }
+
+    /// Where its counters are.
+    unsafe fn counters_of(this: *mut Self) -> *mut Counters {
+        // SAFETY: each pool is a part of a `Whole`.
+        unsafe { &raw mut (*this.cast::<Whole>()).counters }
+    }
+
+    /// The number of its name.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn name_number(this: *mut Self) -> u32 {
+        // SAFETY: as above.
+        unsafe { (*this.cast::<Whole>()).name }
+    }
+
+    /// Changes the number of its name.
+    ///
+    /// # Safety
+    ///
+    /// See the rules of the module.
+    #[cfg(feature = "diagnostics")]
+    pub unsafe fn set_name_number(this: *mut Self, number: u32) {
+        // SAFETY: as above.
+        unsafe { (*this.cast::<Whole>()).name = number };
     }
 
     /// The check value that was overwritten, if any.
@@ -312,6 +427,8 @@ impl Pool {
         unsafe {
             (*this).size = (*this).size.wrapping_add(size);
             (*this).real_size = (*this).real_size.wrapping_add(space);
+            let counters = Self::counters_of(this);
+            (*counters).peak = (*counters).peak.max((*this).size);
         }
     }
 
@@ -332,6 +449,10 @@ impl Pool {
             };
             (*next).previous = link;
             (*ring).next = link;
+            let counters = Self::counters_of(this);
+            (*counters).blocks += 1;
+            (*counters).made += 1;
+            (*counters).made_bytes += (*block).size as u64;
         }
     }
 
@@ -424,6 +545,7 @@ impl Pool {
                 real_size: (*this).real_size,
                 shown_size: (*this).shown_size,
                 is_empty: Self::block_after(this, ptr::null_mut()).is_none(),
+                counters: *Self::counters_of(this),
             }
         }
     }
@@ -456,6 +578,8 @@ pub struct Summary {
     pub shown_size: usize,
     /// Whether it has no blocks.
     pub is_empty: bool,
+    /// What has happened to its blocks.
+    pub counters: Counters,
 }
 
 /// The sizes and offsets of [`Header`] and [`Pool`], to compare them with C.

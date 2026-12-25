@@ -11,6 +11,9 @@ The memory system (`zone.c`) can also be chosen by itself, to compare or to go b
 
     make sv-release DP_RUST=enabled DP_ALLOC=c     # all of Rust, but C's memory system
     make sv-release DP_ALLOC=rust                  # everything from C, but Rust's memory system
+    make sv-release DP_RUST=enabled DP_ALLOC_DIAG=1    # knows more about each block, for finding mistakes
+
+[docs/MEMORY.md](docs/MEMORY.md) says what Rust's memory system can show.
 
 `DP_RUST` works with every target of the GNU makefile. Switching it relinks the
 engine and needs no `make clean`. For Windows, add `DP_MAKE_TARGET=mingw`. When

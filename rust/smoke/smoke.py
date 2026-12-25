@@ -768,11 +768,27 @@ SETTINGS_COMMANDS = [
 ]
 
 
+def without_diagnostics(lines):
+    """Without what the engine only says with DP_ALLOC_DIAG=1: its mode, and two more settings."""
+    result, count = [], 0
+    for line in lines:
+        if line.startswith(("memory_go_on is ", "memory_reports is ")):
+            count += 1
+            continue
+        if line.startswith("Memory diagnostics: "):
+            continue
+        if count and re.match(r"\d+ cvar", line):
+            number, rest = line.split(" ", 1)
+            line, count = f"{int(number) - count} {rest}", 0
+        result.append(line)
+    return result
+
+
 def run_settings(binary, gamedir, data, client):
     """What the engine says about its settings, and the files that it saves them to."""
     shutil.copytree(data, gamedir)
     (gamedir / "id1" / "settings.cfg").write_text("\n".join([*SETTINGS_COMMANDS, ""]))
-    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(26123 + bool(client)), "+developer", "1"]
+    command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-port", str(26123 + bool(client)), "+developer", "1"]
     if client:
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
     else:
@@ -795,6 +811,7 @@ def run_settings(binary, gamedir, data, client):
     # Not the name of the executable, and a random number. Other messages can depend on the time.
     words = ' is "', "cvar", "is a command", "Unknown command ", "wrong number ", "Saving config ", "execing "
     lines = [line for line in lines if any(word in line for word in words) and not line.startswith(("cmdline is ", "qport is "))]
+    lines = without_diagnostics(lines)
     for expected in "smoke_new is \"7\" [\"5\"] What it is for", "unset: unable to delete cvar \"smoke_number\"", '3 cvars beginning with "smoke_"':
         if not any(expected in line for line in lines):
             raise SystemExit(f"{binary}: no line with {expected!r}:\n" + "\n".join(lines[-3000:]))
@@ -863,7 +880,7 @@ def run_programs(binary, gamedir, data, client):
         # Everything after the map is loaded happens in one frame, because the server also runs
         # the program in each frame, and how many there are depends on the time.
         (gamedir / "id1" / "programs.cfg").write_text("\n".join(["wait", commands[0], "wait", *commands[1:], "echo PROGRAMS done", "quit", ""]))
-        command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(26133 + 2 * index + bool(client)), "+developer", "1"]
+        command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-port", str(26133 + 2 * index + bool(client)), "+developer", "1"]
         if client:
             command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
         command += ["+map", "flooded", "+defer", "1", "exec programs.cfg"]
@@ -882,7 +899,7 @@ def run_programs(binary, gamedir, data, client):
             # Not how the map is loaded and shown, which happens in other orders on slow computers.
             lines = lines[lines.index("PROGRAMS start"):lines.index("PROGRAMS done")]
         # Not how long functions took, and what depends on the time, such as the number of frames.
-        messages[f"messages about programs, {name}"] = [line for line in lines if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|.*\d% StartFrame$", line)]
+        messages[f"messages about programs, {name}"] = [line for line in without_diagnostics(lines) if not re.match(r"\d+\.\d{4} |.*(profile reset|used by QC code)|.*\d% StartFrame$", line)]
     if not client:
         messages["texts for translators"] = (gamedir / "user" / "id1" / "progs.dat.pot").read_text().splitlines()
         for text in 'It "works".', "Unreferenced string", "Unreferenced edict", "Dumping to progs.dat.pot":
@@ -1195,10 +1212,18 @@ def new_lines(lines):
     return new
 
 
+# More that is on the command line of an executable.
+OPTIONS = {}
+
+
+def executable(binary):
+    return [str(Path(binary).resolve()), *OPTIONS.get(binary, [])]
+
+
 def run(binary, gamedir, client, threads=0):
     port = free_port()
     log = gamedir / "smoke.log"
-    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(port),
+    command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-port", str(port),
                "+developer", "1", "+rcon_password", PASSWORD.decode(),
                # Monsters, and random textures and shapes, have to come out the same each time.
                "+sv_random_seed", "1"]
@@ -1381,7 +1406,7 @@ def run_saved_games(binary, gamedir, data, client):
     """The games that the engine saves after loading others, and what it says. A client
     then plays the last one."""
     shutil.copytree(data, gamedir)
-    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(free_port()), "+developer", "1"]
+    command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-port", str(free_port()), "+developer", "1"]
     if client:
         command += ["-nosound", "+vid_fullscreen", "0", "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "0"]
     command += ["+exec", "saved.cfg"] + ([] if client else ["+defer", "1", "quit"])
@@ -1410,7 +1435,7 @@ def run_demos(binary, gamedir, data):
     records and plays them."""
     shutil.copytree(data, gamedir)
     (gamedir / "id1" / "sound.cfg").write_text("")  # the map runs this
-    command = [str(Path(binary).resolve()), "-basedir", ".", "-userdir", "user", "-port", str(free_port()), "-nosound",
+    command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-port", str(free_port()), "-nosound",
                "-difftest_clock", "0.05", "-difftest_recordinput", "+developer", "1", "+vid_fullscreen", "0",
                "+vid_width", "320", "+vid_height", "240", "+cl_startdemos", "1", "+exec", "demos.cfg"]
     try:
@@ -1589,6 +1614,7 @@ def main():
     parser.add_argument("--write-data", type=Path, metavar="DIR", help="only write the game data, to a new directory")
     parser.add_argument("--data", type=Path, metavar="DIR", help="use game data written earlier")
     parser.add_argument("--screenshots", type=Path, metavar="DIR", help="copy the screenshots here")
+    parser.add_argument("--strict-memory", action="store_true", help="the last executable tests its memory strictly (needs DP_ALLOC_DIAG=1)")
     parser.add_argument("executables", nargs="*")
     args = parser.parse_args()
     assert md4(b"abc").hex() == "a448017aaf21d8525fc10ae87aa6729d"
@@ -1597,6 +1623,8 @@ def main():
         return
     if len(args.executables) not in (1, 2):
         parser.error("give one or two executables")
+    if args.strict_memory:
+        OPTIONS[args.executables[-1]] = ["-memdebug", "strict"]
 
     results = []
     with tempfile.TemporaryDirectory(prefix="dp-smoke-") as tmp:
@@ -1636,6 +1664,9 @@ def main():
             sounds.update(run_saved_games(binary, root / "saved", data, args.client))
             sounds.update(run_settings(binary, root / "settings", data, args.client))
             sounds.update(run_programs(binary, root / "programs", data, args.client))
+            mistakes = list(root.rglob("memmistakes.txt"))
+            if mistakes:
+                raise SystemExit(f"{binary}: the memory system found a mistake:\n" + mistakes[0].read_text(errors="replace"))
             results.append((lines, images, sounds))
         if args.client and len(results) == 2:
             threads = [sounds.pop("thread, samples") for _, _, sounds in results]

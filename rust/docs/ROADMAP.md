@@ -43,8 +43,8 @@ The order comes from [migration_order.csv](analysis/data/migration_order.csv), e
 | Step | What | State |
 |---|---|---|
 | 1 | The pools and blocks in Rust, equal to C. `DP_ALLOC` chooses the version | Done |
-| 2 | What uses how much: now, at most, per frame and per part of the engine, with console commands | Next |
-| 3 | A strict mode that tests more, finds memory that is never freed, and reports in detail | |
+| 2 | What uses how much: now, at most, per frame and per part of the engine, with console commands | Done |
+| 3 | A strict mode that tests more, finds memory that is never freed, and reports in detail | Next |
 | 4 | A mode with protected pages around blocks, and runs with sanitizers | |
 | 5 | Long games, changes of maps, demos and players in a network, compared with C in memory and time | |
 

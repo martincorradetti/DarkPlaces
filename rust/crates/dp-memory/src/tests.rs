@@ -1,6 +1,3 @@
-extern crate std;
-
-use core::mem::size_of;
 use std::alloc::{Layout, alloc, dealloc};
 use std::vec::Vec;
 
@@ -35,7 +32,7 @@ impl Checked {
     }
 
     fn pool(&mut self, name: &CStr, flags: c_uint) -> *mut Pool {
-        let pool = self.take(size_of::<Pool>()).cast();
+        let pool = self.take(POOL_SPACE).cast();
         // SAFETY: the memory is new.
         unsafe {
             self.memory
@@ -47,14 +44,17 @@ impl Checked {
     fn block(&mut self, pool: *mut Pool, size: usize, alignment: usize) -> *mut c_void {
         let memory = self.take(space(size, alignment).unwrap());
         // SAFETY: the memory is new, and the tests only use pools that exist.
-        unsafe { self.memory.insert(memory, pool, size, alignment, HERE) }
+        unsafe {
+            self.memory
+                .insert(memory, pool, size, alignment, HERE, Moment::default())
+        }
     }
 
     fn free(&mut self, block: *mut Header) {
         // SAFETY: the tests only free blocks that exist.
         let memory = unsafe {
             assert_eq!(Header::damage(block, self.memory.seed()), None);
-            self.memory.remove(block).unwrap()
+            self.memory.remove(block, Moment::default()).unwrap()
         };
         self.give(memory);
     }
@@ -182,4 +182,159 @@ fn pools_come_and_go() {
     let none = unsafe { all.memory.remove_pool(ptr::null_mut()) };
     assert_eq!(none, Err(Violation::UnknownPool));
     all.end();
+}
+
+#[test]
+fn counters_follow_the_blocks() {
+    let mut pools = Checked::new(7);
+    let (one, two) = (pools.pool(c"one", 0), pools.pool(c"two", 0));
+    let a = pools.block(one, 100, 16);
+    let b = pools.block(two, 50, 1);
+    let summary = |pool| {
+        // SAFETY: the pools exist.
+        let summary = unsafe { Pool::summary(pool) };
+        (summary.size, summary.counters)
+    };
+    let counters = |peak, blocks, made, made_bytes| Counters {
+        peak,
+        blocks,
+        made,
+        made_bytes,
+    };
+    assert_eq!(pools.memory.counters(), (150, counters(150, 2, 2, 150)));
+    // SAFETY: both blocks exist.
+    unsafe {
+        pools.free(Header::of(a));
+        let c = pools.block(two, 10, 16);
+        assert_eq!(summary(one), (0, counters(100, 0, 1, 100)));
+        assert_eq!(summary(two), (60, counters(60, 2, 2, 60)));
+        assert_eq!(pools.memory.counters(), (60, counters(150, 2, 3, 160)));
+        pools.free(Header::of(b));
+        pools.free(Header::of(c));
+    }
+    assert_eq!(pools.memory.counters(), (0, counters(150, 0, 3, 160)));
+    for pool in [one, two] {
+        // SAFETY: they exist and are empty.
+        unsafe { pools.memory.remove_pool(pool).unwrap() };
+        pools.give(pool.cast());
+    }
+}
+
+#[test]
+fn frames_without_allocations_are_counted() {
+    let mut frames = Frames::new();
+    frames.advance(0);
+    frames.count(1000);
+    frames.advance(3);
+    assert_eq!((frames.start.blocks, frames.start.bytes), (1, 1000));
+    for _ in 0..12 {
+        frames.count(5);
+    }
+    frames.advance(4);
+    frames.advance(3);
+    frames.count(100);
+    // The current frame isn't over.
+    assert_eq!(frames.whole.all.blocks, 12);
+    frames.advance(9);
+    let whole = frames.whole;
+    assert_eq!(whole.groups, [1, 1, 0, 0]);
+    assert_eq!((whole.most.0, whole.largest.0), (3, 4));
+    assert_eq!((whole.all.blocks, whole.all.bytes), (13, 160));
+    // The frames 1, 2 and 5 to 8 had none.
+    assert_eq!(whole.frames(9), (8, 6));
+    frames.restart();
+    assert_eq!(frames.recent.frames(9), (0, 0));
+    for _ in 0..1000 {
+        frames.count(0);
+    }
+    frames.advance(10);
+    assert_eq!(frames.recent.groups, [0, 0, 0, 1]);
+    assert_eq!(frames.recent.frames(10), (1, 0));
+    assert_eq!(frames.whole.groups, [1, 1, 0, 1]);
+}
+
+#[test]
+fn files_and_pools_name_the_subsystem() {
+    for (file, pool, part) in [
+        ("gl_rmain.c", "Renderer", "renderer"),
+        ("snd_mem.rs", "sound", "sound"),
+        ("fs.c", "sound", "sound"),
+        ("fs.c", "Temporary Memory", "temporary"),
+        ("zone.rs", "maps/stormkeep.bsp", "maps and models"),
+        ("fs.c", "progs.dat", "game programs"),
+        ("../../../console.c", "Zone", "console"),
+        ("../../../zone.c", "sound", "sound"),
+        ("prvm_edict/strings.rs", "Server Progs", "game programs"),
+        ("cl_particles.c", "client (long term memory)", "renderer"),
+        ("cl_main.c", "client (long term memory)", "client"),
+        ("unknown.c", "unknown", "other"),
+    ] {
+        assert_eq!(subsystem(file, pool), part, "{file} {pool}");
+    }
+}
+
+#[cfg(feature = "diagnostics")]
+#[test]
+fn origins_and_lifetimes_are_tracked() {
+    let mut pools = Checked::new(3);
+    let before = pools.pool(c"early", 0);
+    let early = pools.block(before, 8, 16);
+    pools.memory.tracker = Some(Tracker::default());
+    let (one, two) = (pools.pool(c"one", 0), pools.pool(c"two", 0));
+    let mut blocks = Vec::new();
+    for (i, pool) in [one, two, one].into_iter().enumerate() {
+        for alignment in [1, 8, 16, 4096] {
+            let memory = pools.take(space(20, alignment).unwrap());
+            let moment = Moment {
+                frame: 5,
+                thread: 1,
+                time: 100 * i as u64,
+            };
+            // SAFETY: the memory is new, and the pool exists.
+            let data = unsafe {
+                pools
+                    .memory
+                    .insert(memory, pool, 20, alignment, HERE, moment)
+            };
+            assert_eq!(data.addr() % alignment, 0);
+            blocks.push(data);
+        }
+    }
+    let records = |pools: &Checked| pools.memory.tracker.as_ref().unwrap().records().to_vec();
+    let found = records(&pools);
+    assert_eq!(found.len(), 2);
+    assert_eq!(
+        (found[0].blocks, found[0].size, found[0].peak),
+        (8, 160, 160)
+    );
+    assert_eq!((found[1].blocks, found[1].made_bytes), (4, 80));
+    // SAFETY: all blocks exist until they are freed here.
+    unsafe {
+        let last = Header::origin(Header::of(blocks[11]));
+        assert_eq!((last.sequence, last.place, last.moment.time), (12, 0, 200));
+        for (frame, time, block) in [(5, 250, blocks[0]), (6, 1300, blocks[1])] {
+            let moment = Moment {
+                frame,
+                thread: 1,
+                time,
+            };
+            let memory = pools.memory.remove(Header::of(block), moment).unwrap();
+            pools.give(memory);
+        }
+        // This one isn't known.
+        pools.free(Header::of(early));
+        let found = records(&pools)[0];
+        let sizes = (found.blocks, found.size, found.peak, found.made);
+        assert_eq!(sizes, (6, 120, 160, 8));
+        let times = (found.time, found.longest, found.same_frame);
+        assert_eq!(times, (1550, 1300, 1));
+        for &block in &blocks[2..] {
+            pools.free(Header::of(block));
+        }
+    }
+    for pool in [before, two, one] {
+        // SAFETY: they exist and are empty.
+        unsafe { pools.memory.remove_pool(pool).unwrap() };
+        pools.give(pool.cast());
+    }
 }

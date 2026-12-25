@@ -7,5 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Knows for each block when, where and by whom it was allocated. Needs 32 bytes more for each.
+diagnostics = []
+
 [lints]
 workspace = true

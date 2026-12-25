@@ -4052,6 +4052,9 @@ pub mod zone {
         ) -> bool;
         pub fn oracle_same_setting(a: *const c_void, b: *const c_void) -> bool;
         pub fn oracle_memory_layout(out: *mut usize) -> usize;
+        pub fn oracle_set_arguments(count: c_int, arguments: *const *const c_char);
+        pub fn oracle_written(length: *mut usize) -> *const u8;
+        pub fn Bridge_FrameCounter() -> *mut c_uint;
         /// The function of a command.
         pub fn oracle_known_command(name: *const c_char) -> unsafe extern "C" fn(*mut c_void);
     }

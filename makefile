@@ -113,6 +113,15 @@ else ifeq ($(DP_ALLOC), rust)
 else ifneq ($(DP_ALLOC),)
 $(error DP_ALLOC: choose c or rust, or leave it empty to follow DP_RUST)
 endif
+# With DP_ALLOC_DIAG=1, the Rust memory system can find out more about each block. -memdebug on
+# the command line of the engine chooses what. This makes each block larger.
+DP_ALLOC_DIAG?=
+ifneq ($(filter-out 0,$(DP_ALLOC_DIAG)),)
+ifeq ($(filter zone,$(RUST_MODULES)),)
+$(error DP_ALLOC_DIAG: only the Rust memory system has this, so choose DP_ALLOC=rust)
+endif
+	RUST_MODULES+=memory_diagnostics
+endif
 # The Rust versions of csprogs.c and world.c don't support the physics engine.
 ifneq ($(DP_LINK_ODE),)
 	RUST_MODULES:=$(filter-out csprogs world,$(RUST_MODULES))

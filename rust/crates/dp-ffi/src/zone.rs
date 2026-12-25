@@ -11,13 +11,18 @@
 #![cfg_attr(feature = "oracle", allow(non_snake_case))]
 #![allow(non_upper_case_globals, reason = "these are the names in C")]
 
+pub mod counting;
+mod report;
+
 use core::cell::UnsafeCell;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering::Relaxed};
 use std::hash::{BuildHasher, Hasher, RandomState};
 
-use dp_memory::{Blocks, Memory, Place, Seed, Side, Summary, Violation, space};
+use dp_memory::{
+    Blocks, Memory, Moment, OVERHEAD, POOL_SPACE, Place, Seed, Side, Summary, Violation, space,
+};
 pub use dp_memory::{Header, Pool, memory_layout};
 
 use crate::engine::{self, Sys_Error};
@@ -99,6 +104,8 @@ static STATE: State = State(UnsafeCell::new(Memory::new(0)));
 static SEED: AtomicU32 = AtomicU32::new(0);
 /// A mutex, or null if there can't be other threads.
 static LOCK: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+/// Where the engine counts frames, or null before the start.
+static FRAMES: AtomicPtr<c_uint> = AtomicPtr::new(ptr::null_mut());
 
 unsafe extern "C" {
     fn malloc(size: usize) -> *mut c_void;
@@ -111,6 +118,8 @@ unsafe extern "C" {
     fn _Thread_UnlockMutex(mutex: *mut c_void, file: *const c_char, line: c_int) -> c_int;
     #[cfg(windows)]
     fn Sys_Sleep(seconds: f64) -> f64;
+    /// Where the engine counts frames.
+    fn Bridge_FrameCounter() -> *mut c_uint;
     fn Bridge_ArgumentCount(command: *mut c_void) -> c_int;
     fn Bridge_Argument(command: *mut c_void, number: c_int) -> *const c_char;
     /// Adds a command for the console.
@@ -138,6 +147,26 @@ fn with<R>(work: impl FnOnce(&mut Memory) -> R) -> R {
         }
         result
     }
+}
+
+/// The number of the frame, which other threads see a bit later.
+fn frame() -> u32 {
+    let frames = FRAMES.load(Relaxed);
+    if frames.is_null() {
+        return 0;
+    }
+    // SAFETY: a variable of the engine, which is only a number.
+    unsafe { AtomicU32::from_ptr(frames).load(Relaxed) }
+}
+
+/// Now, as far as it is needed.
+fn moment() -> Moment {
+    let mut moment = Moment {
+        frame: frame(),
+        ..Moment::default()
+    };
+    diagnostics::add_to(&mut moment);
+    moment
 }
 
 fn seed() -> Seed {
@@ -286,13 +315,10 @@ pub unsafe extern "C" fn _Mem_Alloc(
                 size as f64 / MEGABYTE,
             );
         }
-        let space = space(size, alignment).unwrap_or(usize::MAX);
-        let memory = if space == usize::MAX {
-            ptr::null_mut()
-        } else {
-            system_memory(space)
-        };
+        let memory = space(size, alignment).map_or(ptr::null_mut(), system_memory);
         if memory.is_null() {
+            // What diagnostic builds need in addition isn't shown.
+            let space = size.saturating_add(alignment + OVERHEAD);
             with(|_| Pool::count(pool, size, space));
             show_all();
             Sys_Error(
@@ -303,7 +329,8 @@ pub unsafe extern "C" fn _Mem_Alloc(
                 line,
             );
         }
-        let data = with(|all| all.insert(memory, pool, size, alignment, place));
+        let now = moment();
+        let data = with(|all| all.insert(memory, pool, size, alignment, place, now));
         let mut kept = 0;
         if !old.is_null() {
             let block = Header::of(old);
@@ -342,7 +369,8 @@ unsafe fn free_block(block: *mut Header, place: Place) {
                 Header::size(block) as c_int,
             );
         }
-        match with(|all| all.remove(block)) {
+        let now = moment();
+        match with(|all| all.remove(block, now)) {
             Ok(memory) => free(memory.cast()),
             Err(_) => Sys_Error(
                 c"Mem_Free: not allocated or double freed (free at %s:%i)".as_ptr(),
@@ -393,7 +421,7 @@ pub unsafe extern "C" fn _Mem_AllocPool(
         if developer_memorydebug.integer() != 0 {
             _Mem_CheckSentinelsGlobal(file, line);
         }
-        let pool = system_memory(size_of::<Pool>()).cast::<Pool>();
+        let pool = system_memory(POOL_SPACE).cast::<Pool>();
         if pool.is_null() {
             show_all();
             let text = c"Mem_AllocPool: out of memory (allocpool at %s:%i)".as_ptr();
@@ -771,6 +799,8 @@ pub unsafe extern "C" fn Memory_Init() {
         let seed = RandomState::new().build_hasher().finish() as u32;
         SEED.store(seed, Relaxed);
         with(|all| *all = Memory::new(seed));
+        FRAMES.store(Bridge_FrameCounter(), Relaxed);
+        diagnostics::start();
         let file = FILE.as_ptr();
         let none = ptr::null_mut();
         let (temporary, zone) = (c"Temporary Memory".as_ptr(), c"Zone".as_ptr());
@@ -813,12 +843,95 @@ pub unsafe extern "C" fn Memory_Init_Commands() {
         );
         Cmd_AddCommand(BOTH, c"memlist".as_ptr(), list, c"prints memory pool information (or if used as memlist 5 lists individual allocations of 5K or larger, 0 lists all allocations)".as_ptr());
     }
+    report::add_commands();
+    diagnostics::announce();
     developer_memory.register();
     developer_memorydebug.register();
     developer_memoryreportlargerthanmb.register();
     sys_memsize_physical.register();
     sys_memsize_virtual.register();
     computer::measure();
+}
+
+/// Knowing where each block comes from, in builds with `DP_ALLOC_DIAG=1`.
+#[cfg(feature = "memory_diagnostics")]
+mod diagnostics {
+    use core::cell::Cell;
+    use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+    use std::sync::LazyLock;
+    use std::time::Instant;
+
+    use dp_memory::{Moment, Tracker};
+
+    use super::{argument, engine, with};
+
+    static TRACKING: AtomicBool = AtomicBool::new(false);
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+
+    /// Which thread this is. The main thread is the first one.
+    fn thread() -> u32 {
+        static THREADS: AtomicU32 = AtomicU32::new(0);
+        thread_local! {
+            static NUMBER: Cell<u32> = const { Cell::new(0) };
+        }
+        NUMBER.with(|number| {
+            if number.get() == 0 {
+                number.set(THREADS.fetch_add(1, Relaxed) + 1);
+            }
+            number.get()
+        })
+    }
+
+    pub fn add_to(moment: &mut Moment) {
+        if TRACKING.load(Relaxed) {
+            moment.thread = thread();
+            moment.time = START.elapsed().as_nanos() as u64;
+        }
+    }
+
+    /// Finds out what the user wants, before anything is allocated.
+    pub fn start() {
+        // COMMANDLINEOPTION: Memory: -memdebug MODE chooses what a diagnostic build does: count or track (default, knows where each block comes from and how long it lives)
+        let tracking = argument() != Some(b"count");
+        with(|all| all.tracker = tracking.then(Tracker::default));
+        TRACKING.store(tracking, Relaxed);
+    }
+
+    pub fn announce() {
+        let text = match argument() {
+            Some(b"count") => c"Memory diagnostics: count\n",
+            None | Some(b"track") => c"Memory diagnostics: track\n",
+            Some(_) => c"^3-memdebug: choose count or track. This is track\n",
+        };
+        // SAFETY: a string.
+        unsafe { engine::Con_Print(text.as_ptr()) };
+    }
+}
+
+/// The same in other builds.
+#[cfg(not(feature = "memory_diagnostics"))]
+mod diagnostics {
+    use dp_memory::Moment;
+
+    use super::{argument, engine};
+
+    pub fn add_to(_moment: &mut Moment) {}
+
+    pub fn start() {}
+
+    pub fn announce() {
+        if argument().is_some_and(|mode| mode != b"count") {
+            let text = c"^3-memdebug only works in builds with DP_ALLOC_DIAG=1\n";
+            // SAFETY: a string.
+            unsafe { engine::Con_Print(text.as_ptr()) };
+        }
+    }
+}
+
+/// What comes after `-memdebug` when the engine is started.
+fn argument() -> Option<&'static [u8]> {
+    // SAFETY: a string that exists as long as the engine.
+    engine::argument(c"-memdebug").map(|mode| unsafe { CStr::from_ptr(mode) }.to_bytes())
 }
 
 /// How much memory the computer has.

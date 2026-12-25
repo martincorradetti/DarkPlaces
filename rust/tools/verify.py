@@ -10,7 +10,7 @@ Checks:
     rust         formatting, lints and unit tests of the Rust crates
     compile      every C file and the Rust library, for both values of DP_RUST
     link         server and client, for both; Rust exports what the C file did; the server
-                 also with the memory system of the other (DP_ALLOC)
+                 also with other memory systems (DP_ALLOC and DP_ALLOC_DIAG)
     equivalence  Rust against the original C functions, called side by side
     runtime      both servers and both clients run a generated map (rust/smoke)
     demos        the same demos, frame by frame, in both servers and both clients
@@ -41,8 +41,13 @@ RUST = ROOT / "rust"
 OUT = ROOT / "build-obj" / "verify"
 STATUS = ROOT / "BUILD_STATUS.md"
 CONFIGS = ("disabled", "enabled")
-# The memory system of one with everything else of the other: DP_RUST and DP_ALLOC.
-MIXED = {"disabled-rust": ("disabled", "rust"), "enabled-c": ("enabled", "c")}
+# Other memory systems, with DP_RUST and other flags: that of one with everything else of the
+# other, and one that finds out more about each block.
+MIXED = {
+    "disabled-rust": ("disabled", ("DP_ALLOC=rust",)),
+    "enabled-c": ("enabled", ("DP_ALLOC=c",)),
+    "enabled-diagnostic": ("enabled", ("DP_ALLOC_DIAG=1",)),
+}
 SERVER, CLIENT = "darkplaces-dedicated", "darkplaces-sdl"
 TARGETS = ("sv-release", "sdl-release")
 # Exported by the C file, deliberately absent from Rust, and used by nothing.
@@ -139,7 +144,7 @@ def check_lists():
     oracle = (RUST / "oracle/build.rs").read_text()
     compared = re.findall(r'\(\s*"(\w+)\.c",\s*"(\w+)",\s*&\[', oracle)
     for place, found in {
-        "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default", "oracle"},
+        "dp-ffi features": set(re.findall(r"^(\w+) = ", features, re.M)) - {"default", "oracle", "memory_diagnostics"},
         "dp-ffi default features": set(re.findall(r'"(\w+)"', re.search(r"default = \[(.*?)\]", features, re.S)[1])),
         "oracle/build.rs": set(re.findall(r'\(\s*"(\w+)\.c",\s*&\[', oracle)) | {part for _, part in compared},
     }.items():
@@ -183,10 +188,12 @@ def check_compile():
 
 def check_link():
     whole = {}
-    for name, (config, memory) in MIXED.items():
-        make(config, f"DP_ALLOC={memory}", targets=TARGETS[:1])
-        if (b"zone.rs" in (ROOT / SERVER).read_bytes()) != (memory == "rust"):
-            raise Failed(f"{SERVER}, DP_RUST={config} DP_ALLOC={memory}: the wrong memory system")
+    for name, (config, flags) in MIXED.items():
+        make(config, *flags, targets=TARGETS[:1])
+        binary = (ROOT / SERVER).read_bytes()
+        found = b"zone.rs" in binary, b"Memory diagnostics: " in binary
+        if found != ("DP_ALLOC=c" not in flags, "DP_ALLOC_DIAG=1" in flags):
+            raise Failed(f"{SERVER}, DP_RUST={config} {' '.join(flags)}: the wrong memory system")
         (OUT / name).mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / SERVER, OUT / name / SERVER)
     for config in CONFIGS:
@@ -215,7 +222,7 @@ def check_link():
     for name, before in whole.items():
         if missing := before - symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported:
             raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but not without the parts that are replaced")
-    return "server and client, both configurations; server also with the other memory system"
+    return "server and client, both configurations; server also with other memory systems"
 
 
 def symbols(path):
@@ -224,7 +231,10 @@ def symbols(path):
 
 
 def check_equivalence():
-    out = run("cargo", "test", "--locked", "--release", "--", "--include-ignored", cwd=RUST / "oracle")
+    test = ["cargo", "test", "--locked", "--release"]
+    out = run(*test, "--", "--include-ignored", cwd=RUST / "oracle")
+    # The memory system as in diagnostic builds.
+    out += run(*test, "--features", "memory_diagnostics", "--test", "zone*", cwd=RUST / "oracle")
     return f"{sum(map(int, re.findall(r'(\d+) passed', out)))} differential tests"
 
 
@@ -235,6 +245,7 @@ def check_runtime():
         raise NotRun("run the link check first")
     if not (shutil.which("fteqcc") or shutil.which("fteqcc64")):
         raise NotRun("needs fteqcc")
+    servers = [binaries[SERVER], mixed[:2], (binaries[SERVER][0], mixed[2])]
     smoke = [sys.executable, RUST / "smoke/smoke.py"]
     display = shutil.which("xvfb-run")
     with tempfile.TemporaryDirectory(prefix="dp-smoke-data-") as tmp, ThreadPoolExecutor() as pool:
@@ -243,10 +254,10 @@ def check_runtime():
         run(*smoke, "--write-data", data)
         smoke += ["--data", data]
         # One after the other, because all servers use the same ports.
-        server = pool.submit(lambda: [run(*smoke, *paths) for paths in (binaries[SERVER], mixed)][0])
+        server = pool.submit(lambda: [run(*smoke, *paths) for paths in servers][0])
         client = display and pool.submit(run, display, "-a", "-s", "-screen 0 1024x768x24", *smoke, "--client",
                                          "--screenshots", OUT / "screenshots", *binaries[CLIENT])
-    server = server.result().splitlines()[-1] + ", also with the other memory system"
+    server = server.result().splitlines()[-1] + ", also with other memory systems"
     if not client:
         raise NotRun(f"server {server}, but the client needs xvfb-run")
     client = client.result().splitlines()[-1]

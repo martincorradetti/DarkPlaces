@@ -91,6 +91,8 @@ utf8lib = ["dep:dp-text"]
 wad = ["dep:dp-image"]
 world = ["dep:dp-collision", "dep:dp-math", "dep:dp-net"]
 zone = ["dep:dp-memory"]
+# Not a file: `zone` with more information about each block. See `DP_ALLOC_DIAG` in the makefile.
+memory_diagnostics = ["zone", "dp-memory/diagnostics"]
 
 [dependencies]
 dp-audio = { path = "../dp-audio", optional = true }
