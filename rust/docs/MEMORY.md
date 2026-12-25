@@ -14,7 +14,7 @@ The Rust version of `zone.c` counts what it allocates. This page says how to loo
 
 The user, the console of a server and `rcon` can use these. Other players can't.
 
-- **Size** is what the engine asked for. Headers and alignment come on top, as "actual" in `memlist`.
+- **Size** is what the engine asked for. Headers and alignment come on top, as "actual" in `memlist`. In C, "actual" also grows with each block that is freed; here it is what the system really gave.
 - **Parts of the engine** come from the name of the file that allocates. Some files allocate for others, such as `fs.c` and `zone.c` itself. There, the pool decides. The lists are in [subsystem.rs](../crates/dp-memory/src/subsystem.rs).
 - **Frames:** nobody says when a frame ends, so it is over when something is allocated in a later one. With `sv_threaded 1`, blocks of the server count for the frame that the client is in.
 - **Rust code** uses memory outside of the pools, for example for lists that only it needs. This is only counted, without places. The lists of these commands are in there, too.

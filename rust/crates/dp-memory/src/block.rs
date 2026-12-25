@@ -3,8 +3,11 @@
 //! A block from the system has space for alignment, a [`Header`], the data, and a check value:
 //!
 //! ```text
-//! base ... | Header (its last field is a check value) | data | check value (4 bytes)
+//! base ... | Header (its last field is a check value) | data | check value (4 bytes) | shift
 //! ```
+//!
+//! The shift says what the alignment was, which C forgets. There is always space for it, because
+//! no more than the alignment without one byte is left out at the start.
 //!
 //! With the feature `diagnostics`, an [`Origin`] is in front of the header. A pool has its
 //! [`Counters`] behind the part that C knows.
@@ -211,6 +214,9 @@ impl Header {
             });
             let end = Self::end(this);
             end.write_unaligned(seed.at(end));
+            end.add(1)
+                .cast::<u8>()
+                .write(alignment.trailing_zeros() as u8);
             this
         }
     }
@@ -235,6 +241,12 @@ impl Header {
     pub unsafe fn set_origin(this: *mut Self, origin: Origin) {
         // SAFETY: as above.
         unsafe { this.byte_sub(EXTRA).cast::<Origin>().write(origin) };
+    }
+
+    /// Its alignment.
+    unsafe fn alignment(this: *mut Self) -> usize {
+        // SAFETY: the byte comes right after the check value at the end.
+        1_usize.wrapping_shl(unsafe { Self::end(this).add(1).cast::<u8>().read() }.into())
     }
 
     unsafe fn end(this: *mut Self) -> *mut u32 {
@@ -321,8 +333,8 @@ impl Header {
             (*next).previous = previous;
             let (pool, size) = ((*this).pool, (*this).size);
             (*pool).size = (*pool).size.wrapping_sub(size);
-            // The space for alignment was added, but isn't removed, as in C.
-            (*pool).real_size = (*pool).real_size.wrapping_sub(OVERHEAD + size);
+            let space = Self::alignment(this).wrapping_add(OVERHEAD + size);
+            (*pool).real_size = (*pool).real_size.wrapping_sub(space);
             (*Pool::counters_of(pool)).blocks -= 1;
             (*this).base.cast()
         }

@@ -112,18 +112,24 @@ fn blocks_are_aligned_and_apart() {
 }
 
 #[test]
-fn sizes_are_counted_as_in_c() {
+fn sizes_are_counted() {
     let mut all = Checked::new(1);
     let pool = all.pool(c"one", 1);
     let empty = all.memory.total();
     let data = all.block(pool, 100, 16);
     assert_eq!(all.memory.total(), empty + 100 + 16 + OVERHEAD);
-    // SAFETY: the block and the pool exist.
+    // SAFETY: the blocks and the pool exist.
     let summary = unsafe {
+        for alignment in [1, 8, 4096] {
+            let other = all.block(pool, 7, alignment);
+            let more = 7 + alignment + OVERHEAD;
+            assert_eq!(all.memory.total(), empty + 100 + 16 + OVERHEAD + more);
+            all.free(Header::of(other));
+        }
         all.free(Header::of(data));
         Pool::summary(pool)
     };
-    assert_eq!(all.memory.total(), empty + 16);
+    assert_eq!(all.memory.total(), empty);
     assert!(summary.is_empty && summary.size == 0 && summary.flags == 1);
     all.end();
     assert!(space(usize::MAX, 16).is_none() && space(usize::MAX - 70, 16).is_none());

@@ -137,7 +137,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [192](#192) | Breakpoints for wrong entities | `prvm_edict.c` | Programs can't be loaded anymore | By reading | Same as C |
 | [193](#193) | Loading entities | `prvm_edict.c` | A setting stays after an error | By reading | Same as C |
 | [196](#196) | Too little memory on Windows | `zone.c` | Waits for minutes instead of half a second | By reading | Same as C |
-| [197](#197) | `memlist` and `memstats` | `zone.c` | The "actual" size only grows | Reproduced in a test | Same as C |
+| [197](#197) | `memlist` and `memstats` | `zone.c` | The "actual" size only grows | Reproduced in a test | Corrected |
 
 ## 1
 
@@ -1296,7 +1296,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `zone.c`, `_Mem_FreeBlock`. `_Mem_Alloc` adds the space for alignment to `realsize` of the pool, and freeing a block doesn't subtract it.
 - **Reproduce:** `memlist` or `memstats` during a long game. The "actual" and "total allocated size" grow by 16 bytes with each block that was freed, even if all memory is given back.
 - **Solution:** subtract the alignment, too.
-- **In Rust:** the same as in C.
+- **In Rust:** corrected. A byte behind each block, which was unused before, keeps the alignment.
 
 ## Not a bug in the engine
 

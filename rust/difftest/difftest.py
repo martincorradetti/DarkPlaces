@@ -285,6 +285,7 @@ def measure(report, make, binaries, repeat):
                      if figures[0][name]]
     report.noise = max(noise)
     # Resident memory also depends on the system, so it is only reported.
+    # C counts too much for the pools (KNOWN_BUGS.md, 197), so the heap is what a larger program shows in.
     for name, reference, candidate in report.memory:
         if name != "resident" and candidate > reference * (1 + MEMORY_PERCENT / 100) + MEMORY_BYTES:
             report.failures.append(f"peak {name} memory grew from {reference / 1e6:.2f} to {candidate / 1e6:.2f} MB")

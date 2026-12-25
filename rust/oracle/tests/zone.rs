@@ -115,6 +115,27 @@ fn printed() -> String {
     out
 }
 
+/// The same without what blocks need besides their data. In C, this grows with each block that is
+/// freed, see `actual_sizes`.
+fn compared() -> String {
+    let mut out = String::new();
+    for line in printed().split_inclusive('\n') {
+        let number = [("k (", "k actual)"), ("allocated size: ", "MB)\n")];
+        let place = number.iter().find_map(|(start, end)| {
+            let start = line.find(start)? + start.len();
+            Some(start..start + line[start..].find(end)?)
+        });
+        if let Some(place) = place {
+            out += &line[..place.start];
+            out += "ACTUAL";
+            out += &line[place.end..];
+        } else {
+            out += line;
+        }
+    }
+    out
+}
+
 /// Calls something that may end the engine. Returns whether it did.
 fn caught<F: FnMut()>(mut call: F) -> bool {
     unsafe extern "C" fn run<F: FnMut()>(call: *mut c_void) {
@@ -187,10 +208,10 @@ fn lists(smallest: usize) -> [String; 2] {
     unsafe {
         c_Mem_PrintList(smallest);
         c_Mem_PrintStats();
-        let c = printed();
+        let c = compared();
         Mem_PrintList(smallest);
         Mem_PrintStats();
-        [c, printed()]
+        [c, compared()]
     }
 }
 
@@ -198,6 +219,7 @@ fn lists(smallest: usize) -> [String; 2] {
 struct Block {
     data: [*mut c_void; 2],
     size: usize,
+    alignment: usize,
     pool: usize,
 }
 
@@ -205,6 +227,8 @@ struct PoolPair {
     pools: [*mut Pool; 2],
     parent: Option<usize>,
     children: usize,
+    /// Bytes that were counted, but not allocated, because there weren't so many.
+    missing: usize,
 }
 
 struct ArrayPair {
@@ -249,7 +273,7 @@ impl Game {
             let mut out = false;
             // SAFETY of the call: see `caught`.
             out |= caught(|| call(functions, i));
-            (out, printed())
+            (out, compared())
         });
         assert_eq!(errors[0], errors[1]);
         self.texts += &errors[0].1;
@@ -257,13 +281,18 @@ impl Game {
     }
 
     /// Fills a block and notes it.
-    fn note(&mut self, data: [*mut c_void; 2], size: usize, pool: usize) {
+    fn note(&mut self, data: [*mut c_void; 2], size: usize, alignment: usize, pool: usize) {
         let value = self.rng.bits() as u8;
         for data in data {
             // SAFETY: the block has this size.
             unsafe { data.cast::<u8>().write_bytes(value, size) };
         }
-        self.blocks.push(Block { data, size, pool });
+        self.blocks.push(Block {
+            data,
+            size,
+            alignment,
+            pool,
+        });
     }
 
     fn step(&mut self) {
@@ -313,7 +342,7 @@ impl Game {
                     let more = 32 * usize::from(cfg!(feature = "memory_diagnostics"));
                     assert_eq!(offset(data[0]) + more, offset(data[1]));
                 }
-                self.note(data, size, pool);
+                self.note(data, size, alignment, pool);
             }
             // Free one.
             0 | 1 => {
@@ -351,7 +380,7 @@ impl Game {
                     assert_eq!(bytes(data[0], size), bytes(data[1], size));
                     let kept = size.min(block.size);
                     assert!(bytes(data[1], size)[kept..].iter().all(|&byte| byte == 0));
-                    self.note(data, size, if same { block.pool } else { pool });
+                    self.note(data, size, 16, if same { block.pool } else { pool });
                 }
             }
             // A text.
@@ -369,7 +398,7 @@ impl Game {
                     assert!(data.iter().all(|&data| bytes(data, all.len()) == all));
                     let more = 32 * usize::from(cfg!(feature = "memory_diagnostics"));
                     assert_eq!(offset(data[0]) + more, offset(data[1]));
-                    self.note(data, all.len(), pool);
+                    self.note(data, all.len(), 1, pool);
                 }
             }
             // A new pool, sometimes as a part of another.
@@ -393,6 +422,7 @@ impl Game {
                     pools: made,
                     parent,
                     children: 0,
+                    missing: 0,
                 });
             }
             // Free a pool without parts.
@@ -486,8 +516,7 @@ impl Game {
                 assert_eq!(results[0], results[1]);
                 assert!(results[0][..2] == [true; 2] && !results[0][3]);
             }
-            // SAFETY: all pools exist.
-            10 => unsafe { assert_eq!(c_Mem_TotalAllocated(), Mem_TotalAllocated()) },
+            10 => self.actual_sizes(),
             // A check value changes for a moment.
             11 => {
                 if self.blocks.is_empty() {
@@ -536,8 +565,23 @@ impl Game {
                     }
                 });
                 assert!(ended);
+                if what == 3 {
+                    let missing = &mut self.pools[pool].missing;
+                    *missing = missing.wrapping_add(isize::MAX as usize + 16 + 60);
+                }
             }
         }
+    }
+
+    /// The Rust version knows how much it got from the system, also after blocks were freed.
+    fn actual_sizes(&self) {
+        let blocks = self.blocks.iter();
+        let blocks = blocks.map(|block| block.size + block.alignment + 60);
+        let pools = self.pools.iter().map(|pool| pool.missing.wrapping_add(216));
+        let all = blocks.chain(pools).fold(0, usize::wrapping_add);
+        assert_eq!(Mem_TotalAllocated(), all);
+        // SAFETY: all pools exist.
+        assert!(unsafe { c_Mem_TotalAllocated() } >= all);
     }
 
     fn compare_data(&self) {
@@ -572,6 +616,7 @@ fn random_requests_match() {
                     pools,
                     parent: None,
                     children: 0,
+                    missing: 0,
                 })
                 .into(),
             blocks: Vec::new(),
@@ -586,6 +631,7 @@ fn random_requests_match() {
             }
         }
         debug(0, 0, 16.0);
+        game.actual_sizes();
         let [c, rust] = lists(0);
         assert_eq!(c, rust);
         assert!(game.counts[..13].iter().all(|&count| count > 0));
@@ -950,6 +996,7 @@ fn threads_wait_for_each_other() {
     unsafe {
         Mem_PrintStats();
         assert!(printed().starts_with("2 memory pools, totalling 0 bytes"));
+        assert_eq!(Mem_TotalAllocated(), 2 * 216);
         Memory_Shutdown();
     }
 }
