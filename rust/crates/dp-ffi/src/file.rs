@@ -1,10 +1,10 @@
 //! Files that the engine finds in the game's directories and archives.
 
-use core::ffi::{c_char, c_int, c_void};
-use core::ptr::NonNull;
+use core::ffi::{CStr, c_char, c_int, c_void};
+use core::ptr::{self, NonNull};
 use core::slice;
 
-use crate::engine;
+use crate::{engine, raw};
 
 unsafe extern "C" {
     /// The memory pool for what is only needed for a short time.
@@ -25,6 +25,15 @@ unsafe extern "C" {
     /// Puts a byte back, which is the next one to read then.
     fn FS_UnGetc(file: *mut c_void, byte: u8) -> c_int;
     fn FS_FileSize(file: *mut c_void) -> i64;
+    /// Finds files, or returns null if there are none.
+    fn FS_Search(
+        pattern: *const c_char,
+        ignore_case: c_int,
+        quiet: c_int,
+        archive: *const c_char,
+    ) -> *mut Found;
+    #[allow(dead_code, reason = "which ones are used depends on the features")]
+    fn FS_FreeSearch(search: *mut Found);
 }
 
 /// For positions that count from the start of a file.
@@ -79,6 +88,48 @@ impl Drop for Contents {
     fn drop(&mut self) {
         // SAFETY: allocated by the engine, and not used again.
         unsafe { engine::free(self.data.cast(), c"file.rs", line!()) };
+    }
+}
+
+/// `fssearch_t`
+#[repr(C)]
+struct Found {
+    count: c_int,
+    names: *mut *mut c_char,
+    buffer: *mut c_char,
+}
+
+/// The files that match a pattern.
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+pub struct Search(NonNull<Found>);
+
+#[allow(dead_code, reason = "which ones are used depends on the features")]
+impl Search {
+    /// Finds the files. Upper and lower case letters are the same.
+    ///
+    /// # Safety
+    ///
+    /// `pattern` must be a C string.
+    pub unsafe fn new(pattern: *const c_char, quiet: bool) -> Option<Self> {
+        // SAFETY: the caller guarantees this.
+        NonNull::new(unsafe { FS_Search(pattern, 1, quiet.into(), ptr::null()) }).map(Self)
+    }
+
+    /// Their names, sorted.
+    pub fn names(&self) -> impl Iterator<Item = &CStr> {
+        // SAFETY: there are this many C strings, which nothing changes.
+        unsafe {
+            let found = self.0.as_ref();
+            let names = raw::slice(found.names, raw::length(found.count));
+            names.iter().map(|&name| CStr::from_ptr(name))
+        }
+    }
+}
+
+impl Drop for Search {
+    fn drop(&mut self) {
+        // SAFETY: it isn't used again.
+        unsafe { FS_FreeSearch(self.0.as_ptr()) };
     }
 }
 

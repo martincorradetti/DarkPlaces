@@ -43,6 +43,7 @@ mod mod_skeletal;
 mod model_brush_bsp;
 mod model_brush_trace;
 mod model_shared_geometry;
+mod model_shared_materials;
 mod model_shared_mesh;
 mod model_sprite;
 mod palette;
@@ -159,6 +160,7 @@ fn main() {
     model_brush_bsp::run(&bench);
     model_brush_trace::run(&bench);
     model_shared_geometry::run(&bench);
+    model_shared_materials::run(&bench);
     model_shared_mesh::run(&bench);
     model_sprite::run(&bench);
     palette::run(&bench);

@@ -93,7 +93,7 @@ MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav snd_xmp 
 # C files of which only a part has a Rust replacement, and a name for that part. DP_RUST has an
 # underscore in place of the slash. The file leaves the part out if DP_RUST_ and this name in upper
 # case is defined, for example DP_RUST_MODEL_BRUSH_TRACE.
-MIGRATED_PARTS=fs/files gl_rmain/framedata model_brush/bsp model_brush/trace model_shared/geometry model_shared/mesh prvm_cmds/buffers
+MIGRATED_PARTS=fs/files gl_rmain/framedata model_brush/bsp model_brush/trace model_shared/geometry model_shared/materials model_shared/mesh prvm_cmds/buffers
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT) $(subst /,_,$(MIGRATED_PARTS))
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
@@ -165,7 +165,7 @@ ifneq ($(DP_VIDEO_CAPTURE), enabled)
 	OBJ_MIGRATED_CLIENT:=$(filter-out cap_avi.o cap_ogg.o,$(OBJ_MIGRATED_CLIENT))
 endif
 # These need some help from C
-ifneq ($(filter cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game csprogs cvar gl_rmain_framedata image model_brush_bsp model_shared_geometry model_shared_mesh model_sprite phys prvm_cmds_buffers prvm_edict prvm_exec r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save zone,$(RUST_MODULES)),)
+ifneq ($(filter cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game csprogs cvar gl_rmain_framedata image model_brush_bsp model_shared_geometry model_shared_materials model_shared_mesh model_sprite phys prvm_cmds_buffers prvm_edict prvm_exec r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save zone,$(RUST_MODULES)),)
 	OBJ_MIGRATED+=bridge_common.o
 endif
 ifneq ($(filter cap_avi cap_ogg snd_mem snd_mix,$(RUST_MODULES)),)

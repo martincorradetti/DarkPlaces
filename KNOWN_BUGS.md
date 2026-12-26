@@ -149,6 +149,11 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [216](#216) | `FS_Close` | `fs.c` | Memory is lost if closing fails | By reading | It is freed |
 | [222](#222) | `Mod_ValidateElements` | `model_shared.c` | The message counts mistakes for the wrong list | Reproduced in a test | Same as C |
 | [223](#223) | `Mod_ShadowMesh_AddVertex` | `model_shared.c` | Undefined conversion of negative numbers, slow on ARM | Reproduced in a test | Defined for all numbers |
+| [229](#229) | `Mod_LoadTextureFromQ3Shader` | `model_shared.c` | Layers around the main one are loaded, but never drawn | Read in the code | Same as C |
+| [230](#230) | `Mod_LoadQ3Shaders` | `model_shared.c` | A closing brace at the end of a line only counts in the first material file | Reproduced in a test | Same as C |
+| [231](#231) | `Mod_LoadQ3Shaders` | `model_shared.c` | `animclampmap` repeats the texture | Reproduced in a test | Same as C |
+| [232](#232) | `Mod_LoadQ3Shaders` | `model_shared.c` | The names of a game's own flags aren't freed if there are no material files | Read in the code | They are freed |
+| [233](#233) | `Mod_LoadSkinFiles` | `model_shared.c` | A mesh without a material gets the one of an earlier line | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -1407,6 +1412,51 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** run `shadow_meshes_match` with `-fsanitize=float-cast-overflow`.
 - **Solution:** convert to a signed number with 64 bits first.
 - **In Rust:** as in the solution. What doesn't fit has a fixed place, too. The mesh is the same.
+
+## 229
+
+**Layers around the main one are never drawn**
+
+- **Location:** `model_shared.c`, `Mod_LoadTextureFromQ3Shader`. It loads the layers before and after the main one, and stores their places in `startpreshaderpass`, `endpreshaderpass` and `startpostshaderpass`. No other code reads these. The last one is also set twice, most likely instead of `endpostshaderpass`, which nothing sets.
+- **Reproduce:** load a material with layers before the one that comes before `$lightmap`, or after `$lightmap`. Their textures are loaded, but only the main layer and the one behind it are drawn.
+- **Solution:** set `endpostshaderpass`, and draw these layers in the renderer. Or don't load them, which saves memory. Materials will look different if they are drawn, so that needs a comparison with Quake 3.
+- **In Rust:** the same as in C.
+
+## 230
+
+**A closing brace at the end of a line only counts in the first material file**
+
+- **Location:** `model_shared.c`, `Mod_LoadQ3Shaders`. The check behind the words of a line is `if (fileindex == 0 && !strcasecmp(com_token, "}")) break;`. In other files, the brace is ignored, and the next material becomes a part of this one. In the first file, what the line says is ignored.
+- **Reproduce:** write `name { surfaceparm nolightmap }` in one line. As the first of all files, the flag is missing. In others, the material goes on.
+- **Solution:** process the line first, and then end the material, in all files, as the code for layers does.
+- **In Rust:** the same as in C.
+
+## 231
+
+**`animclampmap` repeats the texture**
+
+- **Location:** `model_shared.c`, `Mod_LoadQ3Shaders`. Only `clampmap` sets `clampmap` of a layer.
+- **Reproduce:** use `animclampmap 1 a b`. The textures are loaded without `TEXF_CLAMP`.
+- **Solution:** set it for `animclampmap`, too.
+- **In Rust:** the same as in C.
+
+## 232
+
+**Memory for a game's own flags is lost if there are no material files**
+
+- **Location:** `model_shared.c`, `Mod_LoadQ3Shaders`. It returns if `FS_Search` finds nothing, before it frees `custsurfaceparmnames`.
+- **Reproduce:** a game with `scripts/custinfoparms.txt` and no `scripts/*.shader`. No known game is like this.
+- **Solution:** free them before that `return`.
+- **In Rust:** they are freed.
+
+## 233
+
+**A mesh without a material gets the one of an earlier line**
+
+- **Location:** `model_shared.c`, `Mod_LoadSkinFiles`. For a line such as `U_Head,` there are only two words, but the third is used, which is from an earlier line or file, or empty.
+- **Reproduce:** `rust/oracle/tests/model_shared_materials.rs`, `skins_match`.
+- **Solution:** use an empty text if there are fewer than three words.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

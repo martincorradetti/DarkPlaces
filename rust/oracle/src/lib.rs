@@ -2689,6 +2689,56 @@ pub mod model_shared_geometry {
     }
 }
 
+/// The functions for materials in `model_shared.c`.
+pub mod model_shared_materials {
+    use super::*;
+    use dp_ffi::model::{Model, Pass, SkinFrame, Texture};
+    use dp_ffi::model_shared_materials::Skin;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_FreeQ3Shaders();
+        pub fn c_Mod_LoadQ3Shaders();
+        pub fn c_Mod_CreateShaderPass(pool: *mut c_void, skin: *const SkinFrame) -> *mut Pass;
+        pub fn c_Mod_LoadTextureFromQ3Shader(
+            pool: *mut c_void,
+            model_name: *const c_char,
+            texture: *mut Texture,
+            name: *const c_char,
+            warns: bool,
+            fallback: bool,
+            texture_flags: c_int,
+            material_flags: c_int,
+        ) -> bool;
+        pub fn c_Mod_LoadCustomMaterial(
+            pool: *mut c_void,
+            texture: *mut Texture,
+            name: *const c_char,
+            contents: c_int,
+            material_flags: c_int,
+            skin: *const SkinFrame,
+        );
+        pub fn c_Mod_UnloadCustomMaterial(texture: *mut Texture, purges: bool);
+        pub fn c_Mod_LoadSkinFiles() -> *mut Skin;
+        pub fn c_Mod_FreeSkinFiles(skin: *mut Skin);
+        pub fn c_Mod_CountSkinFiles(skin: *const Skin) -> c_int;
+
+        /// Chooses the model that is loaded and the settings. `settings` are four bits.
+        pub fn oracle_set_materials(
+            model: *mut Model,
+            settings: c_uint,
+            number: f32,
+            log: c_int,
+            insane: c_int,
+            extra: c_int,
+            dedicated: bool,
+        );
+        pub fn oracle_print_material(texture: *const Texture);
+        /// Also prints what the model that is loaded got.
+        pub fn oracle_print_skins(skin: *const Skin);
+        pub fn oracle_material_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// The memory for one frame in `gl_rmain.c`.
 pub mod gl_rmain_framedata {
     use super::*;

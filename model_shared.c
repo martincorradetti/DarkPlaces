@@ -67,6 +67,8 @@ static modloader_t loader[] =
 static mempool_t *mod_mempool;
 static memexpandablearray_t models;
 
+// replaced by rust/crates/dp-ffi/src/model_shared_materials.rs
+#ifndef DP_RUST_MODEL_SHARED_MATERIALS
 static mempool_t* q3shaders_mem;
 typedef struct q3shader_hash_entry_s
 {
@@ -81,6 +83,7 @@ typedef struct q3shader_data_s
   memexpandablearray_t char_ptrs;
 } q3shader_data_t;
 static q3shader_data_t* q3shader_data;
+#endif // DP_RUST_MODEL_SHARED_MATERIALS
 
 static void mod_start(void)
 {
@@ -504,11 +507,16 @@ model_t *Mod_LoadModel(model_t *mod, qbool crash, qbool checkdisk)
 	VectorSet(mod->rotatedmins, -mod->radius, -mod->radius, -mod->radius);
 	VectorSet(mod->rotatedmaxs, mod->radius, mod->radius, mod->radius);
 
+#ifdef DP_RUST_MODEL_SHARED_MATERIALS
+	// this does nothing if they are loaded
+	Mod_LoadQ3Shaders();
+#else
 	if (!q3shaders_mem)
 	{
 		// load q3 shaders for the first time, or after a level change
 		Mod_LoadQ3Shaders();
 	}
+#endif
 
 	if (buf)
 	{
@@ -1381,6 +1389,8 @@ void Mod_Terrain_UpdateSurfacesForViewOrigin(model_t *model)
 }
 #endif
 
+// replaced by rust/crates/dp-ffi/src/model_shared_materials.rs
+#ifndef DP_RUST_MODEL_SHARED_MATERIALS
 static int Mod_LoadQ3Shaders_EnumerateWaveFunc(const char *s)
 {
 	int offset = 0;
@@ -2832,6 +2842,7 @@ int Mod_CountSkinFiles(skinfile_t *skinfile)
 	for (i = 0;skinfile;skinfile = skinfile->next, i++);
 	return i;
 }
+#endif // DP_RUST_MODEL_SHARED_MATERIALS
 
 // replaced by rust/crates/dp-ffi/src/model_shared_geometry.rs
 #ifndef DP_RUST_MODEL_SHARED_GEOMETRY

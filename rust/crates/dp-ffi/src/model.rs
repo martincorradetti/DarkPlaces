@@ -10,6 +10,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 use dp_geometry::bih;
 use dp_geometry::polygon::{Plane, Vec3};
 use dp_geometry::portals::Bounds;
+use dp_model::materials::{Coordinates, MAX_CHANGES, MAX_FRAMES, Reflection, Rule};
 
 /// `SUPERCONTENTS_VISBLOCKERMASK`
 pub const BLOCKS_VIEW: c_int = 0x1000;
@@ -210,7 +211,7 @@ pub struct Brush {
     /// Only for maps that know a few sizes of boxes.
     pub round_up_box: Option<RoundUpBox>,
     sight_function: *const c_void,
-    sky: [c_char; 128],
+    pub sky: [u8; 128],
     sky_skins: [*const SkinFrame; 2],
     water_alpha: bool,
     checksums: [c_int; 2],
@@ -380,9 +381,10 @@ pub struct Texture {
     /// The same, which can change each time a model is drawn.
     pub material: c_int,
     pub base_alpha: f32,
-    polygon_offsets: [f32; 2],
+    pub polygon_offsets: [f32; 2],
     pub skin: *const SkinFrame,
-    background_skin: *const SkinFrame,
+    /// Of the layer behind.
+    pub background_skin: *const SkinFrame,
     animation_counts: [c_int; 2],
     animation_frames: [[*const Texture; 10]; 2],
     animated: c_int,
@@ -390,16 +392,21 @@ pub struct Texture {
     last_entity: *const c_void,
     alpha: f32,
     blend: [c_int; 2],
-    current: *const Texture,
+    /// The one that is shown now, if it is animated.
+    pub current: *const Texture,
     matrices: [[f32; 16]; 2],
-    deforms: [[u32; 9]; 4],
-    /// `texture_shaderpass_t`, all of them, and the one that is for the material.
-    pub passes: [*const c_void; 8],
-    pub pass: *const c_void,
-    background_pass: *const c_void,
-    pass_ranges: [u8; 4],
+    /// How vertices move.
+    pub deforms: [Rule<3>; 4],
+    /// All layers, the one that is for the material, and the one behind it.
+    pub passes: [*mut Pass; 8],
+    pub pass: *const Pass,
+    pub background_pass: *const Pass,
+    /// The first layer before the others, the end of those, and the same for the layers after them.
+    pub pass_ranges: [u8; 4],
     color_mapped: bool,
-    textures: [*const c_void; 13],
+    textures: [*const c_void; 8],
+    pub reflection_cube: *const c_void,
+    background_textures: [*const c_void; 4],
     specular_power: f32,
     glow_color: [f32; 3],
     /// Light from everywhere, light from a direction, that direction in two ways, and what
@@ -413,9 +420,11 @@ pub struct Texture {
     pub custom_blend: [c_int; 2],
     pub surface_flags: c_int,
     pub contents: c_int,
-    quake2: [c_int; 3],
+    quake2: [c_int; 2],
+    pub quake2_contents: c_int,
     sky: *const Texture,
-    reflection: [f32; 16],
+    pub reflection: Reflection,
+    pub refractive_index: f32,
     camera: c_int,
     /// `dpoffsetmapping_technique_t`
     pub offset_mapping: c_int,
@@ -425,16 +434,35 @@ pub struct Texture {
     pub transparent_sort: c_int,
     pub specular_scale: f32,
     pub specular_power_scale: f32,
-    ambient: f32,
+    pub ambient: f32,
     /// How a dynamic mesh asked for it: `DRAWFLAG_`, `TEXF_` and `MATERIALFLAG_` bits.
     pub hints: [c_int; 3],
+}
+
+/// `texture_shaderpass_t`, a layer of a material with its textures.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Pass {
+    pub alpha_test: bool,
+    pub frame_rate: f32,
+    pub frame_count: c_int,
+    /// The textures.
+    pub skins: [*const SkinFrame; MAX_FRAMES],
+    pub blend: [c_int; 2],
+    pub color: Rule<3>,
+    pub opacity: Rule<1>,
+    pub coordinates: Coordinates,
+    pub changes: [Rule<6>; MAX_CHANGES],
 }
 
 /// The start of `skinframe_t`, the images for a material.
 #[repr(C)]
 #[derive(Debug)]
 pub struct SkinFrame {
-    textures: [*const c_void; 10],
+    parts: [*const c_void; 2],
+    /// The picture without clothes and glow.
+    pub base: *const c_void,
+    more_parts: [*const c_void; 7],
     next: *const SkinFrame,
     name: [c_char; 128],
     flags: c_int,
@@ -483,7 +511,7 @@ pub struct Model {
     /// `EF_` bits: how it looks.
     pub effects: c_uint,
     pub frame_count: c_int,
-    skin_count: c_int,
+    pub skin_count: c_int,
     /// `synctype_t`
     pub sync: c_int,
     /// Without a rotation, with one around the vertical axis, and with any.

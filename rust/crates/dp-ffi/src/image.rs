@@ -18,7 +18,7 @@ use dp_image::resize::{self, Half};
 use dp_image::{edges, pcx, tga};
 
 use crate::engine::{self, Con_DPrintf, Con_Print, Con_Printf, Setting};
-use crate::file::{Contents, tempmempool};
+use crate::file::{Contents, Search, tempmempool};
 use crate::raw;
 
 /// A number that C code can read and change.
@@ -51,14 +51,6 @@ pub static image_height: Number = Number(UnsafeCell::new(0));
 fn set_size(width: c_int, height: c_int) {
     image_width.set(width);
     image_height.set(height);
-}
-
-/// `fssearch_t`: the files that match a pattern.
-#[repr(C)]
-struct Found {
-    count: c_int,
-    names: *mut *mut c_char,
-    buffer: *mut c_char,
 }
 
 /// Reads an image from a file in memory, stores its size in [`image_width`] and [`image_height`],
@@ -105,14 +97,6 @@ unsafe extern "C" {
         sizes: *const i64,
         count: usize,
     ) -> bool;
-    /// Finds files, or returns null if there are none.
-    fn FS_Search(
-        pattern: *const c_char,
-        ignore_case: c_int,
-        quiet: c_int,
-        archive: *const c_char,
-    ) -> *mut Found;
-    fn FS_FreeSearch(search: *mut Found);
     /// The number of words of a command, with its name.
     fn Bridge_ArgumentCount(command: *mut c_void) -> c_int;
     fn Bridge_Argument(command: *mut c_void, number: c_int) -> *const c_char;
@@ -1070,35 +1054,6 @@ pub unsafe extern "C" fn loadtextureimage(
     }
 }
 
-/// The files that match a pattern.
-struct Search(NonNull<Found>);
-
-impl Search {
-    /// # Safety
-    ///
-    /// `pattern` must be a C string.
-    unsafe fn new(pattern: *const c_char) -> Option<Self> {
-        // SAFETY: the caller guarantees this.
-        NonNull::new(unsafe { FS_Search(pattern, 1, 1, ptr::null()) }).map(Self)
-    }
-
-    fn names(&self) -> impl Iterator<Item = &CStr> {
-        // SAFETY: there are this many C strings, which nothing changes.
-        unsafe {
-            let found = self.0.as_ref();
-            let names = raw::slice(found.names, raw::length(found.count));
-            names.iter().map(|&name| CStr::from_ptr(name))
-        }
-    }
-}
-
-impl Drop for Search {
-    fn drop(&mut self) {
-        // SAFETY: it isn't used again.
-        unsafe { FS_FreeSearch(self.0.as_ptr()) };
-    }
-}
-
 /// The command `fixtrans`: gives invisible pixels of images a color, and saves the results. If an
 /// image can't be loaded, it stops.
 ///
@@ -1114,7 +1069,7 @@ pub unsafe extern "C" fn Image_FixTransparentPixels_f(command: *mut c_void) {
             Con_Printf(format, Bridge_Argument(command, 0));
             return;
         }
-        Search::new(Bridge_Argument(command, 1))
+        Search::new(Bridge_Argument(command, 1), true)
     };
     let Some(search) = search else { return };
     let options = Options {

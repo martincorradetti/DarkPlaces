@@ -76,6 +76,7 @@ pub mod drawn;
     feature = "dpvsimpledecode",
     feature = "fs_files",
     feature = "image",
+    feature = "model_shared_materials",
     feature = "palette",
     feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
@@ -147,6 +148,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "mod_skeletal_animatevertices_sse",
     feature = "model_brush_bsp",
     feature = "model_shared_geometry",
+    feature = "model_shared_materials",
     feature = "model_shared_mesh",
     feature = "model_sprite",
     feature = "portals",
@@ -162,6 +164,8 @@ pub mod model_brush_bsp;
 pub mod model_brush_trace;
 #[cfg(feature = "model_shared_geometry")]
 pub mod model_shared_geometry;
+#[cfg(feature = "model_shared_materials")]
+pub mod model_shared_materials;
 #[cfg(feature = "model_shared_mesh")]
 pub mod model_shared_mesh;
 #[cfg(feature = "model_sprite")]
@@ -175,6 +179,7 @@ pub mod polygon;
 #[cfg(any(
     feature = "fs_files",
     feature = "model_shared_geometry",
+    feature = "model_shared_materials",
     feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
     feature = "sv_save"

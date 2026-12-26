@@ -8247,3 +8247,146 @@ void FS_FreeSearch(fssearch_t *result)
 // library. Linkers that go through libraries once, as on Windows, have to take them before that.
 qbool FS_ZlibLoaded(void);
 qbool (*const oracle_file_functions)(void) = FS_ZlibLoaded;
+
+// For model_shared_materials.rs
+
+cvar_t mod_noshader_default_offsetmapping;
+cvar_t mod_q3shader_default_offsetmapping;
+cvar_t mod_q3shader_default_offsetmapping_scale;
+cvar_t mod_q3shader_default_offsetmapping_bias;
+cvar_t mod_q3shader_default_polygonoffset;
+cvar_t mod_q3shader_default_polygonfactor;
+cvar_t mod_q3shader_default_refractive_index;
+cvar_t mod_q3shader_force_addalpha;
+cvar_t mod_q3shader_force_terrain_alphaflag;
+
+// Chooses the model that is loaded and the settings, of which most are on or off.
+void oracle_set_materials(model_t *mod, unsigned int settings, float number, int log, int insane, int extra, qbool dedicated)
+{
+	resizes = true;
+	show_truncated = false;
+	loadmodel = mod;
+	mod_noshader_default_offsetmapping.value = settings & 1;
+	mod_q3shader_default_offsetmapping.value = settings >> 1 & 1;
+	mod_q3shader_force_addalpha.integer = settings >> 2 & 1;
+	mod_q3shader_force_terrain_alphaflag.integer = settings >> 3 & 1;
+	mod_q3shader_default_offsetmapping_scale.value = number;
+	mod_q3shader_default_offsetmapping_bias.value = number * 0.1f;
+	mod_q3shader_default_polygonoffset.value = number * 0.3f;
+	mod_q3shader_default_polygonfactor.value = number * 0.7f;
+	mod_q3shader_default_refractive_index.value = number * 1.1f;
+	developer_loading.integer = log;
+	developer_insane.integer = insane;
+	developer_extra.integer = extra;
+	cls.state = dedicated ? ca_dedicated : ca_disconnected;
+	skinframes[2].base = (rtexture_t *)&skinframes[2];
+	replaced_images = 4;
+	skinframes[3].hasalpha = true;
+}
+
+void oracle_free_materials(mempool_t **pool)
+{
+	size_t bytes;
+
+	if (*pool)
+		oracle_program_memory(0, &bytes, true);
+	*pool = NULL;
+}
+
+rtexture_t *R_GetCubemap(const char *basename)
+{
+	Con_Printf("cubemap %s\n", basename);
+	return (rtexture_t *)&skinframes[0];
+}
+
+int Mod_Q2BSP_SuperContentsFromNativeContents(int nativecontents)
+{
+	Con_Printf("contents %i\n", nativecontents);
+	return nativecontents * 3;
+}
+
+// Prints all numbers but zeros, with their places.
+static void print_words(const void *data, size_t size)
+{
+	unsigned int word;
+	size_t i;
+
+	for (i = 0;i < size / sizeof(word);i++)
+	{
+		memcpy(&word, (const char *)data + i * sizeof(word), sizeof(word));
+		if (word)
+			Con_Printf(" %i:%x", (int)i, word);
+	}
+	Con_Printf("\n");
+}
+
+static int skin_number(const skinframe_t *skin)
+{
+	return skin ? (int)(skin - skinframes) : -1;
+}
+
+// Which layer of a texture this is.
+static int pass_number(const texture_t *texture, const texture_shaderpass_t *pass)
+{
+	int i;
+
+	for (i = 0;i < 8 && pass;i++)
+		if (texture->shaderpasses[i] == pass)
+			return i;
+	return pass ? -2 : -1;
+}
+
+void oracle_print_material(const texture_t *texture)
+{
+	texture_t copy = *texture;
+	int i, j;
+
+	Con_Printf("%s, layer %i, behind %i, skins %i %i, itself %i, cube %i\n", texture->name, pass_number(texture, texture->materialshaderpass), pass_number(texture, texture->backgroundshaderpass), skin_number(texture->currentskinframe), skin_number(texture->backgroundcurrentskinframe), texture->currentframe == texture, texture->reflectcubetexture == (rtexture_t *)&skinframes[0]);
+	copy.materialshaderpass = copy.backgroundshaderpass = NULL;
+	copy.currentskinframe = copy.backgroundcurrentskinframe = NULL;
+	copy.currentframe = NULL;
+	copy.reflectcubetexture = NULL;
+	memset(copy.shaderpasses, 0, sizeof(copy.shaderpasses));
+	print_words(&copy, sizeof(copy));
+	for (i = 0;i < 8;i++)
+	{
+		const texture_shaderpass_t *pass = texture->shaderpasses[i];
+		if (!pass)
+			continue;
+		Con_Printf("layer %i: %i %g %i, %x %x, skins", i, pass->alphatest, pass->framerate, pass->numframes, pass->blendfunc[0], pass->blendfunc[1]);
+		for (j = 0;j < TEXTURE_MAXFRAMES;j++)
+			if (pass->skinframes[j] || j < pass->numframes)
+				Con_Printf(" %i", skin_number(pass->skinframes[j]));
+		print_words(&pass->rgbgen, offsetof(texture_shaderpass_t, tcmods) + sizeof(pass->tcmods) - offsetof(texture_shaderpass_t, rgbgen));
+	}
+}
+
+void oracle_print_skins(const skinfile_t *skin)
+{
+	const skinfileitem_t *item;
+
+	for (;skin;skin = skin->next)
+	{
+		Con_Printf("skin\n");
+		for (item = skin->items;item;item = item->next)
+			Con_Printf("%s: %s\n", item->name, item->replacement);
+	}
+	Con_Printf("%i skins, sky %s\n", loadmodel->numskins, loadmodel->brush.skybox);
+}
+
+size_t oracle_material_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(texture_t), offsetof(texture_t, basealpha), offsetof(texture_t, shaderpasses), offsetof(texture_t, startpreshaderpass),
+		offsetof(texture_t, reflectcubetexture), offsetof(texture_t, reflectmin), offsetof(texture_t, r_water_waterscroll),
+		offsetof(texture_t, refractive_index), offsetof(texture_t, deforms), offsetof(texture_t, rtlightambient),
+		offsetof(texture_t, q2contents), offsetof(texture_t, biaspolygonfactor), offsetof(texture_t, biaspolygonoffset),
+		sizeof(texture_shaderpass_t), offsetof(texture_shaderpass_t, skinframes), offsetof(texture_shaderpass_t, tcmods),
+		sizeof(skinfile_t), offsetof(skinfile_t, items), sizeof(skinfileitem_t), offsetof(skinfileitem_t, replacement),
+		offsetof(skinframe_t, base), offsetof(skinframe_t, hasalpha), offsetof(model_t, brush.skybox), offsetof(model_t, numskins),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}

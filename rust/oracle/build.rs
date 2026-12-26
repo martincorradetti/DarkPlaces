@@ -1074,6 +1074,21 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "model_shared.c",
+        "model_shared_materials",
+        &[
+            "Mod_CountSkinFiles",
+            "Mod_CreateShaderPass",
+            "Mod_FreeQ3Shaders",
+            "Mod_FreeSkinFiles",
+            "Mod_LoadCustomMaterial",
+            "Mod_LoadQ3Shaders",
+            "Mod_LoadSkinFiles",
+            "Mod_LoadTextureFromQ3Shader",
+            "Mod_UnloadCustomMaterial",
+        ],
+    ),
+    (
+        "model_shared.c",
         "model_shared_mesh",
         &[
             "Mod_Mesh_AddSurface",
@@ -1181,6 +1196,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("fs.c", "void FS_StripExtension (", "\n}\n"),
     ("fs.c", "void FS_DefaultExtension (", "\n}\n"),
     ("common.c", "qbool COM_ParseToken_Simple(", "\n}\n"),
+    ("common.c", "qbool COM_ParseToken_QuakeC(", "\n}\n"),
     ("common.c", "qbool COM_ParseToken_Console(", "\n}\n"),
     ("zone.c", "void Mem_ExpandableArray_FreeRecord(", "\n}\n"),
     ("prvm_cmds.c", "static void BufStr_Expand(", "\n}\n"),
@@ -1240,6 +1256,10 @@ const SETTINGS: [&str; 5] = [
     "Cvar_Callback",
     "Cvar_UpdateAllAutoCvars",
 ];
+
+/// Functions of parts of files that `engine.c` also has, for the replacements of other files. The
+/// real replacements aren't exported here.
+const STAND_INS: [&str; 2] = ["Mod_LoadCustomMaterial", "Mod_LoadTextureFromQ3Shader"];
 
 /// Makes functions visible to the tests that only their file uses.
 fn visible(code: &str, symbols: &[&str]) -> String {
@@ -1399,7 +1419,7 @@ fn main() {
         // Tests of other files have their own versions of some of these functions. They, and
         // the C files that call them, get other names.
         for symbol in *symbols {
-            if *part != FILES_PART {
+            if *part != FILES_PART && !STAND_INS.contains(symbol) {
                 build.define(symbol, format!("oracle_{symbol}").as_str());
             }
             code += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");

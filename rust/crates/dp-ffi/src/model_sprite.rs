@@ -15,7 +15,7 @@ use dp_image::palette::Bgra;
 use dp_image::sprite::{self, Edges, Frame, Mode, Quake2, Radius, Reader, Version};
 
 use crate::engine::{self, OwnSetting, Setting, dpsnprintf};
-use crate::model::{Model, Scene, SkinFrame, SpriteFrame, Texture};
+use crate::model::{Model, Pass, Scene, SkinFrame, SpriteFrame, Texture};
 use crate::raw;
 
 const FILE: &CStr = c"model_sprite.rs";
@@ -127,7 +127,7 @@ unsafe extern "C" {
     /// What is shown if there is no image.
     fn R_SkinFrame_LoadMissing() -> *const SkinFrame;
     /// Makes a material that only shows an image.
-    fn Mod_CreateShaderPass(mempool: *mut c_void, skinframe: *const SkinFrame) -> *const c_void;
+    fn Mod_CreateShaderPass(mempool: *mut c_void, skinframe: *const SkinFrame) -> *mut Pass;
     /// Abandons the frame with `longjmp`, with a message in the manner of `printf`.
     fn Host_Error(format: *const c_char, ...) -> !;
     /// In `rust/bridge_common.c`: whether there is no client.
