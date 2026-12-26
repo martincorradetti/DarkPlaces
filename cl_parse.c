@@ -775,7 +775,7 @@ static void QW_CL_ParseDownload(void)
 		return;
 	}
 
-	if (cl_message.readcount + (unsigned short)size > cl_message.cursize)
+	if (size < 0 || cl_message.readcount + size > cl_message.cursize)
 		Host_Error("corrupt download message\n");
 
 	// make sure the buffer is big enough to include this new fragment
