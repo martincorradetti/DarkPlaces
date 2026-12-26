@@ -3471,8 +3471,9 @@ void Mod_AllocLightmap_Init(mod_alloclightmap_state_t *state, mempool_t *mempool
 	state->width = width;
 	state->height = height;
 	state->currentY = 0;
-	state->rows = (mod_alloclightmap_row_t *)Mem_Alloc(mempool, state->height * sizeof(*state->rows));
-	for (y = 0;y < state->height;y++)
+	// a block can be as high as the texture, so there is a row for that height too
+	state->rows = (mod_alloclightmap_row_t *)Mem_Alloc(mempool, (state->height + 1) * sizeof(*state->rows));
+	for (y = 0;y <= state->height;y++)
 	{
 		state->rows[y].currentX = 0;
 		state->rows[y].rowY = -1;
@@ -3483,7 +3484,7 @@ void Mod_AllocLightmap_Reset(mod_alloclightmap_state_t *state)
 {
 	int y;
 	state->currentY = 0;
-	for (y = 0;y < state->height;y++)
+	for (y = 0;y <= state->height;y++)
 	{
 		state->rows[y].currentX = 0;
 		state->rows[y].rowY = -1;
@@ -3501,6 +3502,9 @@ qbool Mod_AllocLightmap_Block(mod_alloclightmap_state_t *state, int blockwidth, 
 {
 	mod_alloclightmap_row_t *row;
 	int y;
+
+	if (blockwidth < 0 || blockheight < 0 || blockwidth > state->width || blockheight > state->height)
+		return false;
 
 	row = state->rows + blockheight;
 	if ((row->rowY < 0) || (row->currentX + blockwidth > state->width))

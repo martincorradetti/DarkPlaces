@@ -2609,7 +2609,7 @@ extern cvar_t gl_max_lightmapsize;
 static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 {
 	msurface_t *surface;
-	int i, j, count, surfacenum, planenum, smax, tmax, ssize, tsize, firstedge, numedges, totalverts, totaltris, lightmapnumber, lightmapsize, totallightmapsamples, lightmapoffset, texinfoindex;
+	int i, j, count, surfacenum, planenum, smax, tmax, ssize, tsize, firstedge, numedges, totalverts, totaltris, lightmapnumber, lightmapsize, largestsurface, totallightmapsamples, lightmapoffset, texinfoindex;
 	float texmins[2], texmaxs[2], val;
 	rtexture_t *lightmaptexture, *deluxemaptexture;
 	char vabuf[1024];
@@ -2644,6 +2644,7 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 	deluxemaptexture = r_texture_blanknormalmap;
 	lightmapnumber = 0;
 	lightmapsize = bound(256, gl_max_lightmapsize.integer, (int)vid.maxtexturesize_2d);
+	largestsurface = 0;
 	totallightmapsamples = 0;
 
 	totalverts = 0;
@@ -2750,7 +2751,7 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 			surface->lightmapinfo->samples = NULL;
 #if 1
 			// give non-lightmapped water a 1x white lightmap
-			if (!loadmodel->brush.isq2bsp && surface->texture->name[0] == '*' && (surface->lightmapinfo->texinfo->q1flags & TEX_SPECIAL) && ssize <= 256 && tsize <= 256)
+			if (!loadmodel->brush.isq2bsp && surface->texture->name[0] == '*' && (surface->lightmapinfo->texinfo->q1flags & TEX_SPECIAL) && ssize >= 1 && tsize >= 1 && ssize <= 256 && tsize <= 256)
 			{
 				surface->lightmapinfo->samples = (unsigned char *)Mem_Alloc(loadmodel->mempool, ssize * tsize * 3);
 				surface->lightmapinfo->styles[0] = 0;
@@ -2770,13 +2771,11 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 		// check if we should apply a lightmap to this
 		if (!(surface->lightmapinfo->texinfo->q1flags & TEX_SPECIAL) || surface->lightmapinfo->samples)
 		{
-			if (ssize > 256 || tsize > 256)
+			if (ssize < 1 || tsize < 1 || ssize > 256 || tsize > 256)
 				Host_Error("Bad surface extents");
 
-			if (lightmapsize < ssize)
-				lightmapsize = ssize;
-			if (lightmapsize < tsize)
-				lightmapsize = tsize;
+			largestsurface = max(largestsurface, max(ssize, tsize));
+			lightmapsize = max(lightmapsize, largestsurface);
 
 			totallightmapsamples += ssize*tsize;
 
@@ -2799,6 +2798,8 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 	i = lightmapsize;
 	for (lightmapsize = 64; (lightmapsize < i) && (lightmapsize < bound(128, gl_max_lightmapsize.integer, (int)vid.maxtexturesize_2d)) && (totallightmapsamples > lightmapsize*lightmapsize); lightmapsize*=2)
 		;
+	while (lightmapsize < largestsurface)
+		lightmapsize *= 2;
 
 	// now that we've decided the lightmap texture size, we can do the rest
 	if (cls.state != ca_dedicated)
@@ -8113,7 +8114,7 @@ static void Mod_VBSP_LoadTexinfo(sizebuf_t *sb)
 static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 {
 	msurface_t *surface;
-	int i, j, count, surfacenum, planenum, smax, tmax, ssize, tsize, firstedge, numedges, totalverts, totaltris, lightmapnumber, lightmapsize, totallightmapsamples, lightmapoffset, texinfoindex;
+	int i, j, count, surfacenum, planenum, smax, tmax, ssize, tsize, firstedge, numedges, totalverts, totaltris, lightmapnumber, lightmapsize, largestsurface, totallightmapsamples, lightmapoffset, texinfoindex;
 	float texmins[2], texmaxs[2], val;
 	rtexture_t *lightmaptexture, *deluxemaptexture;
 	char vabuf[1024];
@@ -8145,6 +8146,7 @@ static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 	deluxemaptexture = r_texture_blanknormalmap;
 	lightmapnumber = 0;
 	lightmapsize = bound(256, gl_max_lightmapsize.integer, (int)vid.maxtexturesize_2d);
+	largestsurface = 0;
 	totallightmapsamples = 0;
 
 	totalverts = 0;
@@ -8251,7 +8253,7 @@ static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 			surface->lightmapinfo->samples = NULL;
 #if 1
 			// give non-lightmapped water a 1x white lightmap
-			if (!loadmodel->brush.isq2bsp && surface->texture->name[0] == '*' && (surface->lightmapinfo->texinfo->q1flags & TEX_SPECIAL) && ssize <= 256 && tsize <= 256)
+			if (!loadmodel->brush.isq2bsp && surface->texture->name[0] == '*' && (surface->lightmapinfo->texinfo->q1flags & TEX_SPECIAL) && ssize >= 1 && tsize >= 1 && ssize <= 256 && tsize <= 256)
 			{
 				surface->lightmapinfo->samples = (unsigned char *)Mem_Alloc(loadmodel->mempool, ssize * tsize * 3);
 				surface->lightmapinfo->styles[0] = 0;
@@ -8265,13 +8267,11 @@ static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 		// check if we should apply a lightmap to this
 		if (!(surface->lightmapinfo->texinfo->q1flags & TEX_SPECIAL) || surface->lightmapinfo->samples)
 		{
-			if (ssize > 256 || tsize > 256)
+			if (ssize < 1 || tsize < 1 || ssize > 256 || tsize > 256)
 				Host_Error("Bad surface extents");
 
-			if (lightmapsize < ssize)
-				lightmapsize = ssize;
-			if (lightmapsize < tsize)
-				lightmapsize = tsize;
+			largestsurface = max(largestsurface, max(ssize, tsize));
+			lightmapsize = max(lightmapsize, largestsurface);
 
 			totallightmapsamples += ssize*tsize;
 
@@ -8294,6 +8294,8 @@ static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 	i = lightmapsize;
 	for (lightmapsize = 64; (lightmapsize < i) && (lightmapsize < bound(128, gl_max_lightmapsize.integer, (int)vid.maxtexturesize_2d)) && (totallightmapsamples > lightmapsize*lightmapsize); lightmapsize*=2)
 		;
+	while (lightmapsize < largestsurface)
+		lightmapsize *= 2;
 
 	// now that we've decided the lightmap texture size, we can do the rest
 	if (cls.state != ca_dedicated)
