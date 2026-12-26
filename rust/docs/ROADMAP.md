@@ -59,7 +59,7 @@ The memory system can show which files need the most memory, so these come first
 | 1 | Lists of texts of `prvm_cmds.c`, `image.c`, and files of `fs.c`, which allocated 76% of all bytes | Done |
 | 2 | Triangles and materials of `model_shared.c` | Done |
 | 3 | `model_alias.c`, whose models are the largest part of the memory that C still keeps | Done |
-| 4 | The loaders of `model_brush.c` | Next |
+| 4 | The loaders of `model_brush.c`: Quake 3 maps done, those of Quake 1, 2 and Source next | Started |
 | 5 | `gl_textures.c`, `cl_main.c`, `lhnet.c`, `r_shadow.c`, `gl_rmain.c` and the rest of `fs.c` | |
 
 Each step measures the memory of the same session of Xonotic again.

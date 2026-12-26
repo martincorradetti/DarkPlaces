@@ -2866,6 +2866,8 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 			loadmodel->surfmesh.data_element3s[i] = loadmodel->surfmesh.data_element3i[i];
 }
 
+// replaced by rust/crates/dp-ffi/src/model_brush_portals.rs
+#ifndef DP_RUST_MODEL_BRUSH_PORTALS
 static void Mod_BSP_LoadNodes_RecursiveSetParent(mnode_t *node, mnode_t *parent)
 {
 	//if (node->parent)
@@ -2902,6 +2904,9 @@ static void Mod_BSP_LoadNodes_RecursiveSetParent(mnode_t *node, mnode_t *parent)
 		}
 	}
 }
+#else // DP_RUST_MODEL_BRUSH_PORTALS
+void Mod_BSP_LoadNodes_RecursiveSetParent(mnode_t *node, mnode_t *parent);
+#endif // DP_RUST_MODEL_BRUSH_PORTALS
 
 static void Mod_Q1BSP_LoadNodes(sizebuf_t *sb)
 {
@@ -3392,6 +3397,8 @@ static void Mod_Q1BSP_LoadMapBrushes(void)
 }
 
 
+// replaced by rust/crates/dp-ffi/src/model_brush_portals.rs
+#ifndef DP_RUST_MODEL_BRUSH_PORTALS
 #define MAX_PORTALPOINTS 64
 
 typedef struct portal_s
@@ -3794,6 +3801,9 @@ static void Mod_BSP_MakePortals(void)
 	Mod_BSP_FinalizePortals();
 	Mem_ExpandableArray_FreeArray(&portalarray);
 }
+#else // DP_RUST_MODEL_BRUSH_PORTALS
+void Mod_BSP_MakePortals(void);
+#endif // DP_RUST_MODEL_BRUSH_PORTALS
 
 // replaced by rust/crates/dp-ffi/src/model_brush_bsp.rs
 #ifndef DP_RUST_MODEL_BRUSH_BSP
@@ -5166,6 +5176,8 @@ static void Mod_Q2BSP_Load(model_t *mod, void *buffer, void *bufferend)
 	Con_DPrintf("Stats for q2bsp model \"%s\": %i faces, %i nodes, %i leafs, %i clusters, %i clusterportals, mesh: %i vertices, %i triangles, %i surfaces\n", loadmodel->name, loadmodel->num_surfaces, loadmodel->brush.num_nodes, loadmodel->brush.num_leafs, mod->brush.num_pvsclusters, loadmodel->brush.num_portals, loadmodel->surfmesh.num_vertices, loadmodel->surfmesh.num_triangles, loadmodel->num_surfaces);
 }
 
+// replaced by rust/crates/dp-ffi/src/model_brush_quake3.rs
+#ifndef DP_RUST_MODEL_BRUSH_QUAKE3
 static int Mod_Q3BSP_SuperContentsFromNativeContents(int nativecontents);
 static int Mod_Q3BSP_NativeContentsFromSuperContents(int supercontents);
 
@@ -6660,6 +6672,11 @@ static void Mod_Q3BSP_LoadPVS(lump_t *l)
 	loadmodel->brush.data_pvsclusters = (unsigned char *)Mem_Alloc(loadmodel->mempool, totalchains);
 	memcpy(loadmodel->brush.data_pvsclusters, (unsigned char *)(in + 1), totalchains);
 }
+#else // DP_RUST_MODEL_BRUSH_QUAKE3
+int Mod_Q3BSP_SuperContentsFromNativeContents(int nativecontents);
+int Mod_Q3BSP_NativeContentsFromSuperContents(int supercontents);
+void Mod_Q3BSP_Load(model_t *mod, void *buffer, void *bufferend);
+#endif // DP_RUST_MODEL_BRUSH_QUAKE3
 
 // replaced by rust/crates/dp-ffi/src/model_brush_bsp.rs
 #ifndef DP_RUST_MODEL_BRUSH_BSP
@@ -7577,6 +7594,8 @@ bih_t *Mod_MakeCollisionBIH(model_t *model, qbool userendersurfaces, bih_t *out)
 }
 #endif // DP_RUST_MODEL_BRUSH_TREE
 
+// replaced by rust/crates/dp-ffi/src/model_brush_quake3.rs
+#ifndef DP_RUST_MODEL_BRUSH_QUAKE3
 static int Mod_Q3BSP_SuperContentsFromNativeContents(int nativecontents)
 {
 	int supercontents = 0;
@@ -7904,6 +7923,7 @@ static void Mod_Q3BSP_Load(model_t *mod, void *buffer, void *bufferend)
 
 	Con_DPrintf("Stats for q3bsp model \"%s\": %i faces, %i nodes, %i leafs, %i clusters, %i clusterportals, mesh: %i vertices, %i triangles, %i surfaces\n", loadmodel->name, loadmodel->num_surfaces, loadmodel->brush.num_nodes, loadmodel->brush.num_leafs, mod->brush.num_pvsclusters, loadmodel->brush.num_portals, loadmodel->surfmesh.num_vertices, loadmodel->surfmesh.num_triangles, loadmodel->num_surfaces);
 }
+#endif // DP_RUST_MODEL_BRUSH_QUAKE3
 
 void Mod_IBSP_Load(model_t *mod, void *buffer, void *bufferend)
 {

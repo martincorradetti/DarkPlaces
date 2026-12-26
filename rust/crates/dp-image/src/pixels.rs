@@ -191,6 +191,38 @@ fn srgb(light: f32) -> f32 {
     }
 }
 
+/// How bright the bytes in an image are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Brightness {
+    /// They are evenly spaced.
+    Even,
+    /// They are as in image files, and become amounts of light.
+    ToLinear,
+    /// They are amounts of light in a lightmap, and become as in image files.
+    LightmapToSrgb,
+}
+
+impl Brightness {
+    fn of(self, byte: f32) -> f32 {
+        match self {
+            Self::Even => byte * (1.0 / 255.0),
+            Self::ToLinear => linear(byte * (1.0 / 255.0)),
+            // Lightmaps can be twice as bright as anything else.
+            Self::LightmapToSrgb => srgb(byte * (2.0 / 255.0)) * 0.5,
+        }
+    }
+
+    /// The value of each byte, usually from 0 to 1.
+    pub fn values(self) -> [f32; 256] {
+        core::array::from_fn(|i| self.of(i as f32))
+    }
+
+    /// The same as bytes.
+    pub fn bytes(self) -> [u8; 256] {
+        table(|i| self.of(i))
+    }
+}
+
 /// What each byte becomes.
 type Table = LazyLock<[u8; 256]>;
 
@@ -198,9 +230,8 @@ fn table(value: impl Fn(f32) -> f32) -> [u8; 256] {
     core::array::from_fn(|i| (value(i as f32).clamp(0.0, 1.0) * 255.0 + 0.5).floor() as u8)
 }
 
-static TO_LINEAR: Table = LazyLock::new(|| table(|i| linear(i * (1.0 / 255.0))));
-/// Lightmaps can be twice as bright as anything else.
-static LIGHTMAP_TO_SRGB: Table = LazyLock::new(|| table(|i| srgb(i * (2.0 / 255.0)) * 0.5));
+static TO_LINEAR: Table = LazyLock::new(|| Brightness::ToLinear.bytes());
+static LIGHTMAP_TO_SRGB: Table = LazyLock::new(|| Brightness::LightmapToSrgb.bytes());
 
 fn change(input: &[Cell<Pixel>], out: &[Cell<Pixel>], table: &[u8; 256]) {
     for (input, out) in input.iter().zip(out) {

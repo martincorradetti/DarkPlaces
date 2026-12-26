@@ -93,7 +93,7 @@ MIGRATED_CLIENT=cap_avi cap_ogg snd_mem snd_mix snd_ogg snd_sdl snd_wav snd_xmp 
 # C files of which only a part has a Rust replacement, and a name for that part. DP_RUST has an
 # underscore in place of the slash. The file leaves the part out if DP_RUST_ and this name in upper
 # case is defined, for example DP_RUST_MODEL_BRUSH_TRACE.
-MIGRATED_PARTS=fs/files gl_rmain/framedata model_brush/bsp model_brush/trace model_brush/tree model_shared/geometry model_shared/materials model_shared/mesh prvm_cmds/buffers
+MIGRATED_PARTS=fs/files gl_rmain/framedata model_brush/bsp model_brush/portals model_brush/quake3 model_brush/trace model_brush/tree model_shared/geometry model_shared/materials model_shared/mesh prvm_cmds/buffers
 MIGRATED_ALL=$(MIGRATED) $(MIGRATED_CLIENT) $(subst /,_,$(MIGRATED_PARTS))
 ifeq ($(DP_RUST), disabled)
 	RUST_MODULES=
@@ -151,6 +151,10 @@ endif
 ifneq ($(findstring LINK_TO_LIBVORBIS,$(CC) $(CFLAGS_EXTRA)),)
 	RUST_MODULES:=$(filter-out snd_ogg,$(RUST_MODULES))
 endif
+# The Rust version of the loader for Quake 3 maps calls those of the other parts directly.
+ifneq ($(filter model_brush_quake3,$(RUST_MODULES)),)
+	RUST_MODULES:=$(sort $(RUST_MODULES) model_brush_bsp model_brush_portals model_brush_trace model_brush_tree)
+endif
 # The Rust versions of these call that of collision.c directly, so they come together.
 ifneq ($(filter model_alias model_brush_trace model_brush_tree,$(RUST_MODULES)),)
 	RUST_MODULES:=$(filter-out collision,$(RUST_MODULES)) collision
@@ -165,7 +169,7 @@ ifneq ($(DP_VIDEO_CAPTURE), enabled)
 	OBJ_MIGRATED_CLIENT:=$(filter-out cap_avi.o cap_ogg.o,$(OBJ_MIGRATED_CLIENT))
 endif
 # These need some help from C
-ifneq ($(filter cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game csprogs cvar gl_rmain_framedata image model_alias model_brush_bsp model_shared_geometry model_shared_materials model_shared_mesh model_sprite phys prvm_cmds_buffers prvm_edict prvm_exec r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save zone,$(RUST_MODULES)),)
+ifneq ($(filter cd_shared cl_collision cl_demo cl_ents cl_ents4 cl_ents5 cl_ents_nq cl_ents_qw com_game csprogs cvar gl_rmain_framedata image model_alias model_brush_bsp model_brush_quake3 model_shared_geometry model_shared_materials model_shared_mesh model_sprite phys prvm_cmds_buffers prvm_edict prvm_exec r_explosion r_lightning r_sky r_stats r_sprites sv_ents sv_ents_csqc sv_save zone,$(RUST_MODULES)),)
 	OBJ_MIGRATED+=bridge_common.o
 endif
 ifneq ($(filter cap_avi cap_ogg snd_mem snd_mix,$(RUST_MODULES)),)

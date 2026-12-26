@@ -1069,6 +1069,23 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "model_brush.c",
+        "model_brush_portals",
+        &[
+            "Mod_BSP_LoadNodes_RecursiveSetParent",
+            "Mod_BSP_MakePortals",
+        ],
+    ),
+    (
+        "model_brush.c",
+        "model_brush_quake3",
+        &[
+            "Mod_Q3BSP_Load",
+            "Mod_Q3BSP_NativeContentsFromSuperContents",
+            "Mod_Q3BSP_SuperContentsFromNativeContents",
+        ],
+    ),
+    (
+        "model_brush.c",
         "model_brush_trace",
         &[
             "Mod_CollisionBIH_PointSuperContents",

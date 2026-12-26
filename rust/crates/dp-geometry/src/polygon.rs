@@ -67,6 +67,15 @@ impl<T: Scalar> Plane<T> {
         dot(point, &self.normal) - self.dist
     }
 
+    /// The same plane, seen from behind.
+    #[must_use]
+    pub fn flipped(&self) -> Self {
+        Self {
+            normal: self.normal.map(|x| -x),
+            dist: -self.dist,
+        }
+    }
+
     /// A square on the plane, with corners `size` away from its centre along
     /// both of its axes. Clipping it by other planes gives the face of a brush.
     pub fn quad(&self, size: T) -> [Vec3<T>; 4] {

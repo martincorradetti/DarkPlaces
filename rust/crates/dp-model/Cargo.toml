@@ -11,4 +11,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+dp-geometry = { path = "../dp-geometry" }
 dp-math = { path = "../dp-math" }

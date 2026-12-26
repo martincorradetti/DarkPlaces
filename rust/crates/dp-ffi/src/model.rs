@@ -28,6 +28,24 @@ pub struct MapPlane {
     pub signs: c_int,
 }
 
+impl MapPlane {
+    /// Finds out the axis and the signs.
+    #[allow(dead_code, reason = "only for the functions that load maps")]
+    pub fn new(plane: Plane<f32>) -> Self {
+        let mut found = dp_math::plane::Plane {
+            normal: plane.normal,
+            dist: plane.dist,
+            ..Default::default()
+        };
+        found.classify();
+        Self {
+            plane,
+            axis: found.axis,
+            signs: found.signs,
+        }
+    }
+}
+
 /// The common start of `mnode_t` and `mleaf_t`. Leafs have no plane.
 #[repr(C)]
 #[derive(Debug)]
@@ -175,8 +193,10 @@ struct List {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Brush {
-    formats: [bool; 6],
-    entities: *const c_char,
+    /// Half-Life, two formats for larger maps of Quake, Quake 2 and Quake 3. The last one is whether
+    /// the sky can hide what is behind it.
+    pub formats: [bool; 6],
+    pub entities: *const c_char,
     pub parent: *const Model,
     /// The number of the part of a map that this is, 0 for the whole map.
     pub submodel: c_int,
@@ -189,14 +209,20 @@ pub struct Brush {
     pub visible_leaf_count: c_int,
     pub leaf_count: c_int,
     pub leafs: *const Leaf,
-    leaf_brushes: List,
+    /// The numbers of the brushes in all leafs.
+    pub leaf_brush_count: c_int,
+    pub leaf_brushes: *const c_int,
     /// The numbers of the surfaces in all leafs.
     pub leaf_surface_count: c_int,
     pub leaf_surfaces: *const c_int,
-    portals: [List; 2],
+    pub portal_count: c_int,
+    pub portals: *const Portal,
+    pub portal_point_count: c_int,
+    pub portal_points: *const Vec3<f32>,
     pub brush_count: c_int,
     pub brushes: *const MapBrush,
-    brush_sides: List,
+    pub side_count: c_int,
+    pub sides: *const MapSide,
     /// For each cluster of leafs, which others may be visible from there, one bit for each.
     pub cluster_count: c_int,
     /// How many bytes that is for one cluster.
@@ -211,20 +237,22 @@ pub struct Brush {
     /// For the physics engine (`shadowmesh_t`).
     pub collision_mesh: *const c_void,
     // All functions can be null.
-    contents_functions: [*const c_void; 2],
-    visibility_functions: [*const c_void; 6],
-    light_function: *const c_void,
+    /// Convert contents from the numbers of the format, and to them.
+    pub contents_functions: [*const c_void; 2],
+    pub visibility_functions: [*const c_void; 6],
+    pub light_function: *const c_void,
     /// Moves a point away from walls.
     pub find_free_place: Option<FindFreePlace>,
-    find_leaf: *const c_void,
-    ambient_function: *const c_void,
+    pub find_leaf: *const c_void,
+    pub ambient_function: *const c_void,
     /// Only for maps that know a few sizes of boxes.
     pub round_up_box: Option<RoundUpBox>,
-    sight_function: *const c_void,
+    pub sight_function: *const c_void,
     pub sky: [u8; 128],
     sky_skins: [*const SkinFrame; 2],
-    water_alpha: bool,
-    checksums: [c_int; 2],
+    /// Whether water can be transparent.
+    pub water_alpha: bool,
+    pub checksums: [c_uint; 2],
 }
 
 /// `hull_t`: a tree for boxes of one size.
@@ -260,28 +288,69 @@ pub struct Quake1 {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Quake3 {
-    models: List,
+    pub model_count: c_int,
+    pub models: *const MapPart,
+    // Only used by the C version while it loads a map.
     vertex_count: c_int,
     vertices: [*const f32; 5],
     triangles: List,
-    effects: List,
-    lightmap_counts: [c_int; 6],
-    lightmaps: [*const c_void; 2],
+    pub effect_count: c_int,
+    pub effects: *const Effect,
+    /// How many there are in the file, and how many textures they became.
+    pub lightmap_count: c_int,
+    pub light_texture_count: c_int,
+    /// The binary logarithms of the numbers of columns and rows in a texture, and by how much the
+    /// number of a lightmap is shifted for the number of its texture.
+    pub lightmap_powers: [c_int; 3],
+    lightmap_merge: c_int,
+    /// The textures with colors, and those with directions of the light (`rtexture_t`).
+    pub lightmaps: [*const *const c_void; 2],
     /// The light at any place (`q3dlightgrid_t`).
     pub light_count: c_int,
     pub light_samples: *const c_void,
-    light_cell: [Vec3<f32>; 2],
-    light_bounds: [[c_int; 3]; 2],
+    /// The distance between samples, and how many there are for a unit.
+    pub light_cell: [Vec3<f32>; 2],
+    /// The lowest and the highest places in the grid.
+    pub light_bounds: [[c_int; 3]; 2],
     /// How many samples there are along each axis.
     pub light_size: [c_int; 3],
     /// From a position to the place in this grid.
     pub light_place: [[f32; 4]; 4],
     // The same samples as a texture.
-    light_texture_size: [c_int; 3],
-    light_texture_place: [[f32; 4]; 4],
-    light_texture: *const c_void,
-    direction_maps: [bool; 2],
-    lightmap_size: c_int,
+    pub light_texture_size: [c_int; 3],
+    pub light_texture_place: [[f32; 4]; 4],
+    pub light_texture: *const c_void,
+    /// Whether every second lightmap has directions, and whether they are relative to the model.
+    pub direction_maps: [bool; 2],
+    pub lightmap_size: c_int,
+}
+
+/// `q3dmodel_t`: the world, or a part of a map that can move.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct MapPart {
+    pub bounds: Bounds,
+    /// The first surface, and how many there are.
+    pub surfaces: [c_int; 2],
+    /// The same for brushes.
+    pub brushes: [c_int; 2],
+}
+
+/// `q3deffect_t`
+#[repr(C)]
+#[derive(Debug)]
+pub struct Effect {
+    pub name: [c_char; 64],
+    pub brush: c_int,
+    pub unknown: c_int,
+}
+
+/// `q3mbrushside_t`
+#[repr(C)]
+#[derive(Debug)]
+pub struct MapSide {
+    pub plane: *const MapPlane,
+    pub texture: *const Texture,
 }
 
 /// `q3mbrush_t`
@@ -290,7 +359,8 @@ pub struct Quake3 {
 pub struct MapBrush {
     /// `colbrushf_t`
     pub brush: *const c_void,
-    sides: List,
+    pub side_count: c_int,
+    pub sides: *const MapSide,
     pub texture: *const Texture,
 }
 
@@ -546,7 +616,8 @@ pub struct Model {
     pub kind: c_int,
     /// The memory pool for everything that belongs to it.
     pub pool: *mut c_void,
-    textures: *const c_void,
+    /// The pool for its textures.
+    pub texture_pool: *mut c_void,
     /// `EF_` bits: how it looks.
     pub effects: c_uint,
     pub frame_count: c_int,
@@ -605,7 +676,7 @@ pub struct Model {
     pub draw_prepass: Option<Draw>,
     /// Prepare and draw what throws a shadow.
     pub shadow_functions: [*const c_void; 2],
-    light_info_function: *const c_void,
+    pub light_info_function: *const c_void,
     /// Draws the light of a lamp on the model.
     pub draw_light: *const c_void,
     /// Traces with a box.
@@ -625,9 +696,11 @@ pub struct Model {
     pub brush: Brush,
     pub quake1: Quake1,
     pub quake3: Quake3,
-    centered_sounds: c_int,
-    lit: bool,
-    lightmap_scale: f32,
+    /// Whether sounds come from its center.
+    pub centered_sounds: c_int,
+    /// Whether it has light of its own.
+    pub lit: bool,
+    pub lightmap_scale: f32,
     /// Whether to jump from one frame to the next.
     pub no_blending: bool,
 }

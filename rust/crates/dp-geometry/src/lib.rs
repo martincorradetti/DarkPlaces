@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bih;
+pub mod openings;
 pub mod patch;
 pub mod polygon;
 pub mod portals;

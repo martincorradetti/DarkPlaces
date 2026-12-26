@@ -52,7 +52,6 @@ impl Pool {
     }
 
     /// Cleared memory for some values, which belongs to the pool until that is freed. Null for none.
-    #[cfg(feature = "model_alias")]
     #[track_caller]
     pub fn list<T>(self, count: usize) -> *mut T {
         if count == 0 {

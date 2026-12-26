@@ -104,6 +104,8 @@ pub mod image;
 mod lanes;
 #[cfg(any(feature = "cap_ogg", feature = "snd_ogg", feature = "snd_xmp"))]
 mod library;
+#[cfg(any(feature = "model_alias", feature = "model_brush_quake3"))]
+pub(crate) mod loading;
 #[cfg(feature = "mathlib")]
 pub mod mathlib;
 #[cfg(feature = "matrixlib")]
@@ -149,6 +151,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "mod_skeletal_animatevertices_sse",
     feature = "model_alias",
     feature = "model_brush_bsp",
+    feature = "model_brush_portals",
     feature = "model_shared_geometry",
     feature = "model_shared_materials",
     feature = "model_shared_mesh",
@@ -164,6 +167,10 @@ pub mod model;
 pub mod model_alias;
 #[cfg(feature = "model_brush_bsp")]
 pub mod model_brush_bsp;
+#[cfg(feature = "model_brush_portals")]
+pub mod model_brush_portals;
+#[cfg(feature = "model_brush_quake3")]
+pub mod model_brush_quake3;
 #[cfg(feature = "model_brush_trace")]
 pub mod model_brush_trace;
 #[cfg(feature = "model_brush_tree")]
@@ -185,6 +192,7 @@ pub mod polygon;
 #[cfg(any(
     feature = "fs_files",
     feature = "model_alias",
+    feature = "model_brush_portals",
     feature = "model_brush_tree",
     feature = "model_shared_geometry",
     feature = "model_shared_materials",

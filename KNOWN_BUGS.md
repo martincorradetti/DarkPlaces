@@ -1487,6 +1487,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Solution:** set the limit to the size of the buffer.
 - **In Rust:** the same as in C, because it changes how things move, and a client and a server with different versions would disagree.
 
+## 253
+
+**Directions of light in the grid of a Quake 3 map depend on the compiler**
+
+- **Location:** `model_brush.c`, `Mod_Q3BSP_LoadLightGrid`, the three conversions with `(char)`. The values are from 0 to 254, but a `char` ends at 127, and C doesn't define what happens above that. Compilers for x86 give the right byte. Those for ARM can give 127.
+- **Reproduce:** run the test `model_brush_quake3` with `-fsanitize=float-cast-overflow`.
+- **Solution:** convert to `unsigned char`.
+- **In Rust:** the byte that the compilers for x86 give, on every processor.
+
 ## Not a bug in the engine
 
 `BSDmakefile` can't be used at the moment, because `makefile.inc` contains conditions that only GNU make understands.

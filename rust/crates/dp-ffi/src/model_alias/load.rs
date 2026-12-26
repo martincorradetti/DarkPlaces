@@ -6,7 +6,6 @@
 use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use core::mem::size_of_val;
 use core::ptr;
-use std::ffi::CString;
 
 use dp_geometry::portals::Bounds;
 use dp_math::vector::Vec3;
@@ -19,10 +18,9 @@ use dp_model::triangles::Triangle;
 use super::animate::{move_md3, move_mdl, move_skeletal};
 use super::trace::{TRACE_BOX, TRACE_LINE};
 use super::{FILE, Move, forced_animation, move_vertices};
-use crate::engine::{
-    self, Con_DPrintf, Con_Printf, Host_Error, Setting, developer_extra, dp__strlcpy, dpsnprintf,
-};
+use crate::engine::{self, Con_DPrintf, Con_Printf, Setting, developer_extra, dpsnprintf};
 use crate::file::Contents;
+use crate::loading::{copy_name, loadmodel, report, to_c};
 use crate::model::{
     self, Bih, Bone, Draw, Model, SkinFrame, Tag, Texture, TraceBox, TraceBrush, TraceLine,
     TracePoint,
@@ -51,8 +49,6 @@ const PICMIP: c_int = 0x100;
 const COMPRESS: c_int = 0x200;
 
 unsafe extern "C" {
-    /// The model that is loaded now.
-    static loadmodel: *mut Model;
     /// Whether textures get smaller versions for the distance.
     static mut r_mipskins: Setting;
     /// Whether colors of Quake that are as bright in the dark get a texture of their own.
@@ -221,16 +217,6 @@ impl Drop for Skins {
     }
 }
 
-/// A text for C, up to the first zero.
-fn to_c(text: &[u8]) -> CString {
-    let end = text
-        .iter()
-        .position(|&byte| byte == 0)
-        .unwrap_or(text.len());
-    // It has no zero, so nothing is left out.
-    CString::new(&text[..end]).unwrap_or_default()
-}
-
 /// The flags for the textures of models.
 fn texture_flags(flags: c_int) -> c_int {
     // SAFETY: the engine only changes settings while nothing else uses them.
@@ -325,47 +311,6 @@ unsafe fn bytes<'a>(start: *const c_void, end: *const c_void) -> &'a [u8] {
     }
 }
 
-/// Reports why a model can't be loaded. Doesn't return if that ends the game.
-///
-/// # Safety
-///
-/// A model must be loaded now. Nothing that has a destructor may be in use, because this leaves with
-/// `longjmp`.
-unsafe fn report(result: Result<(), Problem>, animations: Option<&[c_char; 128]>) {
-    let mut text = [0; 1024];
-    // SAFETY: the caller guarantees this. The format fits the texts.
-    let harmless = unsafe {
-        let Err(problem) = result else {
-            return;
-        };
-        let name: *const c_char = match problem.subject {
-            Subject::Nothing => c"".as_ptr(),
-            Subject::Model => (&raw const (*loadmodel).name).cast(),
-            Subject::Animations => animations.map_or(c"".as_ptr(), |name| name.as_ptr()),
-        };
-        let (before, after) = (
-            to_c(problem.before.as_bytes()),
-            to_c(problem.after.as_bytes()),
-        );
-        dpsnprintf(
-            text.as_mut_ptr(),
-            size_of_val(&text),
-            c"%s%s%s".as_ptr(),
-            before.as_ptr(),
-            name,
-            after.as_ptr(),
-        );
-        problem.harmless
-    };
-    // SAFETY: as above.
-    unsafe {
-        if !harmless {
-            Host_Error(c"%s".as_ptr(), text.as_ptr());
-        }
-        Con_Printf(c"%s".as_ptr(), text.as_ptr());
-    }
-}
-
 /// Prints a warning.
 ///
 /// # Safety
@@ -390,17 +335,6 @@ struct Loading {
     pool: Pool,
     /// The name of the function that loads it.
     function: &'static CStr,
-}
-
-/// Copies a name, with a warning from a function if it is too long.
-///
-/// # Safety
-///
-/// `out` must be writable.
-unsafe fn copy_name<const N: usize>(out: *mut [c_char; N], name: &[u8], function: &CStr) {
-    let name = to_c(name);
-    // SAFETY: the caller guarantees this.
-    unsafe { dp__strlcpy(out.cast(), name.as_ptr(), N, function.as_ptr(), line!()) };
 }
 
 /// The first of the frames that are mixed is this one, and there are no others.

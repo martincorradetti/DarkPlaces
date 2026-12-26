@@ -2620,11 +2620,29 @@ static void set_texture(texture_t *texture, const char *name, skinframe_t *skin)
 	texture->currentskinframe = skin;
 }
 
+// For the loader of Quake 3 maps, see below.
+static struct
+{
+	qbool used, black;
+	int picture_size;
+	const char *other_picture;
+	model_t *parts;
+	int part_count;
+	struct { int width, height; } textures[4096];
+	int texture_count;
+} map;
+
 qbool Mod_LoadTextureFromQ3Shader(mempool_t *mempool, const char *modelname, texture_t *texture, const char *name, qbool warnmissing, qbool fallback, int defaulttexflags, int defaultmaterialflags)
 {
 	Con_Printf("material %s for %s, %i %i, %x %x, pool %i\n", name, modelname, warnmissing, fallback, defaulttexflags, defaultmaterialflags, mempool == r_main_mempool);
 	set_texture(texture, name, &skinframes[lightning.found ? 2 : 0]);
 	texture->basematerialflags = defaultmaterialflags;
+	if (map.used)
+	{
+		// The loader for maps doesn't keep these.
+		texture->surfaceflags ^= 0x40000000;
+		texture->supercontents ^= SUPERCONTENTS_SOLID;
+	}
 	return lightning.found;
 }
 
@@ -2701,6 +2719,8 @@ cvar_t cl_explosions_lifetime;
 static struct { plane_t walls[4]; int count; int patience; } blast;
 static struct { unsigned int hash; int count; } blast_traces; // since the last time they were printed
 static char texture_pool, explosion_texture;
+
+static rtexture_t *map_texture(int width, int height);
 
 // The explosions to come: lifetime, alpha and size at the start and end.
 void oracle_set_explosions(const float *values)
@@ -2835,6 +2855,8 @@ void R_FreeTexturePool(rtexturepool_t **rtexturepool)
 rtexture_t *R_LoadTexture2D(rtexturepool_t *rtexturepool, const char *identifier, int width, int height, const unsigned char *data, textype_t textype, int flags, int miplevel, const unsigned int *palette)
 {
 	Con_Printf("texture %s in pool %i, %i x %i, %i %x %i %i: %x\n", identifier, rtexturepool == (rtexturepool_t *)&texture_pool, width, height, textype, flags, miplevel, palette != NULL, hash_bytes(data, (size_t)width * height * 4));
+	if (map.used)
+		return map_texture(width, height);
 	return (rtexture_t *)&explosion_texture;
 }
 
@@ -3084,9 +3106,18 @@ unsigned char *loadimagepixelsbgra(const char *filename, qbool complain, qbool a
 		return NULL;
 	image_width = 1 + (hash >> 8 & 7);
 	image_height = 1 + (hash >> 12 & 7);
+	if (map.used)
+	{
+		// All lightmaps should be squares of the same size.
+		image_width = image_height = map.picture_size;
+		if (map.other_picture && strstr(filename, map.other_picture))
+			image_height *= 2;
+	}
 	data = (unsigned char *)Mem_Alloc(tempmempool, image_width * image_height * 4);
 	for (i = 0;i < image_width * image_height * 4;i++)
 		data[i] = hash = hash * 1664525 + 1013904223 + (hash >> 16);
+	if (map.used && map.black && strstr(filename, "_0001"))
+		memset(data, 0, image_width * image_height * 4);
 	return data;
 }
 
@@ -8473,6 +8504,7 @@ qbool oracle_load_alias(void (*load)(model_t *, void *, void *), model_t *mod, i
 	memset(mod, 0, sizeof(*mod));
 	dp_strlcpy(mod->name, name, sizeof(mod->name));
 	mod->mempool = oracle_loader_pool(version);
+	mod->lightmapscale = 1;
 	loadmodel = mod;
 	resizes = show_truncated = true;
 	clear_temporary = true; // vertices that no triangle has
@@ -8503,6 +8535,165 @@ size_t oracle_alias_layout(size_t *out)
 		offsetof(model_t, PointSuperContents), offsetof(model_t, nolerp), offsetof(model_t, effects), sizeof(model_t),
 		mod_alias, ST_RAND, MATERIALFLAG_WALL, MATERIALFLAG_NODRAW, MATERIALFLAG_NOSHADOW, TEXF_ALPHA, TEXF_MIPMAP, TEXF_PICMIP,
 		TEXF_COMPRESS, SUPERCONTENTS_SOLID, SUPERCONTENTS_OPAQUE,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For the loader of Quake 3 maps in model_brush.c.
+
+unsigned char *mod_base;
+cvar_t mod_bsp_portalize;
+cvar_t mod_recalculatenodeboxes;
+cvar_t mod_q3bsp_nolightmaps;
+cvar_t mod_q3bsp_sRGBlightmaps;
+cvar_t mod_q3bsp_lightmapmergepower;
+cvar_t mod_q3bsp_lightgrid_texture;
+cvar_t mod_q3bsp_curves_subdivisions_mintess;
+cvar_t mod_q3bsp_curves_subdivisions_maxtess;
+cvar_t mod_q3bsp_curves_subdivisions_maxvertices;
+cvar_t mod_q3bsp_curves_subdivisions_tolerance;
+cvar_t r_subdivisions_mintess;
+cvar_t r_subdivisions_maxtess;
+cvar_t r_subdivisions_maxvertices;
+cvar_t r_subdivisions_tolerance;
+cvar_t gl_texturecompression_q3bsplightmaps;
+cvar_t gl_texturecompression_q3bspdeluxemaps;
+cvar_t vid_sRGB;
+cvar_t vid_sRGB_fallback;
+rtexture_t *r_texture_blanknormalmap = (rtexture_t *)&map;
+
+// Changes all settings: first those above, in the same order, then some that others have, too.
+void oracle_set_map_loader(const float *values)
+{
+	cvar_t *settings[] =
+	{
+		&mod_bsp_portalize, &mod_recalculatenodeboxes, &mod_q3bsp_nolightmaps, &mod_q3bsp_sRGBlightmaps,
+		&mod_q3bsp_lightmapmergepower, &mod_q3bsp_lightgrid_texture, &mod_q3bsp_curves_subdivisions_mintess,
+		&mod_q3bsp_curves_subdivisions_maxtess, &mod_q3bsp_curves_subdivisions_maxvertices,
+		&mod_q3bsp_curves_subdivisions_tolerance, &r_subdivisions_mintess, &r_subdivisions_maxtess,
+		&r_subdivisions_maxvertices, &r_subdivisions_tolerance, &gl_texturecompression_q3bsplightmaps,
+		&gl_texturecompression_q3bspdeluxemaps, &vid_sRGB, &vid_sRGB_fallback, &developer_extra, &developer_loading,
+		&r_smoothnormals_areaweighting,
+	};
+	size_t i, count = sizeof(settings) / sizeof(settings[0]);
+
+	for (i = 0;i < count;i++)
+	{
+		settings[i]->value = values[i];
+		settings[i]->integer = (int)values[i];
+	}
+	cls.state = values[count] ? ca_dedicated : ca_disconnected;
+	vid.sRGB3D = values[count + 1] != 0;
+	vid.maxtexturesize_2d = (int)values[count + 2];
+	map.picture_size = (int)values[count + 3];
+	map.black = values[count + 4] != 0;
+	map.other_picture = values[count + 5] ? "_0002" : NULL;
+	lightning.found = values[count + 6] != 0;
+}
+
+static rtexture_t *map_texture(int width, int height)
+{
+	int i = map.texture_count++;
+
+	if (i >= (int)(sizeof(map.textures) / sizeof(map.textures[0])))
+		abort();
+	map.textures[i].width = width;
+	map.textures[i].height = height;
+	return (rtexture_t *)&map.textures[i];
+}
+
+// Which texture this is, or -1 if there is none.
+int oracle_map_texture(const void *texture)
+{
+	return !texture ? -1 : texture == (void *)&map ? -2 : (int)((const char *)texture - (const char *)map.textures) / (int)sizeof(map.textures[0]);
+}
+
+int R_TextureWidth(rtexture_t *texture)
+{
+	return map.textures[oracle_map_texture(texture)].width;
+}
+
+int R_TextureHeight(rtexture_t *texture)
+{
+	return map.textures[oracle_map_texture(texture)].height;
+}
+
+rtexture_t *R_LoadTexture3D(rtexturepool_t *rtexturepool, const char *identifier, int width, int height, int depth, const unsigned char *data, textype_t textype, int flags, int miplevel, const unsigned int *palette)
+{
+	Con_Printf("texture %s in pool %i, %i x %i x %i, %i %x %i %i: %x\n", identifier, rtexturepool == (rtexturepool_t *)&texture_pool, width, height, depth, textype, flags, miplevel, palette != NULL, hash_bytes(data, (size_t)width * height * depth * 4));
+	return map_texture(width, height);
+}
+
+model_t *Mod_FindName(const char *name, const char *parentname)
+{
+	Con_Printf("model %s of %s\n", name, parentname);
+	if (map.part_count >= 2048)
+		abort();
+	return &map.parts[map.part_count++];
+}
+
+void R_Mod_GetLightInfo(entity_render_t *ent, vec3_t relativelightorigin, float lightradius, vec3_t boxmins, vec3_t boxmaxs, vec3_t outmins, vec3_t outmaxs, int *outleaflist, unsigned char *outleafpvs, int *outnumleafspointer, int *outsurfacelist, unsigned char *outsurfacepvs, int *outnumsurfacespointer, unsigned char *outshadowtrispvs, unsigned char *outlighttrispvs, unsigned char *visitingleafpvs, int numfrustumplanes, const mplane_t *frustumplanes, qbool noocclusion)
+{
+}
+
+// Loads a map into a cleared model, whose memory belongs to a pool. The models for its parts are in
+// a list. Returns whether that ended with an error.
+qbool oracle_load_map(void (*load)(model_t *, void *, void *), model_t *mod, int version, const char *name, void *buffer, void *bufferend, model_t *parts)
+{
+	qbool failed;
+
+	map.used = true;
+	map.texture_count = map.part_count = 0;
+	map.parts = parts;
+	failed = oracle_load_alias(load, mod, version, name, buffer, bufferend);
+	map.used = false;
+	return failed;
+}
+
+// Runs a function that can end with an error, for a model that is loaded.
+qbool oracle_run_loader(void (*run)(void), model_t *mod)
+{
+	loadmodel = mod;
+	resizes = true;
+	if (setjmp(abortframe))
+		return true;
+	run();
+	return false;
+}
+
+size_t oracle_map_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(q3deffect_t), offsetof(q3deffect_t, brushindex), sizeof(q3dmodel_t), offsetof(q3dmodel_t, firstface),
+		offsetof(q3dmodel_t, firstbrush), sizeof(q3mbrushside_t), offsetof(q3mbrushside_t, texture),
+		offsetof(q3mbrush_t, numbrushsides), offsetof(q3mbrush_t, firstbrushside),
+		offsetof(model_t, brush.isq3bsp), offsetof(model_t, brush.skymasking), offsetof(model_t, brush.entities), offsetof(model_t, brush.parentmodel),
+		offsetof(model_t, brush.numsubmodels), offsetof(model_t, brush.submodels), offsetof(model_t, brush.num_leafbrushes),
+		offsetof(model_t, brush.data_leafbrushes), offsetof(model_t, brush.num_portals), offsetof(model_t, brush.data_portals),
+		offsetof(model_t, brush.num_portalpoints), offsetof(model_t, brush.data_portalpoints), offsetof(model_t, brush.num_brushsides),
+		offsetof(model_t, brush.data_brushsides), offsetof(model_t, brush.SuperContentsFromNativeContents),
+		offsetof(model_t, brush.NativeContentsFromSuperContents), offsetof(model_t, brush.GetPVS), offsetof(model_t, brush.FatPVS),
+		offsetof(model_t, brush.BoxTouchingPVS), offsetof(model_t, brush.BoxTouchingLeafPVS), offsetof(model_t, brush.BoxTouchingVisibleLeafs),
+		offsetof(model_t, brush.FindBoxClusters), offsetof(model_t, brush.LightPoint), offsetof(model_t, brush.FindNonSolidLocation),
+		offsetof(model_t, brush.PointInLeaf), offsetof(model_t, brush.AmbientSoundLevelsForPoint), offsetof(model_t, brush.RoundUpToHullSize),
+		offsetof(model_t, brush.TraceLineOfSight), offsetof(model_t, brush.supportwateralpha), offsetof(model_t, brush.qw_md4sum),
+		offsetof(model_t, brush.qw_md4sum2),
+		offsetof(model_t, brushq3.num_models), offsetof(model_t, brushq3.data_models), offsetof(model_t, brushq3.num_effects),
+		offsetof(model_t, brushq3.data_effects), offsetof(model_t, brushq3.num_originallightmaps), offsetof(model_t, brushq3.num_mergedlightmaps),
+		offsetof(model_t, brushq3.num_lightmapmergedwidthpower), offsetof(model_t, brushq3.num_lightmapmergedheightpower),
+		offsetof(model_t, brushq3.num_lightmapmergedwidthheightdeluxepower), offsetof(model_t, brushq3.data_lightmaps),
+		offsetof(model_t, brushq3.data_deluxemaps), offsetof(model_t, brushq3.num_lightgrid), offsetof(model_t, brushq3.data_lightgrid),
+		offsetof(model_t, brushq3.num_lightgrid_cellsize), offsetof(model_t, brushq3.num_lightgrid_scale),
+		offsetof(model_t, brushq3.num_lightgrid_imins), offsetof(model_t, brushq3.num_lightgrid_imaxs),
+		offsetof(model_t, brushq3.num_lightgrid_isize), offsetof(model_t, brushq3.num_lightgrid_indexfromworld),
+		offsetof(model_t, brushq3.lightgridtexturesize), offsetof(model_t, brushq3.lightgridworldtotexturematrix),
+		offsetof(model_t, brushq3.lightgridtexture), offsetof(model_t, brushq3.deluxemapping),
+		offsetof(model_t, brushq3.deluxemapping_modelspace), offsetof(model_t, brushq3.lightmapsize),
+		offsetof(model_t, texturepool), offsetof(model_t, GetLightInfo), offsetof(model_t, TraceLineAgainstSurfaces),
+		offsetof(model_t, soundfromcenter), offsetof(model_t, lit), offsetof(model_t, lightmapscale),
 	};
 
 	memcpy(out, layout, sizeof(layout));

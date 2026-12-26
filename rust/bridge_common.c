@@ -18,6 +18,8 @@ int Bridge_MaxClients(void);
 prvm_prog_t *Bridge_Programs(int *count);
 const char *Bridge_ForcedGame(void);
 qbool Bridge_IsDedicated(void);
+qbool Bridge_FixesSRGB(void);
+int Bridge_MaxTextureSize(void);
 size_t Bridge_MemorySize(void *data);
 unsigned int *Bridge_FrameCounter(void);
 qbool Bridge_Is2D(void);
@@ -583,6 +585,18 @@ const char *Bridge_ForcedGame(void)
 qbool Bridge_IsDedicated(void)
 {
 	return cls.state == ca_dedicated;
+}
+
+// Whether the engine has to convert colors itself, because the graphics card can't.
+qbool Bridge_FixesSRGB(void)
+{
+	return vid_sRGB.integer && vid_sRGB_fallback.integer && !vid.sRGB3D;
+}
+
+// The most pixels on a side of a texture.
+int Bridge_MaxTextureSize(void)
+{
+	return vid.maxtexturesize_2d;
 }
 
 // The size of memory from Mem_Alloc.

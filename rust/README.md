@@ -87,8 +87,9 @@ fix that first.
    GitHub's compiler for Windows may do something else there. Test input that
    stops the program has to go:
    `CFLAGS="-fsanitize=signed-integer-overflow,float-cast-overflow -fsanitize-trap=all" CARGO_TARGET_DIR=/tmp/ub cargo test --release --test X`
-   (`model_alias`, `model_shared_geometry`, `model_shared_mesh` and `r_lightning` only pass
-   without `float-cast-overflow`, because C converts numbers that don't fit)
+   (`model_alias`, `model_brush_quake3`, `model_shared_geometry`,
+   `model_shared_mesh` and `r_lightning` only pass without
+   `float-cast-overflow`, because C converts numbers that don't fit)
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice. Run `verify.py
    link demos` on the broken version too, and note in `BUILD_STATUS.md` whether
@@ -128,7 +129,8 @@ When all parts of a file are replaced, make them modules of one, such as `prvm_e
 name to `MIGRATED`, and remove the lines from the C file again.
 
 If the Rust version of one file calls that of another directly, `DP_RUST` has to select both. For
-`model_alias`, `model_brush_trace` and `model_brush_tree` the makefile adds `collision`.
+`model_alias`, `model_brush_trace` and `model_brush_tree` the makefile adds `collision`, and for
+`model_brush_quake3` all other parts of `model_brush.c` that it uses.
 
 GitHub's Linux machines come with the newest Rust, and its linter knows new rules.
 If only the "Equivalence / Linux" check fails there, compare `rustc --version`

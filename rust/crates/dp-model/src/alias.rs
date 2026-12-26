@@ -10,7 +10,7 @@ mod md2;
 mod md3;
 mod mdl;
 mod psk;
-mod read;
+pub(crate) mod read;
 #[cfg(test)]
 mod tests;
 mod zym;
@@ -56,13 +56,18 @@ pub struct Problem {
 }
 
 impl Problem {
-    fn new(subject: Subject, after: impl Into<String>) -> Self {
+    pub(crate) fn new(subject: Subject, after: impl Into<String>) -> Self {
         Self {
             before: "",
             subject,
             after: after.into(),
             harmless: false,
         }
+    }
+
+    /// A message without a name.
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self::new(Subject::Nothing, text)
     }
 
     /// A message that starts with the name of the model.

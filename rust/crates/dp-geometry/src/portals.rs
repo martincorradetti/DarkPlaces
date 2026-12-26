@@ -32,6 +32,21 @@ pub struct Bounds {
 }
 
 impl Bounds {
+    /// The box around both.
+    pub fn union(&self, other: &Self) -> Self {
+        let pick = |a: f32, b: f32, first: bool| if first { a } else { b };
+        Self {
+            mins: core::array::from_fn(|i| {
+                let (a, b) = (self.mins[i], other.mins[i]);
+                pick(a, b, a < b)
+            }),
+            maxs: core::array::from_fn(|i| {
+                let (a, b) = (self.maxs[i], other.maxs[i]);
+                pick(a, b, a > b)
+            }),
+        }
+    }
+
     fn overlaps(&self, other: &Self) -> bool {
         (0..3).all(|i| self.mins[i] <= other.maxs[i] && self.maxs[i] >= other.mins[i])
     }

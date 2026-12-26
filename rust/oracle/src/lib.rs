@@ -8,6 +8,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 pub mod maps;
 pub mod models;
 pub mod places;
+pub mod quake3;
 pub mod scripts;
 pub mod skeletons;
 pub mod solids;
@@ -2251,6 +2252,48 @@ pub mod model_brush_tree {
             userendersurfaces: bool,
             out: *mut Bih,
         ) -> *mut Bih;
+    }
+}
+
+/// The openings between the rooms of a map, in `model_brush.c`.
+pub mod model_brush_portals {
+    use dp_ffi::model::{Model, Node};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_BSP_LoadNodes_RecursiveSetParent(node: *mut Node, parent: *mut Node);
+        pub fn c_Mod_BSP_MakePortals();
+        /// Runs such a function for a model. Returns whether it ended with an error.
+        pub fn oracle_run_loader(run: unsafe extern "C" fn(), model: *mut Model) -> bool;
+    }
+}
+
+/// The loader of maps for Quake 3, in `model_brush.c`.
+pub mod model_brush_quake3 {
+    use super::*;
+    use crate::model_alias::Load;
+    use dp_ffi::model::Model;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_Q3BSP_Load(model: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_Q3BSP_SuperContentsFromNativeContents(contents: c_int) -> c_int;
+        pub fn c_Mod_Q3BSP_NativeContentsFromSuperContents(contents: c_int) -> c_int;
+        /// All settings, see `engine.c`.
+        pub fn oracle_set_map_loader(values: *const f32);
+        /// Loads a map into a cleared model. The models for its parts are in a list. Returns
+        /// whether that ended with an error.
+        pub fn oracle_load_map(
+            load: Load,
+            model: *mut Model,
+            version: c_int,
+            name: *const c_char,
+            buffer: *mut c_void,
+            end: *mut c_void,
+            parts: *mut Model,
+        ) -> bool;
+        /// Which texture this is, or a negative number.
+        pub fn oracle_map_texture(texture: *const c_void) -> c_int;
+        /// See `engine.c`.
+        pub fn oracle_map_layout(out: *mut usize) -> usize;
     }
 }
 
