@@ -1054,6 +1054,26 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "model_shared.c",
+        "model_shared_geometry",
+        &[
+            "Mod_AllocSurfMesh",
+            "Mod_BuildNormals",
+            "Mod_BuildTextureVectorsFromNormals",
+            "Mod_BuildVBOs",
+            "Mod_CreateCollisionMesh",
+            "Mod_MakeSortedSurfaces",
+            "Mod_RemoveDegenerateTriangles",
+            "Mod_SetDrawSkyAndWater",
+            "Mod_ShadowMesh_AddMesh",
+            "Mod_ShadowMesh_Begin",
+            "Mod_ShadowMesh_Finish",
+            "Mod_ShadowMesh_Free",
+            "Mod_SnapVertices",
+            "Mod_ValidateElements",
+        ],
+    ),
+    (
+        "model_shared.c",
         "model_shared_mesh",
         &[
             "Mod_Mesh_AddSurface",

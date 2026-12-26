@@ -18,7 +18,7 @@ doctest = false
 # One feature per replaced C file, named after it. The makefile enables exactly
 # the ones whose object files it leaves out of the link.
 [features]
-default = ["bih", "cap_avi", "cap_ogg", "cd_shared", "cl_collision", "cl_demo", "cl_ents", "cl_ents4", "cl_ents5", "cl_ents_nq", "cl_ents_qw", "collision", "com_crc16", "com_ents", "com_ents4", "com_game", "com_infostring", "com_msg", "csprogs", "curves", "cvar", "dpvsimpledecode", "filematch", "fractalnoise", "fs_files", "gl_rmain_framedata", "hmac", "image", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "model_brush_bsp", "model_brush_trace", "model_shared_mesh", "model_sprite", "palette", "phys", "polygon", "portals", "protocol", "prvm_cmds_buffers", "prvm_edict", "prvm_exec", "r_explosion", "r_lightning", "r_modules", "r_sky", "r_stats", "r_sprites", "snd_mem", "snd_mix", "snd_ogg", "snd_sdl", "snd_wav", "snd_xmp", "sv_demo", "sv_ents", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "sv_save", "svbsp", "taskqueue", "thread_sdl", "utf8lib", "wad", "world", "zone"]
+default = ["bih", "cap_avi", "cap_ogg", "cd_shared", "cl_collision", "cl_demo", "cl_ents", "cl_ents4", "cl_ents5", "cl_ents_nq", "cl_ents_qw", "collision", "com_crc16", "com_ents", "com_ents4", "com_game", "com_infostring", "com_msg", "csprogs", "curves", "cvar", "dpvsimpledecode", "filematch", "fractalnoise", "fs_files", "gl_rmain_framedata", "hmac", "image", "mathlib", "matrixlib", "mdfour", "meshqueue", "mod_skeletal_animatevertices_generic", "mod_skeletal_animatevertices_sse", "model_brush_bsp", "model_brush_trace", "model_shared_geometry", "model_shared_mesh", "model_sprite", "palette", "phys", "polygon", "portals", "protocol", "prvm_cmds_buffers", "prvm_edict", "prvm_exec", "r_explosion", "r_lightning", "r_modules", "r_sky", "r_stats", "r_sprites", "snd_mem", "snd_mix", "snd_ogg", "snd_sdl", "snd_wav", "snd_xmp", "sv_demo", "sv_ents", "sv_ents4", "sv_ents5", "sv_ents_csqc", "sv_ents_nq", "sv_move", "sv_save", "svbsp", "taskqueue", "thread_sdl", "utf8lib", "wad", "world", "zone"]
 # Only for the oracle, whose tests have their own versions of some functions of cvar.c: the
 # replacements of these aren't exported.
 oracle = []
@@ -62,6 +62,7 @@ mod_skeletal_animatevertices_sse = ["dep:dp-geometry", "dep:dp-math", "dep:dp-mo
 model_brush_bsp = ["dep:dp-collision", "dep:dp-geometry", "dep:dp-math", "dep:dp-render"]
 model_brush_trace = ["collision"]
 # Only the functions for meshes that change in each frame.
+model_shared_geometry = ["dep:dp-geometry", "dep:dp-math", "dep:dp-model"]
 model_shared_mesh = ["dep:dp-geometry", "dep:dp-math", "dep:dp-model"]
 model_sprite = ["dep:dp-geometry", "dep:dp-image"]
 palette = ["dep:dp-image"]

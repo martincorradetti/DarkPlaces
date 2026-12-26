@@ -87,8 +87,8 @@ fix that first.
    GitHub's compiler for Windows may do something else there. Test input that
    stops the program has to go:
    `CFLAGS="-fsanitize=signed-integer-overflow,float-cast-overflow -fsanitize-trap=all" CARGO_TARGET_DIR=/tmp/ub cargo test --release --test X`
-   (`model_shared_mesh` and `r_lightning` only pass without `float-cast-overflow`,
-   because of how C computes where the search for a vertex starts)
+   (`model_shared_geometry`, `model_shared_mesh` and `r_lightning` only pass without
+   `float-cast-overflow`, because of how C computes where the search for a vertex starts)
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice. Run `verify.py
    link demos` on the broken version too, and note in `BUILD_STATUS.md` whether

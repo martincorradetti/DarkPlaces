@@ -147,6 +147,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [208](#208) | `fixtrans` | `image.c` | Stops at the first image that can't be loaded | Reproduced in a test | Same as C, but the results are freed |
 | [215](#215) | `FS_UnGetc` | `fs.c` | The next bytes replace the one that was put back | Reproduced in a test | Same as C |
 | [216](#216) | `FS_Close` | `fs.c` | Memory is lost if closing fails | By reading | It is freed |
+| [222](#222) | `Mod_ValidateElements` | `model_shared.c` | The message counts mistakes for the wrong list | Reproduced in a test | Same as C |
+| [223](#223) | `Mod_ShadowMesh_AddVertex` | `model_shared.c` | Undefined conversion of negative numbers, slow on ARM | Reproduced in a test | Defined for all numbers |
 
 ## 1
 
@@ -1387,6 +1389,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** hardly possible, because closing only fails for a few file systems, for example when a network drive is full.
 - **Solution:** free them first.
 - **In Rust:** they are freed. The file isn't deleted then, as in C.
+
+## 222
+
+**Wrong numbers of vertices are counted for the other list**
+
+- **Location:** `model_shared.c`, `Mod_ValidateElements`. The loop over `element3s` increments `invalidintcount` and sets `invalidintexample` instead of `invalidshortcount` and `invalidshortexample`. The message says that `element3i` has these mistakes, and that `element3s` has none.
+- **Reproduce:** `rust/oracle/tests/model_shared_geometry.rs`, `validated_elements_match`.
+- **Solution:** use the variables for the short numbers.
+- **In Rust:** the same as in C. The numbers are corrected in both lists.
+
+## 223
+
+**Vertices of shadow meshes with negative positions**
+
+- **Location:** `model_shared.c`, `Mod_ShadowMesh_AddVertex`. It converts a sum of coordinates from `float` to `unsigned int`, which C only defines for numbers that aren't negative and fit. On x86-64, the result is still spread well. On ARM, negative numbers become 0, so all these vertices are in one list, and finding one takes long.
+- **Reproduce:** run `shadow_meshes_match` with `-fsanitize=float-cast-overflow`.
+- **Solution:** convert to a signed number with 64 bits first.
+- **In Rust:** as in the solution. What doesn't fit has a fixed place, too. The mesh is the same.
 
 ## Not a bug in the engine
 

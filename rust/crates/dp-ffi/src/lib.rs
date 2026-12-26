@@ -146,6 +146,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
     feature = "model_brush_bsp",
+    feature = "model_shared_geometry",
     feature = "model_shared_mesh",
     feature = "model_sprite",
     feature = "portals",
@@ -159,6 +160,8 @@ pub mod model;
 pub mod model_brush_bsp;
 #[cfg(feature = "model_brush_trace")]
 pub mod model_brush_trace;
+#[cfg(feature = "model_shared_geometry")]
+pub mod model_shared_geometry;
 #[cfg(feature = "model_shared_mesh")]
 pub mod model_shared_mesh;
 #[cfg(feature = "model_sprite")]
@@ -171,6 +174,7 @@ pub mod phys;
 pub mod polygon;
 #[cfg(any(
     feature = "fs_files",
+    feature = "model_shared_geometry",
     feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
     feature = "sv_save"
@@ -296,6 +300,13 @@ mod engine {
     use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
     use core::ptr;
     use core::sync::atomic::{AtomicI32, AtomicU32, Ordering::Relaxed};
+
+    /// `r_meshbuffer_t`, vertices or their numbers on the graphics card.
+    #[repr(C)]
+    #[derive(Debug)]
+    pub struct MeshBuffer {
+        _private: [u8; 0],
+    }
 
     /// `cvar_t`, a setting. C code changes it when the user does.
     #[repr(C)]

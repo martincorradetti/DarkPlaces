@@ -71,6 +71,8 @@ NOT_REPLACED = {
                 "Math_randomrangei", "R_ConcatRotations", "RadiusFromBounds", "RadiusFromBoundsAndOrigin",
                 "RotatePointAroundVector", "VectorVectorsDouble"},
     "matrixlib": {"Matrix4x4_Blend", "Matrix4x4_CopyRotateOnly", "Matrix4x4_CopyTranslateOnly", "Matrix4x4_FromArrayDoubleGL", "Matrix4x4_SimpleUntransform", "Matrix4x4_ToArrayDoubleD3D", "Matrix4x4_ToArrayDoubleGL", "Matrix4x4_ToArrayFloatD3D", "Matrix4x4_ToOrigin3Quat4Float", "Matrix4x4_Transpose"},
+    "model_shared": {"Mod_BuildVertexRemapTableFromElements", "Mod_ShadowMesh_AddVertex", "Mod_ShadowMesh_Alloc",
+                     "Mod_ShadowMesh_CalcBBox", "Mod_VertexRangeFromElements"},
     "mdfour": {"mdfour_begin", "mdfour_update", "mdfour_result"},
     "meshqueue": {"mqt_array", "mqt_count", "mqt_total", "mqt_viewmaxdist", "mqt_viewplanedist", "trans_hash",
                   "trans_hashpointer", "trans_sortarraysize"},
@@ -228,7 +230,7 @@ def check_link():
         if missing:
             raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but the Rust library doesn't")
     for name, before in whole.items():
-        if missing := before - symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported:
+        if missing := before - symbols(objects(ROOT, CLIENT) / f"{name}.o") - exported - NOT_REPLACED.get(name, set()):
             raise Failed(f"{name}.c exports {', '.join(sorted(missing))}, but not without the parts that are replaced")
     return "server and client, both configurations; server also with other memory systems"
 

@@ -115,7 +115,7 @@ pub struct Mesh {
     pub colors: *const [f32; 4],
     /// Four bones for each vertex, and how much each counts.
     pub skeletal: [*const [u8; 4]; 2],
-    lightmap_offsets: *const c_int,
+    pub lightmap_offsets: *const c_int,
     pub element_buffer: Buffer,
     /// The same with 16 bits.
     pub short_elements: *const [u16; 3],
@@ -166,11 +166,11 @@ struct List {
 pub struct Brush {
     formats: [bool; 6],
     entities: *const c_char,
-    parent: *const Model,
+    pub parent: *const Model,
     /// The number of the part of a map that this is, 0 for the whole map.
     pub submodel: c_int,
-    submodel_count: c_int,
-    submodels: *const *const Model,
+    pub submodel_count: c_int,
+    pub submodels: *const *const Model,
     pub plane_count: c_int,
     pub planes: *const MapPlane,
     pub node_count: c_int,
@@ -196,7 +196,9 @@ pub struct Brush {
     /// A simpler version of curved surfaces, for collisions.
     pub collision_vertices: *const Vec3<f32>,
     pub collision_elements: *const [c_int; 3],
-    meshes: [*const c_void; 2],
+    shadow_mesh: *const c_void,
+    /// For the physics engine (`shadowmesh_t`).
+    pub collision_mesh: *const c_void,
     // All functions can be null.
     contents_functions: [*const c_void; 2],
     visibility_functions: [*const c_void; 6],

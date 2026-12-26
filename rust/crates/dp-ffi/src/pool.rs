@@ -203,6 +203,101 @@ impl Drop for PoolBytes {
     }
 }
 
+/// Numbers and lists of them, for which any bits are valid.
+///
+/// # Safety
+///
+/// This must be true for the type.
+pub unsafe trait Plain: Copy {}
+// SAFETY: these are plain numbers.
+unsafe impl Plain for u8 {}
+// SAFETY: as above.
+unsafe impl Plain for u16 {}
+// SAFETY: as above.
+unsafe impl Plain for u32 {}
+// SAFETY: as above.
+unsafe impl Plain for c_int {}
+// SAFETY: as above.
+unsafe impl Plain for f32 {}
+// SAFETY: as above.
+unsafe impl<T: Plain, const N: usize> Plain for [T; N] {}
+
+/// An array, which is a pointer in C. Its owner knows how long it is. Null if it is empty.
+#[repr(transparent)]
+#[derive(Debug)]
+pub struct PoolArray<T: Plain>(Option<NonNull<T>>, PhantomData<T>);
+
+impl<T: Plain> PoolArray<T> {
+    /// So many zeros.
+    #[track_caller]
+    pub fn new(pool: Pool, count: usize) -> Self {
+        Self((count > 0).then(|| pool.allocate(count)), PhantomData)
+    }
+
+    /// The values.
+    ///
+    /// # Safety
+    ///
+    /// The array must have at least this many.
+    pub unsafe fn get(&self, count: usize) -> &[T] {
+        // SAFETY: the caller guarantees the length, and they belong to this.
+        self.0
+            .map_or(&[], |data| unsafe { raw::slice(data.as_ptr(), count) })
+    }
+
+    /// The values, to change them.
+    ///
+    /// # Safety
+    ///
+    /// As for [`get`](Self::get).
+    pub unsafe fn get_mut(&mut self, count: usize) -> &mut [T] {
+        // SAFETY: as above.
+        self.0.map_or(&mut [], |data| unsafe {
+            raw::slice_mut(data.as_ptr(), count)
+        })
+    }
+
+    /// Makes it shorter.
+    ///
+    /// # Safety
+    ///
+    /// As for [`get`](Self::get).
+    #[track_caller]
+    pub unsafe fn truncate(&mut self, pool: Pool, count: usize) {
+        let Some(data) = self.0.filter(|_| count > 0) else {
+            *self = Self(None, PhantomData);
+            return;
+        };
+        let size = count * size_of::<T>();
+        let line = Location::caller().line();
+        // SAFETY: it is from this engine's pools, and only this uses it.
+        let data = unsafe {
+            engine::reallocate(
+                pool.pool.as_ptr(),
+                data.as_ptr().cast(),
+                size,
+                pool.file,
+                line,
+            )
+        };
+        self.0 = NonNull::new(data.cast());
+    }
+
+    /// Where it is, for C code.
+    pub fn as_ptr(&self) -> *const T {
+        self.0.map_or(ptr::null(), |data| data.as_ptr())
+    }
+}
+
+impl<T: Plain> Drop for PoolArray<T> {
+    fn drop(&mut self) {
+        if let Some(data) = self.0 {
+            // SAFETY: nothing else frees it, and it isn't used again.
+            unsafe { free(data) };
+        }
+    }
+}
+
 /// Values one after the other. In C, these are two `int`, for how many there is space and how many
 /// there are, and a pointer, which is null if there is no space. If everything is zero, it is empty.
 #[repr(C)]

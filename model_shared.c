@@ -721,6 +721,8 @@ static void Mod_Precache_f(cmd_state_t *cmd)
 		Con_Print("usage: modelprecache <filename>\n");
 }
 
+// replaced by rust/crates/dp-ffi/src/model_shared_geometry.rs
+#ifndef DP_RUST_MODEL_SHARED_GEOMETRY
 int Mod_BuildVertexRemapTableFromElements(int numelements, const int *elements, int numvertices, int *remapvertices)
 {
 	int i, count;
@@ -1233,6 +1235,7 @@ void Mod_CreateCollisionMesh(model_t *mod)
 	}
 	mod->brush.collisionmesh = Mod_ShadowMesh_Finish(mod->brush.collisionmesh, false);
 }
+#endif // DP_RUST_MODEL_SHARED_GEOMETRY
 
 #if 0
 static void Mod_GetTerrainVertex3fTexCoord2fFromBGRA(const unsigned char *imagepixels, int imagewidth, int imageheight, int ix, int iy, float *vertex3f, float *texcoord2f, matrix4x4_t *pixelstepmatrix, matrix4x4_t *pixeltexturestepmatrix)
@@ -2830,6 +2833,8 @@ int Mod_CountSkinFiles(skinfile_t *skinfile)
 	return i;
 }
 
+// replaced by rust/crates/dp-ffi/src/model_shared_geometry.rs
+#ifndef DP_RUST_MODEL_SHARED_GEOMETRY
 void Mod_SnapVertices(int numcomponents, int numvertices, float *vertices, float snap)
 {
 	int i;
@@ -3028,6 +3033,8 @@ void Mod_BuildVBOs(void)
 		Mem_Free(mem);
 	}
 }
+
+#endif // DP_RUST_MODEL_SHARED_GEOMETRY
 
 extern cvar_t mod_obj_orientation;
 static void Mod_Decompile_OBJ(model_t *model, const char *filename, const char *mtlfilename, const char *originalfilename)

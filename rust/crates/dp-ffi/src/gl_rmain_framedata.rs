@@ -13,6 +13,7 @@ use dp_render::frame_memory::{
 };
 use dp_render::stats::place;
 
+pub use crate::engine::MeshBuffer;
 use crate::engine::{OwnSetting, Sys_Error, allocate, free};
 
 const FILE: &CStr = c"gl_rmain_framedata.rs";
@@ -32,12 +33,6 @@ const MEMORY_USED: usize = place(c"framedatacurrent");
 const MEMORY_SIZE: usize = place(c"framedatasize");
 const BUFFER_USED: usize = place(c"bufferdatacurrent_vertex");
 const BUFFER_SIZE: usize = place(c"bufferdatasize_vertex");
-
-/// `r_meshbuffer_t`
-#[repr(C)]
-pub struct MeshBuffer {
-    _private: [u8; 0],
-}
 
 unsafe extern "C" {
     static r_framedatasize: OwnSetting;

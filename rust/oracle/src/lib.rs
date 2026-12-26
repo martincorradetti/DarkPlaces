@@ -2602,6 +2602,93 @@ pub mod model_shared_mesh {
     }
 }
 
+/// The functions for the triangles of models in `model_shared.c`.
+pub mod model_shared_geometry {
+    use super::*;
+    use dp_ffi::model::{Mesh, Model};
+    use dp_ffi::model_shared_geometry::ShadowMesh;
+    type Vec3 = [f32; 3];
+    type Triangle = [c_int; 3];
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_ValidateElements(
+            elements: *mut Triangle,
+            short_elements: *mut [u16; 3],
+            triangle_count: c_int,
+            first: c_int,
+            vertex_count: c_int,
+            file: *const c_char,
+            line: c_int,
+        ) -> bool;
+        pub fn c_Mod_BuildNormals(
+            first: c_int,
+            vertex_count: c_int,
+            triangle_count: c_int,
+            vertices: *const Vec3,
+            elements: *const Triangle,
+            normals: *mut Vec3,
+            by_area: bool,
+        );
+        pub fn c_Mod_BuildTextureVectorsFromNormals(
+            first: c_int,
+            vertex_count: c_int,
+            triangle_count: c_int,
+            vertices: *const Vec3,
+            texcoords: *const [f32; 2],
+            normals: *const Vec3,
+            elements: *const Triangle,
+            tangents: *mut Vec3,
+            bitangents: *mut Vec3,
+            by_area: bool,
+        );
+        pub fn c_Mod_SnapVertices(size: c_int, vertex_count: c_int, vertices: *mut f32, step: f32);
+        pub fn c_Mod_RemoveDegenerateTriangles(
+            count: c_int,
+            elements: *const Triangle,
+            out: *mut Triangle,
+            vertices: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_AllocSurfMesh(
+            pool: *mut c_void,
+            vertex_count: c_int,
+            triangle_count: c_int,
+            lightmap_offsets: bool,
+            colors: bool,
+        );
+        pub fn c_Mod_ShadowMesh_Begin(
+            pool: *mut c_void,
+            max_vertices: c_int,
+            max_triangles: c_int,
+        ) -> *mut ShadowMesh;
+        pub fn c_Mod_ShadowMesh_AddMesh(
+            mesh: *mut ShadowMesh,
+            vertices: *const Vec3,
+            count: c_int,
+            elements: *const Triangle,
+        );
+        pub fn c_Mod_ShadowMesh_Finish(
+            mesh: *mut ShadowMesh,
+            create_buffers: bool,
+        ) -> *mut ShadowMesh;
+        pub fn c_Mod_ShadowMesh_Free(mesh: *mut ShadowMesh);
+        pub fn c_Mod_CreateCollisionMesh(model: *mut Model);
+        pub fn c_Mod_SetDrawSkyAndWater(model: *mut Model);
+        pub fn c_Mod_MakeSortedSurfaces(model: *mut Model);
+        pub fn c_Mod_BuildVBOs();
+
+        /// Chooses the model that is loaded, whether to look for mistakes in it, and whether there
+        /// is no client.
+        pub fn oracle_load_geometry(model: *mut Model, paranoid: bool, dedicated: bool);
+        /// Prints where the arrays of a new mesh are in its memory, and frees that.
+        pub fn oracle_print_mesh_places(mesh: *const Mesh);
+        pub fn oracle_print_shadow_mesh(mesh: *const ShadowMesh);
+        pub fn oracle_free_mesh_buffers(model: *mut Model);
+        /// The memory pool that a new model has.
+        pub fn oracle_pool() -> *mut c_void;
+        pub fn oracle_allocations() -> c_int;
+    }
+}
+
 /// The memory for one frame in `gl_rmain.c`.
 pub mod gl_rmain_framedata {
     use super::*;

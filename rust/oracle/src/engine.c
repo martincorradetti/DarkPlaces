@@ -7885,8 +7885,30 @@ int oracle_mesh_blocks(void)
 	return block;
 }
 
+// The sign and the other bits of a NaN that is calculated depend on the compiler, so all that are in
+// calculated directions count as the same one.
+static void print_directions(const char *what, const void *data, size_t size)
+{
+	unsigned int *bits = (unsigned int *)calloc(1, size + 1);
+	size_t i;
+
+	if (!bits)
+		abort();
+	memcpy(bits, data, size);
+	for (i = 0;i < size / sizeof(*bits);i++)
+		if ((bits[i] & 0x7fffffff) > 0x7f800000)
+			bits[i] = 0x7fc00000;
+	Con_Printf("%s: %i bytes, %04x\n", what, (int)size, CRC_Block((const unsigned char *)bits, size));
+	free(bits);
+}
+
 static void print_array(const char *what, const void *data, size_t size)
 {
+	if (data && (!strcmp(what, "s") || !strcmp(what, "t") || !strcmp(what, "normals")))
+	{
+		print_directions(what, data, size);
+		return;
+	}
 	Con_Printf("%s: %i bytes, %04x\n", what, (int)size, data ? CRC_Block((const unsigned char *)data, size) : 0x10000);
 }
 
@@ -7997,6 +8019,72 @@ size_t oracle_mesh_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For model_shared_geometry.rs
+
+// Chooses the model that is loaded, whether to look for mistakes, and whether there is a client.
+void oracle_load_geometry(model_t *mod, qbool paranoid, qbool dedicated)
+{
+	resizes = true;
+	loadmodel = mod;
+	gl_paranoid.integer = paranoid;
+	cls.state = dedicated ? ca_dedicated : ca_disconnected;
+}
+
+// Prints where the arrays of a mesh are in the only block of memory that it has.
+void oracle_print_mesh_places(const surfmesh_t *mesh)
+{
+	const void *places[] =
+	{
+		mesh->data_vertex3f, mesh->data_svector3f, mesh->data_tvector3f, mesh->data_normal3f, mesh->data_texcoordtexture2f,
+		mesh->data_texcoordlightmap2f, mesh->data_lightmapcolor4f, mesh->data_lightmapoffsets, mesh->data_element3i,
+		mesh->data_element3s,
+	};
+	char *block = NULL;
+	size_t i;
+
+	Con_Printf("%i vertices, %i triangles\n", mesh->num_vertices, mesh->num_triangles);
+	for (i = 0;i < sizeof(places) / sizeof(places[0]);i++)
+	{
+		if (places[i] && !block)
+		{
+			block = (char *)places[i];
+			Con_Printf("%i bytes\n", (int)oracle_memory_size(block));
+		}
+		Con_Printf("place %i\n", places[i] ? (int)((const char *)places[i] - block) : -1);
+	}
+	_Mem_Free(block, __FILE__, __LINE__);
+}
+
+void oracle_print_shadow_mesh(const shadowmesh_t *mesh)
+{
+	size_t vertices = mesh->numverts * sizeof(float[3]), elements = mesh->numtriangles * 3;
+	int i;
+
+	Con_Printf("pool %i, %i of %i vertices, %i of %i triangles\n", mesh->mempool == r_main_mempool, mesh->numverts, mesh->maxverts, mesh->numtriangles, mesh->maxtriangles);
+	Con_Printf("arrays %i %i %i, tables %i %i\n", !!mesh->vertex3f, !!mesh->element3i, !!mesh->element3s, !!mesh->vertexhashtable, !!mesh->vertexhashentries);
+	print_array("vertices", mesh->vertex3f, vertices);
+	print_array("elements", mesh->element3i, elements * sizeof(int));
+	print_array("short elements", mesh->element3s, elements * sizeof(short));
+	print_buffer("vertices", mesh->vbo_vertexbuffer, mesh->vbooffset_vertex3f, vertices);
+	print_buffer("elements", mesh->element3i_indexbuffer, mesh->element3i_bufferoffset, elements * sizeof(int));
+	print_buffer("short elements", mesh->element3s_indexbuffer, mesh->element3s_bufferoffset, elements * sizeof(short));
+	for (i = 0;i < 6;i++)
+		Con_Printf("side %i %i\n", mesh->sideoffsets[i], mesh->sidetotals[i]);
+}
+
+// Frees the buffers that a model has now.
+void oracle_free_mesh_buffers(model_t *model)
+{
+	surfmesh_t *mesh = &model->surfmesh;
+
+	if (mesh->data_vertex3f_vertexbuffer)
+		R_Mesh_DestroyMeshBuffer(mesh->data_vertex3f_vertexbuffer);
+	if (mesh->data_element3i_indexbuffer)
+		R_Mesh_DestroyMeshBuffer(mesh->data_element3i_indexbuffer);
+	if (mesh->data_element3s_indexbuffer)
+		R_Mesh_DestroyMeshBuffer(mesh->data_element3s_indexbuffer);
 }
 
 // For prvm_cmds_buffers.rs
