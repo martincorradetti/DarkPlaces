@@ -8154,3 +8154,8 @@ void FS_FreeSearch(fssearch_t *result)
 	free(result);
 	search.open--;
 }
+
+// The Rust version of the files in fs.c calls C functions that are only in fs_files.c of the same
+// library. Linkers that go through libraries once, as on Windows, have to take them before that.
+qbool FS_ZlibLoaded(void);
+qbool (*const oracle_file_functions)(void) = FS_ZlibLoaded;
