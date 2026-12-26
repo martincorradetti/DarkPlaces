@@ -10,6 +10,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use dp_ffi::cvar::{Cvar_Get, cvars_all};
 use dp_ffi::model::{Model, Pass, SkinFrame, Texture};
 use dp_ffi::model_shared_materials::*;
+use dp_ffi::skins::{Replacement, Skin};
 use dp_oracle::cvar::{c_Cvar_Get, c_cvars_all};
 use dp_oracle::files::with_files;
 use dp_oracle::image::oracle_prepare_images;

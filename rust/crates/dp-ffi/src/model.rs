@@ -10,6 +10,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 use dp_geometry::bih;
 use dp_geometry::polygon::{Plane, Vec3};
 use dp_geometry::portals::Bounds;
+use dp_model::alias::{ByteVertex, Md3Vertex};
 use dp_model::materials::{Coordinates, MAX_CHANGES, MAX_FRAMES, Reflection, Rule};
 
 /// `SUPERCONTENTS_VISBLOCKERMASK`
@@ -100,7 +101,7 @@ pub struct Surface {
     pub included: bool,
 }
 
-/// The start of `surfmesh_t`.
+/// `surfmesh_t`
 #[repr(C)]
 #[derive(Debug)]
 pub struct Mesh {
@@ -126,9 +127,16 @@ pub struct Mesh {
     // Not a `Buffer`, because C puts the next number right behind it.
     pub last_buffer: *const c_void,
     pub last_offset: c_int,
-    morph_frames: c_int,
-    morphs: [*const c_void; 4],
-    morph_scale: [Vec3<f32>; 2],
+    /// Only for models that have all vertices for each frame: the number of frames, and the vertices
+    /// for each in one of two formats.
+    pub morph_frames: c_int,
+    pub md3_vertices: *const Md3Vertex,
+    pub byte_vertices: *const ByteVertex,
+    /// The directions of the texture's axes for them.
+    pub morph_tangents: *const [[i8; 3]; 2],
+    /// The scale of `byte_vertices`, and what is added to them. If it isn't null, for each frame.
+    pub morph_scales: *const [Vec3<f32>; 2],
+    pub morph_scale: [Vec3<f32>; 2],
     /// The combinations of bones that vertices follow (`blendweights_t`).
     pub blend_weights: *const c_void,
     pub blend_count: c_int,
@@ -246,7 +254,7 @@ pub struct Quake1 {
     first_render: bool,
 }
 
-/// The start of `model_brushq3_t`.
+/// `model_brushq3_t`
 #[repr(C)]
 #[derive(Debug)]
 pub struct Quake3 {
@@ -266,6 +274,12 @@ pub struct Quake3 {
     pub light_size: [c_int; 3],
     /// From a position to the place in this grid.
     pub light_place: [[f32; 4]; 4],
+    // The same samples as a texture.
+    light_texture_size: [c_int; 3],
+    light_texture_place: [[f32; 4]; 4],
+    light_texture: *const c_void,
+    direction_maps: [bool; 2],
+    lightmap_size: c_int,
 }
 
 /// `q3mbrush_t`
@@ -297,11 +311,32 @@ pub struct Bih {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Bone {
-    name: [c_char; 64],
-    flags: c_int,
+    pub name: [c_char; 64],
+    pub flags: c_int,
     /// Negative if there is none.
     pub parent: c_int,
 }
+
+/// `aliastag_t`: a place where something can be attached.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Tag {
+    pub name: [c_char; 64],
+    /// The directions of its axes, and the origin.
+    pub transform: [Vec3<f32>; 4],
+}
+
+/// Has the model, the mixture of frames, the skeleton, and where to write positions, normals and the
+/// directions of the texture's axes. What isn't needed is null.
+pub type Animate = unsafe extern "C" fn(
+    *const Model,
+    *const c_void,
+    *const c_void,
+    *mut Vec3<f32>,
+    *mut Vec3<f32>,
+    *mut Vec3<f32>,
+    *mut Vec3<f32>,
+);
 
 // For all of these except the first: the model, the mixture of frames, the skeleton, the trace, where
 // it goes, and the contents that are solid, contents to skip, and materials to skip.
@@ -495,7 +530,7 @@ pub struct SpriteFrame {
     pub right: f32,
 }
 
-/// The start of `model_t`.
+/// `model_t`
 #[repr(C)]
 #[derive(Debug)]
 pub struct Model {
@@ -518,7 +553,7 @@ pub struct Model {
     pub bounds: [Bounds; 3],
     pub radius: f32,
     pub radius_squared: f32,
-    skin_scenes: *const c_void,
+    pub skin_scenes: *const Scene,
     pub scenes: *const Scene,
     /// Which of the sorted surfaces belong to it.
     pub submodel_surfaces: [c_int; 2],
@@ -527,13 +562,14 @@ pub struct Model {
     brush_count: c_int,
     pub collision_tree: Bih,
     pub render_tree: Bih,
-    tag_count: c_int,
-    tag_frames: c_int,
-    tags: *const c_void,
+    /// Places where something can be attached, for each frame.
+    pub tag_count: c_int,
+    pub tag_frames: c_int,
+    pub tags: *const Tag,
     pub bone_count: c_int,
     pub bones: *const Bone,
     pub pose_scale: f32,
-    pose_scale_inverse: f32,
+    pub pose_scale_inverse: f32,
     pub pose_count: c_int,
     pub poses: *const [i16; 7],
     pub base_pose_inverse: *const [[f32; 4]; 3],
@@ -550,14 +586,21 @@ pub struct Model {
     pub mesh: Mesh,
     pub data_type: *const c_char,
     // All functions can be null.
-    animate_function: *const c_void,
+    /// Moves the vertices.
+    pub animate: Option<Animate>,
     /// Draws the sky, and what water reflects.
     pub draw_background: [Option<Draw>; 2],
     /// Draws the model.
     pub draw: Option<Draw>,
     /// Draws only how far away it is.
     pub draw_depth: Option<Draw>,
-    draw_functions: [*const c_void; 5],
+    /// Draws lines for tests.
+    pub draw_debug: Option<Draw>,
+    /// Draws what later steps need to calculate light.
+    pub draw_prepass: Option<Draw>,
+    /// Prepare and draw what throws a shadow.
+    pub shadow_functions: [*const c_void; 2],
+    light_info_function: *const c_void,
     /// Draws the light of a lamp on the model.
     pub draw_light: *const c_void,
     /// Traces with a box.
@@ -568,7 +611,7 @@ pub struct Model {
     pub trace_line: Option<TraceLine>,
     /// Finds out what is at a point.
     pub trace_point: Option<TracePoint>,
-    point_contents: *const c_void,
+    pub point_contents: *const c_void,
     /// The same as `trace_line`, but against what is visible.
     pub trace_visible: Option<TraceLine>,
     /// `SPR_` in `spritegn.h`: how a sprite is turned to the viewer.
@@ -577,4 +620,9 @@ pub struct Model {
     pub brush: Brush,
     pub quake1: Quake1,
     pub quake3: Quake3,
+    centered_sounds: c_int,
+    lit: bool,
+    lightmap_scale: f32,
+    /// Whether to jump from one frame to the next.
+    pub no_blending: bool,
 }

@@ -154,6 +154,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [231](#231) | `Mod_LoadQ3Shaders` | `model_shared.c` | `animclampmap` repeats the texture | Reproduced in a test | Same as C |
 | [232](#232) | `Mod_LoadQ3Shaders` | `model_shared.c` | The names of a game's own flags aren't freed if there are no material files | Read in the code | They are freed |
 | [233](#233) | `Mod_LoadSkinFiles` | `model_shared.c` | A mesh without a material gets the one of an earlier line | Reproduced in a test | Same as C |
+| [234](#234) | `Mod_ZYMOTICMODEL_Load`, `Mod_DARKPLACESMODEL_Load` | `model_alias.c` | Small models move less precisely than they could | Read in the code | Same as C |
+| [235](#235) | `Mod_PSKMODEL_Load` | `model_alias.c` | A part of a PSK file with an unknown name isn't skipped | Read in the code | Same as C |
 
 ## 1
 
@@ -1456,6 +1458,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Location:** `model_shared.c`, `Mod_LoadSkinFiles`. For a line such as `U_Head,` there are only two words, but the third is used, which is from an earlier line or file, or empty.
 - **Reproduce:** `rust/oracle/tests/model_shared_materials.rs`, `skins_match`.
 - **Solution:** use an empty text if there are fewer than three words.
+- **In Rust:** the same as in C.
+
+## 234
+
+**Small models move less precisely than they could**
+
+- **Location:** `model_alias.c`, `Mod_ZYMOTICMODEL_Load` and `Mod_DARKPLACESMODEL_Load`, `biggestorigin`. Positions of bones are stored as multiples of the largest one, but the loaders take the largest of all numbers of the transforms, which include the rotations. Models whose bones are all closer than one unit to each other lose precision.
+- **Reproduce:** by reading. The formats PSK and IQM only use the positions.
+- **Solution:** only use every fourth number, and only after the positions of bones with a parent have been multiplied by the scale of the first bone.
+- **In Rust:** the same as in C, because it changes where vertices are.
+
+## 235
+
+**A part of a PSK file with an unknown name isn't skipped**
+
+- **Location:** `model_alias.c`, `Mod_PSKMODEL_Load`, the loop for the PSK file. The loop for the PSA file has a message for unknown parts, but this one has neither a message nor a step over the contents, so these are taken for the next parts.
+- **Reproduce:** by reading. Newer programs add such parts, for example `EXTRAUVS0`.
+- **Solution:** step over `numrecords * recordsize` bytes and print the message of the other loop.
 - **In Rust:** the same as in C.
 
 ## Not a bug in the engine

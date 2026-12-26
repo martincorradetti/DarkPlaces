@@ -492,6 +492,36 @@ const FILES: &[(&str, &[&str])] = &[
         &["Mod_Skeletal_AnimateVertices_SSE"],
     ),
     (
+        "model_alias.c",
+        &[
+            "mod_md3_sin",
+            "r_skeletal_debugbone",
+            "r_skeletal_debugbonecomponent",
+            "r_skeletal_debugbonevalue",
+            "r_skeletal_debugtranslatex",
+            "r_skeletal_debugtranslatey",
+            "r_skeletal_debugtranslatez",
+            "r_skeletal_use_sse",
+            "mod_alias_supporttagscale",
+            "mod_alias_force_animated",
+            "Mod_AliasInit",
+            "Mod_Skeletal_FreeBuffers",
+            "Mod_Skeletal_AnimateVertices_AllocBuffers",
+            "Mod_Skeletal_BuildTransforms",
+            "Mod_Alias_GetTagMatrix",
+            "Mod_Alias_GetExtendedTagInfoForIndex",
+            "Mod_Alias_GetTagIndexForName",
+            "Mod_BuildAliasSkinsFromSkinFiles",
+            "Mod_IDP0_Load",
+            "Mod_IDP2_Load",
+            "Mod_IDP3_Load",
+            "Mod_ZYMOTICMODEL_Load",
+            "Mod_DARKPLACESMODEL_Load",
+            "Mod_PSKMODEL_Load",
+            "Mod_INTERQUAKEMODEL_Load",
+        ],
+    ),
+    (
         "model_sprite.c",
         &[
             "r_mipsprites",
@@ -1166,6 +1196,7 @@ const PARTS: &[(&str, &str, &str)] = &[
     ),
     ("model_brush.c", "void Collision_ClipTrace_Box(", "\n}\n"),
     ("model_brush.c", "void Collision_ClipTrace_Point(", "\n}\n"),
+    ("model_brush.c", "bih_t *Mod_MakeCollisionBIH(", "\n}\n"),
     (
         "model_shared.c",
         "texture_shaderpass_t *Mod_CreateShaderPass(",
@@ -1379,6 +1410,22 @@ fn main() {
             let path = Path::new(&out).join(file);
             std::fs::write(&path, [option, &text].concat()).unwrap();
             build.file(path);
+        } else if *file == "model_alias.c" {
+            // `engine.c` has a few of its functions for other files, and parts of other files
+            // that it uses really exist here.
+            let mut names = String::new();
+            let parts = MIGRATED_PARTS.iter();
+            let parts = parts.filter(|(_, part, _)| part.starts_with("model_"));
+            let used = parts.flat_map(|(_, _, symbols)| symbols.iter());
+            let used = used.filter(|symbol| !STAND_INS.contains(symbol));
+            for symbol in symbols.iter().chain(used) {
+                names += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");
+            }
+            let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            let path = Path::new(&out).join(file);
+            std::fs::write(&path, names + &text).unwrap();
+            build.file(path);
+            continue;
         } else if USED_BY_ALL.contains(file) {
             let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
             let names = symbols

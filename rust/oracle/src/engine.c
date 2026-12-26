@@ -8390,3 +8390,106 @@ size_t oracle_material_layout(size_t *out)
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
 }
+
+// For model_alias.c: a renderer that prints which images it gets, or of which only addresses matter.
+
+cvar_t r_mipskins;
+cvar_t r_fullbrights;
+cvar_t r_smoothnormals_areaweighting;
+cvar_t r_nolerp_list;
+
+void R_Mod_Draw(entity_render_t *ent)
+{
+}
+
+void R_Mod_DrawDepth(entity_render_t *ent)
+{
+}
+
+void R_Mod_DrawDebug(entity_render_t *ent)
+{
+}
+
+void R_Mod_DrawPrepass(entity_render_t *ent)
+{
+}
+
+void R_Mod_CompileShadowMap(entity_render_t *ent, vec3_t relativelightorigin, vec3_t relativelightdirection, float lightradius, int numsurfaces, const int *surfacelist)
+{
+}
+
+void R_Mod_DrawShadowMap(int side, entity_render_t *ent, const vec3_t relativelightorigin, const vec3_t relativelightdirection, float lightradius, int modelnumsurfaces, const int *modelsurfacelist, const unsigned char *surfacesides, const vec3_t lightmins, const vec3_t lightmaxs)
+{
+}
+
+void R_Mod_DrawLight(entity_render_t *ent, int numsurfaces, const int *surfacelist, const unsigned char *trispvs)
+{
+}
+
+#ifdef SSE_POSSIBLE
+qbool Sys_HaveSSE(void)
+{
+	return true;
+}
+#endif
+
+skinframe_t *R_SkinFrame_LoadInternalQuake(const char *name, int textureflags, int loadpantsandshirt, int loadglowtexture, const unsigned char *skindata, int width, int height)
+{
+	Con_Printf("Quake image %s, %x, %i %i, %i x %i: %x\n", name, textureflags, loadpantsandshirt, loadglowtexture, width, height, hash_bytes(skindata, (size_t)width * height));
+	return &skinframes[1];
+}
+
+// The settings for models, how many of 8 images replace others, and whether materials exist.
+void oracle_set_aliases(int mipmaps, int fullbrights, int by_area, const char *unmixed, int extra, unsigned int replaced, qbool found)
+{
+	r_mipskins.integer = mipmaps;
+	r_fullbrights.integer = fullbrights;
+	r_smoothnormals_areaweighting.integer = by_area;
+	r_nolerp_list.string = unmixed;
+	developer_extra.integer = extra;
+	replaced_images = replaced;
+	lightning.found = found;
+}
+
+// Loads a file into a cleared model, whose memory belongs to a pool. Returns whether that ended with
+// an error.
+qbool oracle_load_alias(void (*load)(model_t *, void *, void *), model_t *mod, int version, const char *name, void *buffer, void *bufferend)
+{
+	memset(mod, 0, sizeof(*mod));
+	dp_strlcpy(mod->name, name, sizeof(mod->name));
+	mod->mempool = oracle_loader_pool(version);
+	loadmodel = mod;
+	resizes = show_truncated = true;
+	clear_temporary = true; // vertices that no triangle has
+	if (setjmp(abortframe))
+	{
+		show_truncated = false;
+		return true;
+	}
+	load(mod, buffer, bufferend);
+	show_truncated = false;
+	return false;
+}
+
+size_t oracle_alias_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		sizeof(aliastag_t), offsetof(aliastag_t, matrixgl), sizeof(trivertx_t), offsetof(trivertx_t, lightnormalindex),
+		sizeof(md3vertex_t), offsetof(md3vertex_t, pitch), offsetof(md3vertex_t, yaw),
+		sizeof(texvecvertex_t), offsetof(texvecvertex_t, tvec), offsetof(md2frame_t, translate),
+		offsetof(surfmesh_t, num_morphframes), offsetof(surfmesh_t, data_morphmd3vertex), offsetof(surfmesh_t, data_morphmdlvertex),
+		offsetof(surfmesh_t, data_morphtexvecvertex), offsetof(surfmesh_t, data_morphmd2framesize6f),
+		offsetof(surfmesh_t, num_morphmdlframescale), offsetof(surfmesh_t, num_morphmdlframetranslate),
+		offsetof(model_t, skinscenes), offsetof(model_t, num_tags), offsetof(model_t, num_tagframes), offsetof(model_t, data_tags),
+		offsetof(model_t, num_poses), offsetof(model_t, num_posescale), offsetof(model_t, num_poseinvscale),
+		offsetof(model_t, AnimateVertices), offsetof(model_t, DrawDebug), offsetof(model_t, DrawPrepass),
+		offsetof(model_t, CompileShadowMap), offsetof(model_t, DrawShadowMap), offsetof(model_t, DrawLight),
+		offsetof(model_t, PointSuperContents), offsetof(model_t, nolerp), offsetof(model_t, effects), sizeof(model_t),
+		mod_alias, ST_RAND, MATERIALFLAG_WALL, MATERIALFLAG_NODRAW, MATERIALFLAG_NOSHADOW, TEXF_ALPHA, TEXF_MIPMAP, TEXF_PICMIP,
+		TEXF_COMPRESS, SUPERCONTENTS_SOLID, SUPERCONTENTS_OPAQUE,
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}

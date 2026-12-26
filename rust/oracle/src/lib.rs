@@ -6,6 +6,7 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 
 pub mod maps;
+pub mod models;
 pub mod places;
 pub mod scripts;
 pub mod skeletons;
@@ -2340,6 +2341,107 @@ pub mod model_brush_trace {
     }
 }
 
+/// `model_alias.c`
+pub mod model_alias {
+    use super::*;
+    use dp_ffi::mod_skeletal::{FrameBlend, Skeleton};
+    use dp_ffi::model::{Model, Texture};
+    use dp_ffi::skins::Skin;
+    use dp_math::matrix::Matrix;
+    use dp_math::vector::Transform;
+
+    /// A function that loads a file: the model, and the start and end of the file.
+    pub type Load = unsafe extern "C" fn(*mut Model, *mut c_void, *mut c_void);
+
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_AliasInit();
+        pub fn c_Mod_IDP0_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_IDP2_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_IDP3_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_ZYMOTICMODEL_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_DARKPLACESMODEL_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_PSKMODEL_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_INTERQUAKEMODEL_Load(r#mod: *mut Model, buffer: *mut c_void, end: *mut c_void);
+        pub fn c_Mod_BuildAliasSkinsFromSkinFiles(
+            texture: *mut Texture,
+            skins: *const Skin,
+            mesh: *const c_char,
+            material: *const c_char,
+        );
+        pub fn c_Mod_Skeletal_FreeBuffers();
+        pub fn c_Mod_Skeletal_BuildTransforms(
+            model: *const Model,
+            frames: *const FrameBlend,
+            skeleton: *const Skeleton,
+            bones: *mut Transform,
+            relative: *mut Transform,
+        );
+        pub fn c_Mod_Alias_GetTagMatrix(
+            model: *const Model,
+            frames: *const FrameBlend,
+            skeleton: *const Skeleton,
+            index: c_int,
+            out: *mut Matrix,
+        ) -> c_int;
+        pub fn c_Mod_Alias_GetExtendedTagInfoForIndex(
+            model: *const Model,
+            skin: c_uint,
+            frames: *const FrameBlend,
+            skeleton: *const Skeleton,
+            index: c_int,
+            parent: *mut c_int,
+            name: *mut *const c_char,
+            local: *mut Matrix,
+        ) -> c_int;
+        pub fn c_Mod_Alias_GetTagIndexForName(
+            model: *const Model,
+            skin: c_uint,
+            name: *const c_char,
+        ) -> c_int;
+        pub static c_mod_md3_sin: [f32; 320];
+        // The settings, as `cvar_t`.
+        pub static mut c_r_skeletal_debugbone: u8;
+        pub static mut c_r_skeletal_debugbonecomponent: u8;
+        pub static mut c_r_skeletal_debugbonevalue: u8;
+        pub static mut c_r_skeletal_debugtranslatex: u8;
+        pub static mut c_r_skeletal_debugtranslatey: u8;
+        pub static mut c_r_skeletal_debugtranslatez: u8;
+        pub static mut c_r_skeletal_use_sse: u8;
+        pub static mut c_mod_alias_supporttagscale: u8;
+        pub static mut c_mod_alias_force_animated: u8;
+
+        /// Whether textures get smaller versions and glow, whether large triangles count more for
+        /// normals, the names of models whose frames aren't mixed, whether to print more, how many of
+        /// 8 images exist as files, and whether materials exist.
+        pub fn oracle_set_aliases(
+            mipmaps: c_int,
+            fullbrights: c_int,
+            by_area: c_int,
+            unmixed: *const c_char,
+            extra: c_int,
+            replaced: c_uint,
+            found: bool,
+        );
+        /// Changes only the text of a setting. The text must stay.
+        pub fn oracle_change_text(variable: *mut c_void, text: *const c_char);
+        /// Loads a file into a cleared model. Its memory belongs to pool 0 or 1. Returns whether that
+        /// ended with an error.
+        pub fn oracle_load_alias(
+            load: Load,
+            r#mod: *mut Model,
+            version: c_int,
+            name: *const c_char,
+            buffer: *mut c_void,
+            end: *mut c_void,
+        ) -> bool;
+        /// How many blocks and bytes a pool has. Can also free them.
+        pub fn oracle_program_memory(version: c_int, bytes: *mut usize, release: bool) -> usize;
+        /// The sizes and offsets of the parts that Rust knows. Returns how many.
+        pub fn oracle_alias_layout(out: *mut usize) -> usize;
+    }
+}
+
 /// `model_sprite.c`
 pub mod model_sprite {
     use super::*;
@@ -2693,7 +2795,7 @@ pub mod model_shared_geometry {
 pub mod model_shared_materials {
     use super::*;
     use dp_ffi::model::{Model, Pass, SkinFrame, Texture};
-    use dp_ffi::model_shared_materials::Skin;
+    use dp_ffi::skins::Skin;
     #[allow(missing_docs)]
     unsafe extern "C" {
         pub fn c_Mod_FreeQ3Shaders();

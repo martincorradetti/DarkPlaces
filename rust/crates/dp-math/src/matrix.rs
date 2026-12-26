@@ -22,7 +22,7 @@ pub type BonePose = [i16; 7];
 
 /// Conversion to 16 bits as on x86, where numbers out of range become 0. The ones
 /// that fit in 32 bits lose their upper bits.
-fn pack(x: f32) -> i16 {
+pub fn pack(x: f32) -> i16 {
     match x as i32 {
         // Too large: no `f32` is this number.
         i32::MAX => 0,

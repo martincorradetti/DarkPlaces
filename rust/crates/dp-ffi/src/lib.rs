@@ -76,6 +76,7 @@ pub mod drawn;
     feature = "dpvsimpledecode",
     feature = "fs_files",
     feature = "image",
+    feature = "model_alias",
     feature = "model_shared_materials",
     feature = "palette",
     feature = "prvm_cmds_buffers",
@@ -146,6 +147,7 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "csprogs",
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse",
+    feature = "model_alias",
     feature = "model_brush_bsp",
     feature = "model_shared_geometry",
     feature = "model_shared_materials",
@@ -158,6 +160,8 @@ pub mod mod_skeletal_animatevertices_sse;
     feature = "sv_ents5"
 ))]
 pub mod model;
+#[cfg(feature = "model_alias")]
+pub mod model_alias;
 #[cfg(feature = "model_brush_bsp")]
 pub mod model_brush_bsp;
 #[cfg(feature = "model_brush_trace")]
@@ -178,6 +182,7 @@ pub mod phys;
 pub mod polygon;
 #[cfg(any(
     feature = "fs_files",
+    feature = "model_alias",
     feature = "model_shared_geometry",
     feature = "model_shared_materials",
     feature = "prvm_cmds_buffers",
@@ -187,6 +192,12 @@ pub mod polygon;
 pub mod pool;
 #[cfg(feature = "portals")]
 pub mod portals;
+#[cfg(any(
+    feature = "mod_skeletal_animatevertices_generic",
+    feature = "mod_skeletal_animatevertices_sse",
+    feature = "model_alias"
+))]
+pub mod poses;
 #[cfg(any(
     feature = "cl_collision",
     feature = "csprogs",
@@ -236,6 +247,8 @@ pub mod recording;
     feature = "sv_ents_nq"
 ))]
 pub mod server;
+#[cfg(any(feature = "model_alias", feature = "model_shared_materials"))]
+pub mod skins;
 #[cfg(feature = "snd_mem")]
 pub mod snd_mem;
 #[cfg(feature = "snd_mix")]

@@ -51,6 +51,16 @@ impl Pool {
         NonNull::new(data.cast()).unwrap_or_else(|| Self::fail())
     }
 
+    /// Cleared memory for some values, which belongs to the pool until that is freed. Null for none.
+    #[cfg(feature = "model_alias")]
+    #[track_caller]
+    pub fn list<T>(self, count: usize) -> *mut T {
+        if count == 0 {
+            return ptr::null_mut();
+        }
+        self.allocate(count).as_ptr()
+    }
+
     fn fail() -> ! {
         // SAFETY: the format needs nothing.
         unsafe { engine::Sys_Error(c"Not enough memory".as_ptr()) }
@@ -281,6 +291,13 @@ impl<T: Plain> PoolArray<T> {
             )
         };
         self.0 = NonNull::new(data.cast());
+    }
+
+    /// Leaves it to the pool.
+    #[cfg(feature = "model_alias")]
+    pub fn leak(self) -> *mut T {
+        let this = ManuallyDrop::new(self);
+        this.0.map_or(ptr::null_mut(), NonNull::as_ptr)
     }
 
     /// Where it is, for C code.

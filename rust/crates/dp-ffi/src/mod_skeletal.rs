@@ -1,81 +1,15 @@
 //! What the two C files for models with bones have in common. They did the same in
 //! different ways, one of them with SSE instructions.
 
-use core::ffi::c_int;
-use core::iter;
-use core::ptr;
-
-use dp_math::matrix::Matrix;
 use dp_math::vector::Vec3;
-use dp_model::skeletal::{Columns, REST, Weights, blend, transforms, work_size};
+use dp_model::skeletal::{Columns, Weights, transforms, work_size};
 
-use crate::engine::{
-    Mod_Skeletal_AnimateVertices_AllocBuffers, r_skeletal_debugbone, r_skeletal_debugbonecomponent,
-    r_skeletal_debugbonevalue, r_skeletal_debugtranslatex, r_skeletal_debugtranslatey,
-    r_skeletal_debugtranslatez,
-};
+use crate::engine::Mod_Skeletal_AnimateVertices_AllocBuffers;
 use crate::lanes::Lanes;
 use crate::model::Model;
+use crate::poses::Locals;
+pub use crate::poses::{FrameBlend, Skeleton};
 use crate::raw::{length, slice, slice_mut};
-
-/// The number of `frameblend_t` that belong together.
-const MAX_FRAMEBLENDS: usize = 8;
-
-/// `frameblend_t`: a frame, and its share in the pose. The first one without any
-/// ends the list.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FrameBlend {
-    /// The number of the frame.
-    pub frame: c_int,
-    /// Its share.
-    pub share: f32,
-}
-
-/// `skeleton_t`: a pose made by a game.
-#[repr(C)]
-#[derive(Debug)]
-pub struct Skeleton {
-    /// The model it was made for.
-    pub model: *const Model,
-    /// The transform of each bone in relation to its parent, or null.
-    pub transforms: *const Matrix,
-}
-
-/// Changes to a transform for tests, which the user asks for.
-struct Debug {
-    bone: c_int,
-    component: usize,
-    value: f32,
-    scale: Vec3,
-}
-
-impl Debug {
-    fn new() -> Self {
-        // SAFETY: the engine only changes settings while nothing else uses them.
-        unsafe {
-            Self {
-                bone: r_skeletal_debugbone.integer,
-                component: r_skeletal_debugbonecomponent.integer.rem_euclid(12) as usize,
-                value: r_skeletal_debugbonevalue.value,
-                scale: [
-                    r_skeletal_debugtranslatex.value,
-                    r_skeletal_debugtranslatey.value,
-                    r_skeletal_debugtranslatez.value,
-                ],
-            }
-        }
-    }
-
-    fn apply(&self, bone: usize, transform: &mut [[f32; 4]; 3]) {
-        if usize::try_from(self.bone) == Ok(bone) {
-            transform.as_flattened_mut()[self.component] += self.value;
-        }
-        for (row, scale) in transform.iter_mut().zip(self.scale) {
-            row[3] *= scale;
-        }
-    }
-}
 
 /// Something about each vertex, before and after the animation.
 type Attribute = (*const Vec3, *mut Vec3);
@@ -167,7 +101,7 @@ unsafe fn transform_all<const N: usize>(
 /// # Safety
 ///
 /// `model` must be completely loaded and have bones. `frames` must be
-/// [`MAX_FRAMEBLENDS`] long. `skeleton` must be null or have a transform for each
+/// 8 elements long. `skeleton` must be null or have a transform for each
 /// bone of the model that it was made for. The rest must be null or have room for all vertices, and not overlap
 /// anything else.
 pub unsafe fn animate(
@@ -192,35 +126,10 @@ pub unsafe fn animate(
         let work = Mod_Skeletal_AnimateVertices_AllocBuffers(size * size_of::<Columns>());
         let work = slice_mut(work.cast(), size);
 
-        let parents = bones.iter().map(|bone| usize::try_from(bone.parent).ok());
-        let skeleton = skeleton.as_ref();
-        let made_for = skeleton.and_then(|skeleton| skeleton.model.as_ref());
-        let skeleton = skeleton.map_or(ptr::null(), |skeleton| skeleton.transforms);
-        let transforms = if skeleton.is_null() {
-            let poses = slice(model.poses, length(model.pose_count) * bone_count);
-            let [first, others @ ..] = &*frames.cast::<[FrameBlend; MAX_FRAMEBLENDS]>();
-            let count = others.iter().take_while(|frame| frame.share > 0.0).count();
-            let others = &others[..count];
-            let debug = Debug::new();
-            let bones = parents.enumerate().map(|(bone, parent)| {
-                // Files can name frames that don't exist.
-                let pose = |frame: &FrameBlend| {
-                    let pose = poses.get(length(frame.frame) * bone_count + bone);
-                    (pose.unwrap_or(&REST), frame.share)
-                };
-                let mut local = blend(pose(first), others.iter().map(pose), model.pose_scale);
-                debug.apply(bone, &mut local);
-                (parent, local)
-            });
-            transforms(bones, inverses, combinations, work)
-        } else {
-            // Bones that the skeleton doesn't have stay where they are.
-            let known = made_for.map_or(0, |model| length(model.bone_count));
-            let locals = slice(skeleton, known).iter();
-            let locals = locals.chain(iter::repeat(&Matrix::IDENTITY));
-            let locals = locals.map(|&Matrix([x, y, z, _])| [x, y, z]);
-            transforms(iter::zip(parents, locals), inverses, combinations, work)
-        };
+        let locals = Locals::new(model, frames, skeleton);
+        let bones = bones.iter().enumerate();
+        let bones = bones.map(|(i, bone)| (usize::try_from(bone.parent).ok(), locals.get(i)));
+        let transforms = transforms(bones, inverses, combinations, work);
 
         let count = length(mesh.vertex_count);
         let which = slice(mesh.blends, count);

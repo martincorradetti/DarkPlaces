@@ -49,3 +49,17 @@ The order comes from [migration_order.csv](analysis/data/migration_order.csv), e
 | 5 | Long games, changes of maps, demos and players in a network, compared with C in memory and time | Done, see [MEMORY.md](MEMORY.md#compared-with-c) |
 
 Stages overlap where the dependencies allow it. Stage 1 is 2% of the code and stages 7 and 8 are over 40%, so early speed says little about the total.
+
+## Order since 2026-12-26
+
+The memory system can show which files need the most memory, so these come first:
+
+| Step | What | State |
+|---|---|---|
+| 1 | Lists of texts of `prvm_cmds.c`, `image.c`, and files of `fs.c`, which allocated 76% of all bytes | Done |
+| 2 | Triangles and materials of `model_shared.c` | Done |
+| 3 | `model_alias.c`, whose models are the largest part of the memory that C still keeps | Done |
+| 4 | The loaders of `model_brush.c` | Next |
+| 5 | `gl_textures.c`, `cl_main.c`, `lhnet.c`, `r_shadow.c`, `gl_rmain.c` and the rest of `fs.c` | |
+
+Each step measures the memory of the same session of Xonotic again.

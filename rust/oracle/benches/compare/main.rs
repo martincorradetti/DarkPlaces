@@ -40,6 +40,7 @@ mod matrixlib;
 mod mdfour;
 mod meshqueue;
 mod mod_skeletal;
+mod model_alias;
 mod model_brush_bsp;
 mod model_brush_trace;
 mod model_shared_geometry;
@@ -157,6 +158,7 @@ fn main() {
     mdfour::run(&bench);
     meshqueue::run(&bench);
     mod_skeletal::run(&bench);
+    model_alias::run(&bench);
     model_brush_bsp::run(&bench);
     model_brush_trace::run(&bench);
     model_shared_geometry::run(&bench);

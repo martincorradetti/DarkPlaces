@@ -38,7 +38,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-image` | Palettes and the tables made from them, brightness tables, archives of images (WAD), sprites, videos, and AVI files that the engine records. No `unsafe`, no dependencies. |
 | `crates/dp-math` | Angles and directions, matrices, planes, boxes, transforms, random numbers, fractal and smooth noise. No `unsafe`, no dependencies. |
 | `crates/dp-memory` | The pools and blocks of the engine's memory. Has `unsafe` in one module, which knows how blocks look in memory. No dependencies. |
-| `crates/dp-model` | Animated models: vertices that follow bones. No `unsafe`, needs only `dp-math`. |
+| `crates/dp-model` | Models: reading their files, vertices that follow bones, normals and other calculations with triangles, and materials. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-physics` | How monsters walk, swim and fly, and how things get out of walls. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-render` | The order in which transparent surfaces are drawn, the list of the renderer's parts that start and stop with it, beams of lightning, the shells of explosions, the sky, how sprites are turned, the light at a place of a map, and the statistics with their graph. No `unsafe`, needs only `dp-math`. |
 | `crates/dp-tasks` | The queues that tasks wait in until a thread works on them, and how many threads there should be. No `unsafe`, no dependencies. |
@@ -87,8 +87,8 @@ fix that first.
    GitHub's compiler for Windows may do something else there. Test input that
    stops the program has to go:
    `CFLAGS="-fsanitize=signed-integer-overflow,float-cast-overflow -fsanitize-trap=all" CARGO_TARGET_DIR=/tmp/ub cargo test --release --test X`
-   (`model_shared_geometry`, `model_shared_mesh` and `r_lightning` only pass without
-   `float-cast-overflow`, because of how C computes where the search for a vertex starts)
+   (`model_alias`, `model_shared_geometry`, `model_shared_mesh` and `r_lightning` only pass
+   without `float-cast-overflow`, because C converts numbers that don't fit)
 4. Make sure the map or the server program in `smoke` uses the code. Break the
    Rust version on purpose once, to see that the tests notice. Run `verify.py
    link demos` on the broken version too, and note in `BUILD_STATUS.md` whether
@@ -128,7 +128,7 @@ When all parts of a file are replaced, make them modules of one, such as `prvm_e
 name to `MIGRATED`, and remove the lines from the C file again.
 
 If the Rust version of one file calls that of another directly, `DP_RUST` has to select both. For
-`model_brush_trace` the makefile adds `collision`.
+`model_alias` and `model_brush_trace` the makefile adds `collision`.
 
 GitHub's Linux machines come with the newest Rust, and its linter knows new rules.
 If only the "Equivalence / Linux" check fails there, compare `rustc --version`
