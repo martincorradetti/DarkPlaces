@@ -994,7 +994,6 @@ int FS_UnGetc(qfile_t *file, unsigned char c)
 
 // For wad.c.
 
-int image_width, image_height;
 client_static_t cls = {.permanentmempool = (mempool_t *)&pools[1]};
 
 // For palette.c.
@@ -5907,11 +5906,15 @@ void oracle_set_music(const char *names, float position, float volume)
 const char *FS_FileExists(const char *filename)
 {
 	char name[MAX_QPATH + 2];
+	int i;
 
 	if (strcmp(asked_name, filename))
 		Con_Printf("exists %s\n", filename);
 	dp_strlcpy(asked_name, filename, sizeof(asked_name));
 	dpsnprintf(name, sizeof(name), "\n%s\n", filename);
+	for (i = 0;i < 8;i++)
+		if (files[i].data && !strcmp(files[i].name, filename))
+			return files[i].name;
 	return strstr(music.names, name);
 }
 
@@ -8041,4 +8044,113 @@ void oracle_print_lists(prvm_prog_t *prog)
 			if (list->strings[k])
 				Con_Printf("%i \"%.60s\" %i\n", k, list->strings[k], (int)strlen(list->strings[k]));
 	}
+}
+
+// For image.c. The original has a size of its own.
+
+extern int c_image_width, c_image_height;
+cvar_t r_fixtrans_auto;
+cvar_t developer_texturelogging;
+static struct { char names[256]; int open; } search;
+
+// The names have a line break behind them, and are what a search finds.
+void oracle_prepare_images(int fix, int log, int loading, const char *names)
+{
+	r_fixtrans_auto.integer = fix;
+	developer_texturelogging.integer = log;
+	developer_loading.integer = loading;
+	dp_strlcpy(search.names, names, sizeof(search.names));
+	clear_temporary = true; // parts of images that aren't in the file
+	show_truncated = true;
+	asked_name[0] = 0;
+}
+
+int oracle_open_searches(void)
+{
+	return search.open;
+}
+
+// The first bytes are the width, the height, what is left of the level, and whether it works.
+static unsigned char *load_other_image(const char *format, const unsigned char *f, int filesize, int *miplevel)
+{
+	unsigned char *data;
+	int i;
+
+	Con_Printf("%s, %i bytes, level %i\n", format, filesize, *miplevel);
+	if (filesize < 4)
+		return NULL;
+	image_width = c_image_width = f[0];
+	image_height = c_image_height = f[1];
+	*miplevel = min(*miplevel, f[2]);
+	if (!f[3])
+		return NULL;
+	data = (unsigned char *)Mem_Alloc(tempmempool, f[0] * f[1] * 4);
+	for (i = 0;i < f[0] * f[1] * 4;i++)
+		data[i] = f[4 + i % (filesize - 4)];
+	return data;
+}
+
+unsigned char *PNG_LoadImage_BGRA(const unsigned char *f, int filesize, int *miplevel)
+{
+	return load_other_image("png", f, filesize, miplevel);
+}
+
+unsigned char *JPEG_LoadImage_BGRA(const unsigned char *f, int filesize, int *miplevel)
+{
+	return load_other_image("jpeg", f, filesize, miplevel);
+}
+
+int R_PicmipForFlags(int flags)
+{
+	Con_Printf("level for %x\n", flags);
+	return flags & 3;
+}
+
+void CL_KeepaliveMessage(qbool readmessages)
+{
+	Con_Printf("keep alive %i\n", readmessages);
+}
+
+qbool FS_WriteFileInBlocks(const char *filename, const void *const *data, const fs_offset_t *len, size_t count)
+{
+	size_t i;
+
+	Con_Printf("write %s", filename);
+	for (i = 0;i < count;i++)
+		Con_Printf(", %i bytes %x", (int)len[i], hash_bytes(data[i], len[i]));
+	Con_Printf("\n");
+	return filename[0] != 'x';
+}
+
+qbool FS_WriteFile(const char *filename, const void *data, fs_offset_t len)
+{
+	return FS_WriteFileInBlocks(filename, &data, &len, 1);
+}
+
+fssearch_t *FS_Search(const char *pattern, int caseinsensitive, int quiet, const char *packfile)
+{
+	fssearch_t *result;
+	char *name, *end;
+
+	Con_Printf("search %s, %i %i %i\n", pattern, caseinsensitive, quiet, packfile != NULL);
+	if (!search.names[0])
+		return NULL;
+	result = calloc(1, sizeof(*result));
+	result->filenamesbuffer = strdup(search.names);
+	result->filenames = calloc(16, sizeof(char *));
+	for (name = result->filenamesbuffer;(end = strchr(name, '\n'));name = end + 1)
+	{
+		*end = 0;
+		result->filenames[result->numfilenames++] = name;
+	}
+	search.open++;
+	return result;
+}
+
+void FS_FreeSearch(fssearch_t *result)
+{
+	free(result->filenames);
+	free(result->filenamesbuffer);
+	free(result);
+	search.open--;
 }

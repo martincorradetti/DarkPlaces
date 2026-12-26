@@ -74,6 +74,7 @@ pub mod drawn;
     feature = "cl_demo",
     feature = "csprogs",
     feature = "dpvsimpledecode",
+    feature = "image",
     feature = "palette",
     feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
@@ -89,6 +90,8 @@ pub mod fractalnoise;
 pub mod gl_rmain_framedata;
 #[cfg(feature = "hmac")]
 pub mod hmac;
+#[cfg(feature = "image")]
+pub mod image;
 #[cfg(any(
     feature = "mod_skeletal_animatevertices_generic",
     feature = "mod_skeletal_animatevertices_sse"

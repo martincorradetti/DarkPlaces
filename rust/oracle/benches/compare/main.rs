@@ -33,6 +33,7 @@ mod filematch;
 mod fractalnoise;
 mod gl_rmain_framedata;
 mod hmac;
+mod image;
 mod mathlib;
 mod matrixlib;
 mod mdfour;
@@ -146,6 +147,7 @@ fn main() {
     fractalnoise::run(&bench);
     gl_rmain_framedata::run(&bench);
     hmac::run(&bench);
+    image::run(&bench);
     mathlib::run(&bench);
     matrixlib::run(&bench);
     mdfour::run(&bench);

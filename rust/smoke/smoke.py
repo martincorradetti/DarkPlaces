@@ -503,6 +503,44 @@ def write_images(game):
         "other": build_texture("other", 2), "{fence": build_texture("{fence", 3)}))
 
 
+def build_tga(kind, bits, origin, pixels, width=24, height=20):
+    """A TGA file. The kinds are 1 for a palette, 2 for colours and 3 for grey, and 8 more if
+    groups of pixels are packed. The pixels are bytes in the order of the file."""
+    size = bits // 8
+    palette = b"".join(struct.pack("<4B", i, 255 - i, i // 2, 255 * (i > 99)) for i in range(256)) if kind % 8 == 1 else b""
+    header = struct.pack("<3B2HB4H2B", 7, bool(palette), kind, 0, 256 * bool(palette), 32 * bool(palette), 0, 0, width, height,
+                         bits, origin << 4 | 8 * (bits == 32))
+    if kind > 8:
+        packed = b""
+        for start in range(0, width * height, 8):  # eight pixels, and then the next eight as one that is repeated
+            group = pixels[start * size:(start + 8) * size]
+            packed += bytes([7]) + group if start % 16 == 0 else bytes([0x87]) + group[:size]
+        pixels = packed
+    return header + b"comment" + palette + pixels
+
+
+def write_transparent_images(folder):
+    """Images of all kinds that the engine reads itself, with holes in most of them."""
+    rng = random.Random(24)
+    folder.mkdir()
+    count = 24 * 20
+    colours = rng.randbytes(4 * count)
+    holes = b"".join(colours[4 * i:4 * i + 3] + bytes([255 * (rng.random() < 0.2)]) for i in range(count))
+    for origin, name in enumerate(("lower", "turned1", "upper", "turned3")):  # the engine can't read the turned ones
+        (folder / f"{name}.tga").write_bytes(build_tga(2, 32, origin, holes))
+    for name, kind, bits, pixels in (("packed", 10, 32, holes), ("palette", 1, 8, colours[:count]), ("palettepacked", 9, 8, colours[:count]),
+                                     ("solid", 2, 24, colours[:3 * count]), ("solidpacked", 10, 24, colours[:3 * count]),
+                                     ("grey", 3, 8, colours[:count]), ("greypacked", 11, 8, colours[:count])):
+        (folder / f"{name}.tga").write_bytes(build_tga(kind, bits, 0, pixels))
+    # The last colour of a palette is a hole.
+    pixels = bytes(rng.choice((3, 100, 191, 255, 255)) for _ in range(count))
+    (folder / "status.lmp").write_bytes(struct.pack("<2i", 24, 20) + pixels)
+    header = struct.pack("<4B6H48x2BH", 10, 5, 1, 8, 0, 0, 23, 19, 24, 20, 0, 1, 24).ljust(128, b"\0")
+    packed = b"".join(bytes([0xc1, pixel]) if pixel > 191 else bytes([pixel]) for pixel in pixels)
+    (folder / "picture.pcx").write_bytes(header + packed + b"\x0c" + rng.randbytes(768))
+    (folder / "zero.tga").write_bytes(b"")  # not an image
+
+
 # --- sounds ------------------------------------------------------------------
 
 def build_wave(rng, rate, channels, bits, frames, loop=None, kind=1):
@@ -1486,6 +1524,32 @@ def run_demos(binary, gamedir, data):
             "pictures of a demo": pixels}
 
 
+def run_images(binary, gamedir, data):
+    """The client reads images of all kinds, and writes them without the holes."""
+    shutil.copytree(data, gamedir)
+    write_transparent_images(gamedir / "id1" / "holes")
+    (gamedir / "id1" / "images.cfg").write_text("".join(
+        f"fixtrans {name}\n" for name in ("holes/*.lmp", "holes/*.pcx", "holes/turned1.tga", "holes/turned3.tga", "holes/l*.tga",
+                                                 "holes/p*.tga", "holes/solid*.tga", "holes/u*.tga", "holes/zero.tga", "holes/*.tga", "")) +
+        "defer 1 quit\n")
+    command = [*executable(binary), "-basedir", ".", "-userdir", "user", "-nosound", "+vid_fullscreen", "0", "+vid_width", "320",
+               "+vid_height", "240", "+cl_startdemos", "0", "+exec", "images.cfg"]
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, cwd=gamedir, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        raise SystemExit(f"{binary}: timed out with images\n" + (error.stdout or b"").decode(errors="replace")[-3000:])
+    text = done.stdout.decode(errors="replace")
+    if done.returncode:
+        raise SystemExit(f"{binary}: exit code {done.returncode} with images\n" + text[-3000:])
+    lines = [re.sub("\x1b\\[[0-9;]*m", "", line).strip() for line in text.splitlines()]
+    messages = [line for line in lines if "holes/" in line or "fixtrans" in line]
+    folder = gamedir / "user" / "id1" / "fixtrans"
+    images = {path.name: path.read_bytes() for path in folder.rglob("*.tga")}
+    if set(images) != {"lower.tga", "upper.tga", "packed.tga", "palette.tga", "palettepacked.tga", "status.tga"}:
+        raise SystemExit(f"{binary}: not the expected images: {sorted(images)}\n" + "\n".join(messages))
+    return {"messages about images": messages, "images": [images[name] for name in sorted(images)]}
+
+
 def describe_sounds(a, b):
     """Where the sounds of two threads differ."""
     if len(a) != len(b):
@@ -1676,6 +1740,7 @@ def main():
             if args.client:
                 sounds.update(run_quakeworld(binary, root / "quakeworld", data))
                 sounds.update(run_demos(binary, root / "demos", data))
+                sounds.update(run_images(binary, root / "images", data))
             sounds.update(run_saved_games(binary, root / "saved", data, args.client))
             sounds.update(run_settings(binary, root / "settings", data, args.client))
             sounds.update(run_programs(binary, root / "programs", data, args.client))

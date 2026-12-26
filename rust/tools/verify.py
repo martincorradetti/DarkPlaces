@@ -64,6 +64,8 @@ NOT_REPLACED = {
     "dpvsimpledecode": {"dpvsimpledecode_close", "dpvsimpledecode_error", "dpvsimpledecode_getaspectratio",
                         "dpvsimpledecode_getframerate", "dpvsimpledecode_getheight", "dpvsimpledecode_getwidth",
                         "dpvsimpledecode_video"},
+    "image": {"fixtransparentpixels", "imageformats_dq", "imageformats_gfx", "imageformats_other", "imageformats_tenebrae",
+              "imageformats_textures"},
     "mathlib": {"BoxPlaneCorners", "BoxPlaneCorners_Separate", "BoxPlaneCornerDistances",
                 "BoxPlaneCornerDistances_Separate", "Math_RandomSeed_Reset", "Math_rand64", "Math_randomrangef",
                 "Math_randomrangei", "R_ConcatRotations", "RadiusFromBounds", "RadiusFromBoundsAndOrigin",

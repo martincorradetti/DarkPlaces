@@ -42,7 +42,6 @@ OBJ_COMMON= \
 	gl_rsurf.o \
 	gl_textures.o \
 	host.o \
-	image.o \
 	image_png.o \
 	jpeg.o \
 	keys.o \

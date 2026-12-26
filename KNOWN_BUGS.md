@@ -142,6 +142,9 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [200](#200) | `buf_implode` | `prvm_cmds.c` | The separator is also before the first text | Reproduced in a test | Same as C |
 | [201](#201) | `buf_loadfile` | `prvm_cmds.c` | A file stays open, or a list gets a line that isn't in the file | Reproduced in a test | File closed, the line as in C |
 | [202](#202) | `bufstr_find` and `matchpattern` | `prvm_cmds.c` | Patterns that start with `*` miss texts | Reproduced in a test | Same as C |
+| [206](#206) | `Image_Resample32Lerp` | `image.c` | The last rows of images that get much higher are missing | Reproduced in a test | Same as C |
+| [207](#207) | `fixtransparentpixels` | `image.c` | The memory for repaired edges is never freed | Reproduced in a test | It is freed |
+| [208](#208) | `fixtrans` | `image.c` | Stops at the first image that can't be loaded | Reproduced in a test | Same as C, but the results are freed |
 
 ## 1
 
@@ -1337,6 +1340,33 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `matchpattern("a_b_", "*_", 0)` and `matchpattern("a", "*", 0)` give 0.
 - **Solution:** compare the end of the text, and the last character of the pattern in the conditions.
 - **In Rust:** the same as in C.
+
+## 206
+
+**`Image_Resample32Lerp` leaves out the last rows of images that get much higher**
+
+- **Location:** `image.c`, `Image_Resample32Lerp`. For the new rows that are at the last old row, it doesn't go on to the next row, so it writes the first of them again and again.
+- **Reproduce:** hardly possible in the engine, only by calling the function. It is only used for less than twice the height, and then only one new row is at the last old one, except for a few heights from 6,557 on with `gl_picmip`.
+- **Solution:** add the width of a row to `out` there, too.
+- **In Rust:** the same as in C.
+
+## 207
+
+**The memory for repaired edges of images is never freed**
+
+- **Location:** `image.c`, `fixtransparentpixels`. It allocates one byte for each pixel, and frees it on neither way out.
+- **Reproduce:** with `r_fixtrans_auto 1`, load a map and look at the temporary pool in `memstats`.
+- **Solution:** free it.
+- **In Rust:** it is freed.
+
+## 208
+
+**`fixtrans` stops at the first image that can't be loaded**
+
+- **Location:** `image.c`, `Image_FixTransparentPixels_f`. It returns instead of going on with the next image, and doesn't free the results of the search.
+- **Reproduce:** `fixtrans textures/*` with a file that isn't an image.
+- **Solution:** go on with the next one.
+- **In Rust:** it stops as well, but the results are freed.
 
 ## Not a bug in the engine
 

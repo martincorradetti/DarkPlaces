@@ -351,6 +351,39 @@ const FILES: &[(&str, &[&str])] = &[
     ),
     ("hmac.c", &["hmac"]),
     (
+        "image.c",
+        &[
+            "image_width",
+            "image_height",
+            "imageformats_tenebrae",
+            "imageformats_dq",
+            "imageformats_textures",
+            "imageformats_gfx",
+            "imageformats_other",
+            "fixtransparentpixels",
+            "Image_CopyMux",
+            "Image_GammaRemapRGB",
+            "Image_Copy8bitBGRA",
+            "LoadPCX_QWSkin",
+            "LoadPCX_PaletteOnly",
+            "LoadTGA_BGRA",
+            "LoadWAL_GetMetadata",
+            "Image_StripImageExtension",
+            "Image_MakeLinearColorsFromsRGB",
+            "Image_MakesRGBColorsFromLinear_Lightmap",
+            "loadimagepixelsbgra",
+            "Image_GetStockPicSize",
+            "loadtextureimage",
+            "Image_FixTransparentPixels_f",
+            "Image_WriteTGABGR_preflipped",
+            "Image_WriteTGABGRA",
+            "Image_Resample32",
+            "Image_MipReduce32",
+            "Image_HeightmapToNormalmap_BGRA",
+            "Image_GenerateNoTexture",
+        ],
+    ),
+    (
         "mathlib.c",
         &[
             "VectorVectors",
@@ -1037,7 +1070,7 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
 /// files uses the Rust version, so that both versions of them give programs their texts in the same
 /// way, and have the same programs and settings. Of some functions, `engine.c` has its own versions
 /// for the tests of other files; in the oracle, the Rust versions of these aren't exported.
-const USED_BY_ALL: [&str; 2] = ["prvm_edict.c", "zone.c"];
+const USED_BY_ALL: [&str; 3] = ["image.c", "prvm_edict.c", "zone.c"];
 /// `sv_save.c` compares the program with those in the list that all files use.
 const SAVE: &str = "#undef SV_Savegame_to\n#define SV_Savegame_to oracle_save_program\n";
 
@@ -1063,9 +1096,6 @@ const PARTS: &[(&str, &str, &str)] = &[
     ),
     ("model_brush.c", "void Collision_ClipTrace_Box(", "\n}\n"),
     ("model_brush.c", "void Collision_ClipTrace_Point(", "\n}\n"),
-    ("image.c", "qbool LoadPCX_PaletteOnly(", "\n}\n"),
-    ("image.c", "void Image_Copy8bitBGRA(", "\n}\n"),
-    ("image.c", "void Image_CopyMux(", "\n}\n"),
     (
         "model_shared.c",
         "texture_shaderpass_t *Mod_CreateShaderPass(",
@@ -1091,6 +1121,8 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("common.c", "void FindFraction(", "\n}\n"),
     ("common.c", "size_t COM_ToLowerString(", "\n}\n"),
     ("fs.c", "const char *FS_FileWithoutPath (", "\n}\n"),
+    ("fs.c", "const char *FS_FileExtension (", "\n}\n"),
+    ("fs.c", "void FS_SanitizePath(", "\n}\n"),
     ("fs.c", "void FS_StripExtension (", "\n}\n"),
     ("fs.c", "void FS_DefaultExtension (", "\n}\n"),
     ("common.c", "qbool COM_ParseToken_Simple(", "\n}\n"),

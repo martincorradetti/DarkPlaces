@@ -961,6 +961,143 @@ pub mod hmac {
     }
 }
 
+/// `image.c`, and files for it.
+pub mod image {
+    use super::*;
+    use dp_image::pixels::Pixel;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub static mut c_image_width: c_int;
+        pub static mut c_image_height: c_int;
+        /// The game, for both versions.
+        pub static mut c_gamemode: c_int;
+        pub static mut gamemode: c_int;
+        pub fn c_Image_CopyMux(
+            outpixels: *mut u8,
+            inpixels: *const u8,
+            width: c_int,
+            height: c_int,
+            flip_x: bool,
+            flip_y: bool,
+            flip_diagonal: bool,
+            outputs: c_int,
+            inputs: c_int,
+            indices: *mut c_int,
+        );
+        pub fn c_Image_GammaRemapRGB(
+            input: *const u8,
+            out: *mut u8,
+            pixels: c_int,
+            red: *const u8,
+            green: *const u8,
+            blue: *const u8,
+        );
+        pub fn c_Image_Copy8bitBGRA(
+            input: *const u8,
+            out: *mut u8,
+            pixels: c_int,
+            palette: *const c_uint,
+        );
+        pub fn c_LoadPCX_QWSkin(
+            file: *const u8,
+            size: c_int,
+            out: *mut u8,
+            width: c_int,
+            height: c_int,
+        ) -> bool;
+        pub fn c_LoadPCX_PaletteOnly(file: *const u8, size: c_int, out: *mut u8) -> bool;
+        pub fn c_LoadTGA_BGRA(file: *const u8, size: c_int, level: *mut c_int) -> *mut Pixel;
+        pub fn c_LoadWAL_GetMetadata(
+            file: *const u8,
+            size: c_int,
+            width: *mut c_int,
+            height: *mut c_int,
+            flags: *mut c_int,
+            value: *mut c_int,
+            contents: *mut c_int,
+            name: *mut c_char,
+        ) -> bool;
+        pub fn c_Image_StripImageExtension(input: *const c_char, out: *mut c_char, size: usize);
+        pub fn c_Image_MakeLinearColorsFromsRGB(out: *mut u8, input: *const u8, pixels: c_int);
+        pub fn c_Image_MakesRGBColorsFromLinear_Lightmap(
+            out: *mut u8,
+            input: *const u8,
+            pixels: c_int,
+        );
+        pub fn c_loadimagepixelsbgra(
+            filename: *const c_char,
+            complain: bool,
+            fix_edges: bool,
+            linear: bool,
+            level: *mut c_int,
+        ) -> *mut Pixel;
+        pub fn c_Image_GetStockPicSize(
+            filename: *const c_char,
+            width: *mut c_int,
+            height: *mut c_int,
+        ) -> bool;
+        pub fn c_loadtextureimage(
+            pool: *mut c_void,
+            filename: *const c_char,
+            complain: bool,
+            flags: c_int,
+            fix_edges: bool,
+            srgb: bool,
+        ) -> *mut c_void;
+        pub fn c_fixtransparentpixels(data: *mut u8, w: c_int, h: c_int) -> c_int;
+        pub fn c_Image_FixTransparentPixels_f(command: *mut c_void);
+        pub fn c_Image_WriteTGABGR_preflipped(
+            filename: *const c_char,
+            width: c_int,
+            height: c_int,
+            data: *const u8,
+        ) -> bool;
+        pub fn c_Image_WriteTGABGRA(
+            filename: *const c_char,
+            width: c_int,
+            height: c_int,
+            data: *const u8,
+        ) -> bool;
+        pub fn c_Image_Resample32(
+            input: *const c_void,
+            width: c_int,
+            height: c_int,
+            depth: c_int,
+            out: *mut c_void,
+            new_width: c_int,
+            new_height: c_int,
+            new_depth: c_int,
+            quality: c_int,
+        );
+        pub fn c_Image_MipReduce32(
+            input: *const u8,
+            out: *mut u8,
+            width: *mut c_int,
+            height: *mut c_int,
+            depth: *mut c_int,
+            wanted_width: c_int,
+            wanted_height: c_int,
+            wanted_depth: c_int,
+        );
+        pub fn c_Image_HeightmapToNormalmap_BGRA(
+            input: *const u8,
+            out: *mut u8,
+            width: c_int,
+            height: c_int,
+            clamp: c_int,
+            scale: f32,
+        );
+        pub fn c_Image_GenerateNoTexture() -> *mut Pixel;
+
+        /// Settings, and the names that a search finds, each with a line break behind it.
+        pub fn oracle_prepare_images(fix: c_int, log: c_int, loading: c_int, names: *const c_char);
+        /// How many results of searches weren't freed.
+        pub fn oracle_open_searches() -> c_int;
+        /// Starts the C library's random sequence again.
+        pub fn srand(seed: c_uint);
+    }
+}
+
 /// `mathlib.c`
 pub mod mathlib {
     use super::*;
