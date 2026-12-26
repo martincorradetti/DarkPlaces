@@ -271,7 +271,8 @@ void() lists =
 	}
 	buf_sort(list, 0, 1);
 	print("SMOKE list ", ftos(buf_getsize(list)), " ", buf_implode(list, " "), "\n");
-	buf_sort(list, 2, 0);
+	// All texts differ in this many letters. The order of equal ones depends on the C library.
+	buf_sort(list, 9, 0);
 	file = fopen("smoke-list.txt", 2);
 	print("SMOKE list ", ftos(buf_writefile(file, list)), "\n");
 	fclose(file);
