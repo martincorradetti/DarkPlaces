@@ -21,6 +21,8 @@ engine and needs no `make clean`. For Windows, add `DP_MAKE_TARGET=mingw`. When
 cross-compiling for anything else, set `RUST_TARGET` to the Rust target name.
 [BUILD_STATUS.md](../BUILD_STATUS.md) lists the platforms that have been tested.
 
+Whoever continues the work starts with [AGENTS.md](../AGENTS.md) and [HANDOFF.md](../HANDOFF.md).
+
 The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -29,6 +31,7 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | Path | Contents |
 | --- | --- |
 | `crates/dp-audio` | Finding and reading sound files, mixing sounds, and what the audio device plays. No `unsafe`, no dependencies. |
+| `crates/dp-file` | Files as the engine sees them: with a buffer, as parts of an archive, compressed, or already in memory. No `unsafe`, no dependencies. |
 | `crates/dp-hash` | CRC-16, MD4 and HMAC. No `unsafe`, no dependencies. |
 | `crates/dp-collision` | Collision: brushes from planes, movements against brushes and triangles, finding those in the tree of a model, the rooms of a map and what is near a place, a cache for traces, the grid for finding objects, which of them get in the way. No `unsafe`, needs `dp-geometry` and `dp-math`. |
 | `crates/dp-geometry` | Convex polygon splitting, curved surfaces, shadow volumes, the collision tree, what can be seen through openings. No `unsafe`, no dependencies. |
@@ -44,16 +47,16 @@ The plan is in [docs/ROADMAP.md](docs/ROADMAP.md) and the current state in
 | `crates/dp-tasks` | The queues that tasks wait in until a thread works on them, and how many threads there should be. No `unsafe`, no dependencies. |
 | `crates/dp-ffi` | The C entry points. The only engine code with `unsafe` besides `dp-memory`. Built as the static library the engine links, with one cargo feature per replaced C file or part of one. |
 | `bridge.c`, `bridge_common.c`, `bridge_sdl.c` | Functions for Rust code that needs something from large C structures: the client's, the worlds of client and server, and SDL's. |
-| `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its one third-party dependency (`cc`) is never needed to build the engine. |
+| `oracle` | Compiles the original C files under other names and compares them with the replacements: tests and benchmarks. A separate workspace, so its third-party dependencies (`cc`, `libz-sys`) are never needed to build the engine. |
 | `smoke` | Runs a generated map with small programs for the server (`smoke.qc`) and the client (`client.qc`) in the dedicated server and the client, which also joins a small QuakeWorld server written in Python. Both load and save games, and the client records and plays demos. |
 | `difftest` | Plays the same demos in both builds and compares every frame, see [its README](difftest/README.md). |
-| `docs`, `tools` | Roadmap, progress, the analysis of the C code, and the scripts that generate its tables. |
+| `docs`, `tools` | Roadmap, progress, the analysis of the C code, measurements with their scripts, and the scripts that generate its tables. |
 
 ## Checks
 
     rust/tools/verify.py
 
-runs everything on Linux in about 20 to 30 minutes, over half of it for the benchmarks:
+runs everything on Linux in about 20 to 30 minutes:
 consistent file lists, Rust lints and unit tests, compiling and linking both
 configurations, comparison with the original C functions, running both, playing the same
 demos in both, a clean build, and benchmarks. The first time it downloads a free game of

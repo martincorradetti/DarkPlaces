@@ -1,0 +1,121 @@
+rank,function,symbol,percent,rust_logic,rust_ffi,c,external,demo,dm,ctf,cts
+1,dp_ffi[d746d21011e96a5f]::prvm_exec::execute,_RNvNtCsitUzIDacGAt_6dp_ffi9prvm_exec7execute,30.559,0.774,29.785,0.000,0.000,29.510,29.515,31.252,31.960
+2,dp_ffi[d746d21011e96a5f]::model_brush_trace::trace_line,_RNvNtCsitUzIDacGAt_6dp_ffi17model_brush_trace10trace_line,5.589,4.617,0.972,0.000,0.000,4.513,8.426,3.665,5.751
+3,Mod_CollisionBIH_TracePoint,Mod_CollisionBIH_TracePoint,4.626,3.601,1.025,0.000,0.000,2.889,5.707,5.332,4.577
+4,__memmove_avx512_unaligned_erms,__memmove_avx512_unaligned_erms @libc,2.369,0.000,0.000,0.000,4.309,2.602,1.761,2.514,2.597
+5,SV_PrepareEntityForSending,SV_PrepareEntityForSending,2.215,0.000,0.000,2.215,0.000,0.000,2.714,2.511,3.633
+6,dp_ffi[d746d21011e96a5f]::prvm_exec::enter,_RNvNtCsitUzIDacGAt_6dp_ffi9prvm_exec5enter,2.031,0.033,1.998,0.000,0.000,1.978,1.822,2.045,2.279
+7,Mod_Mesh_IndexForVertex,Mod_Mesh_IndexForVertex,1.960,1.682,0.278,0.000,0.000,2.206,1.155,1.423,3.056
+8,R_View_WorldVisibility,R_View_WorldVisibility,1.772,0.000,0.000,1.772,0.000,2.307,1.596,2.029,1.157
+9,R_DrawModelSurfaces,R_DrawModelSurfaces,1.634,0.000,0.000,1.634,0.000,2.157,1.471,2.027,0.880
+10,CSQC_Think,CSQC_Think,1.334,0.000,1.334,0.000,0.000,1.210,1.478,1.047,1.601
+11,Collision_TraceLineBrushFloat,Collision_TraceLineBrushFloat,1.262,0.822,0.441,0.000,0.000,0.744,1.148,0.902,2.256
+12,__sincos_fma,__sincos_fma @libm,1.230,0.000,0.000,0.000,1.230,1.538,1.159,1.512,0.710
+13,__strcmp_evex,__strcmp_evex @libc,1.150,0.000,0.000,0.000,1.150,1.233,0.981,1.124,1.261
+14,<dp_math[1a18fe72930ae2af]::matrix::Matrix>::from_bone_pose,_RNvMNtCs2eURhd60XOB_7dp_math6matrixNtB2_6Matrix14from_bone_pose,1.014,1.014,0.000,0.000,0.000,1.211,0.852,1.557,0.435
+15,dp_hash[18a7fdf1e3ee9edf]::crc16::checksum,_RNvNtCs27f9KPb8CWF_7dp_hash5crc168checksum,0.941,0.941,0.000,0.000,0.000,1.042,0.716,0.832,1.174
+16,Mod_CollisionBIH_TraceBrush,Mod_CollisionBIH_TraceBrush,0.920,0.750,0.170,0.000,0.000,0.552,1.213,1.067,0.847
+17,dp_ffi[d746d21011e96a5f]::mod_skeletal::animate,_RNvNtCsitUzIDacGAt_6dp_ffi12mod_skeletal7animate,0.902,0.059,0.842,0.000,0.000,1.286,0.319,1.949,0.053
+18,R_DrawParticles,R_DrawParticles,0.895,0.000,0.000,0.895,0.000,1.180,1.196,0.910,0.294
+19,_R_CullBox,_R_CullBox,0.864,0.000,0.000,0.864,0.000,1.314,0.730,1.017,0.395
+20,RSurf_PrepareVerticesForBatch,RSurf_PrepareVerticesForBatch,0.692,0.000,0.000,0.692,0.000,0.921,0.523,0.862,0.462
+21,R_GetCurrentTexture,R_GetCurrentTexture,0.668,0.000,0.000,0.668,0.000,0.733,0.582,0.732,0.624
+22,__ieee754_atan2_fma,__ieee754_atan2_fma @libm,0.604,0.000,0.000,0.000,0.604,0.599,0.592,0.849,0.378
+23,SV_Physics_Entity,SV_Physics_Entity,0.583,0.000,0.000,0.583,0.000,0.000,0.754,0.685,0.893
+24,<dp_math[1a18fe72930ae2af]::matrix::Matrix>::normalized_axes,_RNvMNtCs2eURhd60XOB_7dp_math6matrixNtB2_6Matrix15normalized_axes,0.558,0.558,0.000,0.000,0.000,0.673,0.467,0.865,0.228
+25,CSQC_Predraw,CSQC_Predraw,0.544,0.000,0.544,0.000,0.000,0.520,0.524,0.424,0.709
+26,"<dp_audio[2fdd47e1d0a142bf]::mix::Resampler>::mix::<1: usize, 2: usize, <dp_audio[2fdd47e1d0a142bf]::mix::Voice>::play<dp_ffi[d746d21011e96a5f]::snd_mix::play_channel::{closure#0}>::{closure#0}>",_RINvMs_NtCs46Mq0Y4dFjD_8dp_audio3mixNtB5_9Resampler3mixKj1_Kj2_NCINvMB5_NtB5_5Voice4playNCNvNtCsitUzIDacGAt_6dp_ffi7snd_mix12play_channel0E0EB1u_,0.527,0.527,0.000,0.000,0.000,1.378,0.396,0.312,0.022
+27,dp_collision[551919b6c2cd3454]::sweep::brush::<core[dae7ea8d17805511]::option::Option<core[dae7ea8d17805511]::ptr::non_null::NonNull<dp_ffi[d746d21011e96a5f]::model::Texture>>>::{closure#0},_RNCINvNtCs7iYrzLwjGVk_12dp_collision5sweep5brushINtNtCsiNekjdl96nZ_4core6option6OptionINtNtNtBP_3ptr8non_null7NonNullNtNtCsitUzIDacGAt_6dp_ffi5model7TextureEEE0B1V_,0.514,0.514,0.000,0.000,0.000,0.105,0.726,0.443,0.781
+28,__strlen_evex,__strlen_evex @libc,0.503,0.000,0.000,0.000,0.503,0.543,0.460,0.555,0.455
+29,finish_task_switch.isra.0,finish_task_switch.isra.0 @kernel,0.493,0.000,0.000,0.000,0.493,0.067,0.537,0.375,0.995
+30,Matrix4x4_FromBonePose7s,Matrix4x4_FromBonePose7s,0.465,0.000,0.465,0.000,0.000,0.548,0.394,0.711,0.206
+31,<dp_math[1a18fe72930ae2af]::matrix::Matrix>::add_weighted,_RNvMNtCs2eURhd60XOB_7dp_math6matrixNtB2_6Matrix12add_weighted,0.456,0.456,0.000,0.000,0.000,0.517,0.385,0.712,0.208
+32,CL_NewParticlesFromEffectinfo.part.0,CL_NewParticlesFromEffectinfo.part.0,0.442,0.000,0.000,0.442,0.000,0.467,0.478,0.380,0.442
+33,VM_CL_R_AddEntities,VM_CL_R_AddEntities,0.411,0.000,0.000,0.411,0.000,0.455,0.352,0.363,0.474
+34,PRVM_SetEngineString,PRVM_SetEngineString,0.401,0.000,0.401,0.000,0.000,0.357,0.431,0.306,0.511
+35,DrawQ_TextWidth_UntilWidth_TrackColors_Scale,DrawQ_TextWidth_UntilWidth_TrackColors_Scale,0.392,0.000,0.000,0.392,0.000,0.614,0.378,0.433,0.141
+36,__memcmp_evex_movbe,__memcmp_evex_movbe @libc,0.383,0.000,0.000,0.000,0.723,0.322,0.097,0.212,0.900
+37,"<dp_audio[2fdd47e1d0a142bf]::mix::Resampler>::mix::<2: usize, 2: usize, <dp_audio[2fdd47e1d0a142bf]::mix::Voice>::play<dp_ffi[d746d21011e96a5f]::snd_mix::play_channel::{closure#0}>::{closure#2}>",_RINvMs_NtCs46Mq0Y4dFjD_8dp_audio3mixNtB5_9Resampler3mixKj2_KBS_NCINvMB5_NtB5_5Voice4playNCNvNtCsitUzIDacGAt_6dp_ffi7snd_mix12play_channel0Es0_0EB1u_,0.378,0.378,0.000,0.000,0.000,1.044,0.262,0.188,0.018
+38,Con_DrawNotifyRect,Con_DrawNotifyRect,0.365,0.000,0.000,0.365,0.000,0.301,0.284,0.320,0.553
+39,dp_ffi[d746d21011e96a5f]::snd_wav::get_samples,_RNvNtCsitUzIDacGAt_6dp_ffi7snd_wav11get_samples,0.349,0.003,0.346,0.000,0.000,0.904,0.283,0.184,0.026
+40,R_DrawModelDecals_FadeEntity,R_DrawModelDecals_FadeEntity,0.345,0.000,0.000,0.345,0.000,0.324,0.804,0.248,0.004
+41,R_SetupShader_Surface,R_SetupShader_Surface,0.341,0.000,0.000,0.341,0.000,0.417,0.264,0.342,0.341
+42,__random,__random @libc,0.335,0.000,0.000,0.000,0.335,0.735,0.373,0.116,0.116
+43,CL_UpdateWorld,CL_UpdateWorld,0.329,0.000,0.000,0.329,0.000,0.334,0.330,0.260,0.392
+44,Mod_BSP_BoxTouchingVisibleLeafs,Mod_BSP_BoxTouchingVisibleLeafs,0.321,0.071,0.249,0.000,0.000,0.403,0.324,0.252,0.305
+45,R_DrawModelDecals_Entity,R_DrawModelDecals_Entity,0.316,0.000,0.000,0.316,0.000,0.427,0.599,0.235,0.004
+46,CSQC_AddRenderEdict,CSQC_AddRenderEdict,0.312,0.067,0.244,0.000,0.000,0.378,0.362,0.348,0.159
+47,World_EntitiesInBox,World_EntitiesInBox,0.309,0.000,0.309,0.000,0.000,0.217,0.341,0.296,0.382
+48,<dp_math[1a18fe72930ae2af]::matrix::Matrix>::interpolate,_RNvMNtCs2eURhd60XOB_7dp_math6matrixNtB2_6Matrix11interpolate,0.307,0.307,0.000,0.000,0.000,0.389,0.269,0.456,0.116
+49,DrawQ_String_Scale,DrawQ_String_Scale,0.299,0.000,0.000,0.299,0.000,0.455,0.250,0.264,0.228
+50,R_Q1BSP_RecursiveGetLightInfo_BSP,R_Q1BSP_RecursiveGetLightInfo_BSP,0.296,0.000,0.000,0.296,0.000,0.643,0.139,0.362,0.039
+51,CL_TracePoint,CL_TracePoint,0.291,0.039,0.252,0.000,0.000,0.235,0.395,0.274,0.259
+52,VM_FrameBlendFromFrameGroupBlend,VM_FrameBlendFromFrameGroupBlend,0.289,0.000,0.000,0.289,0.000,0.297,0.302,0.385,0.171
+53,Draw_CachePic_Flags,Draw_CachePic_Flags,0.279,0.000,0.000,0.279,0.000,0.313,0.158,0.216,0.427
+54,<dp_math[1a18fe72930ae2af]::plane::Plane>::box_sides,_RNvMNtCs2eURhd60XOB_7dp_math5planeNtB2_5Plane9box_sides,0.274,0.274,0.000,0.000,0.000,0.298,0.304,0.280,0.213
+55,Mod_Mesh_GetTexture,Mod_Mesh_GetTexture,0.262,0.000,0.262,0.000,0.000,0.247,0.108,0.144,0.547
+56,VM_bufstr_get,VM_bufstr_get,0.255,0.040,0.215,0.000,0.000,0.324,0.209,0.286,0.202
+57,__ieee754_pow_fma,__ieee754_pow_fma @libm,0.254,0.000,0.000,0.000,0.254,0.296,0.262,0.286,0.172
+58,dp_ffi[d746d21011e96a5f]::cvar::find_link,_RNvNtCsitUzIDacGAt_6dp_ffi4cvar9find_link,0.253,0.000,0.253,0.000,0.000,0.249,0.271,0.183,0.309
+59,Bridge_SharedClient,Bridge_SharedClient,0.241,0.000,0.241,0.000,0.000,0.248,0.242,0.184,0.288
+60,__memset_avx512_unaligned_erms,__memset_avx512_unaligned_erms @libc,0.240,0.000,0.000,0.000,21.640,0.415,0.191,0.230,0.125
+61,R_Mesh_TexBind,R_Mesh_TexBind,0.236,0.000,0.000,0.236,0.000,0.331,0.175,0.228,0.208
+62,R_DrawParticle_TransparentCallback,R_DrawParticle_TransparentCallback,0.232,0.000,0.000,0.232,0.000,0.488,0.180,0.199,0.063
+63,Collision_TracePointBrushFloat,Collision_TracePointBrushFloat,0.232,0.182,0.050,0.000,0.000,0.071,0.119,0.162,0.574
+64,Mod_BSP_PointInLeaf,Mod_BSP_PointInLeaf,0.230,0.095,0.135,0.000,0.000,0.284,0.270,0.233,0.130
+65,R_Mesh_TexCoordPointer,R_Mesh_TexCoordPointer,0.229,0.000,0.000,0.229,0.000,0.287,0.167,0.253,0.209
+66,Mod_Mesh_Finalize,Mod_Mesh_Finalize,0.226,0.000,0.226,0.000,0.000,0.328,0.114,0.191,0.270
+67,VM_VarString.constprop.0,VM_VarString.constprop.0,0.223,0.000,0.000,0.223,0.000,0.225,0.172,0.211,0.286
+68,R_SetupShader_SetPermutationGLSL,R_SetupShader_SetPermutationGLSL,0.221,0.000,0.000,0.221,0.000,0.267,0.196,0.202,0.218
+69,RSurf_DrawBatch,RSurf_DrawBatch,0.218,0.000,0.000,0.218,0.000,0.352,0.208,0.207,0.104
+70,__GI_____strtod_l_internal,__GI_____strtod_l_internal @libc,0.215,0.000,0.000,0.000,0.215,0.249,0.182,0.227,0.201
+71,dp_math[1a18fe72930ae2af]::angles::from_directions,_RNvNtCs2eURhd60XOB_7dp_math6angles15from_directions,0.207,0.207,0.000,0.000,0.000,0.199,0.192,0.298,0.140
+72,__vdso_clock_gettime,__vdso_clock_gettime @[vdso],0.206,0.000,0.000,0.000,0.206,0.174,0.215,0.213,0.223
+73,<dp_math[1a18fe72930ae2af]::matrix::Matrix>::concat,_RNvMNtCs2eURhd60XOB_7dp_math6matrixNtB2_6Matrix6concat,0.203,0.203,0.000,0.000,0.000,0.254,0.208,0.222,0.127
+74,CL_UpdateViewEntities,CL_UpdateViewEntities,0.196,0.000,0.000,0.196,0.000,0.184,0.196,0.137,0.267
+75,__printf_fp_buffer_1.isra.0,__printf_fp_buffer_1.isra.0 @libc,0.195,0.000,0.000,0.000,0.195,0.203,0.147,0.177,0.254
+76,CSQC_RelinkAllEntities,CSQC_RelinkAllEntities,0.194,0.000,0.000,0.194,0.000,0.193,0.190,0.139,0.255
+77,World_LinkEdict,World_LinkEdict,0.192,0.008,0.184,0.000,0.000,0.177,0.295,0.202,0.093
+78,R_MeshQueue_RenderTransparent,R_MeshQueue_RenderTransparent,0.189,0.169,0.020,0.000,0.000,0.288,0.150,0.138,0.178
+79,SV_SendClientMessages,SV_SendClientMessages,0.185,0.000,0.000,0.185,0.000,0.000,0.249,0.199,0.293
+80,u8_byteofs,u8_byteofs,0.183,0.095,0.088,0.000,0.000,0.317,0.128,0.253,0.033
+81,CL_TraceLine,CL_TraceLine,0.178,0.035,0.142,0.000,0.000,0.152,0.295,0.118,0.146
+82,R_RenderScene,R_RenderScene,0.174,0.000,0.000,0.174,0.000,0.243,0.176,0.186,0.090
+83,SND_Spatialize_WithSfx,SND_Spatialize_WithSfx,0.172,0.000,0.000,0.172,0.000,0.234,0.241,0.176,0.037
+84,Matrix4x4_Normalize3,Matrix4x4_Normalize3,0.163,0.000,0.163,0.000,0.000,0.211,0.101,0.265,0.075
+85,__sin_fma,__sin_fma @libm,0.163,0.000,0.000,0.000,0.163,0.246,0.129,0.114,0.162
+86,SV_AddCameraEyes,SV_AddCameraEyes,0.161,0.000,0.000,0.161,0.000,0.000,0.184,0.176,0.285
+87,PRVM_GetString,PRVM_GetString,0.159,0.000,0.159,0.000,0.000,0.184,0.137,0.184,0.131
+88,R_Mesh_Draw,R_Mesh_Draw,0.157,0.000,0.000,0.157,0.000,0.217,0.139,0.185,0.087
+89,<dp_math[1a18fe72930ae2af]::angles::Axes>::new,_RNvMs_NtCs2eURhd60XOB_7dp_math6anglesNtB4_4Axes3new,0.155,0.155,0.000,0.000,0.000,0.160,0.145,0.211,0.105
+90,Mod_Mesh_AddTriangle,Mod_Mesh_AddTriangle,0.155,0.000,0.155,0.000,0.000,0.151,0.094,0.108,0.267
+91,pthread_mutex_lock@@GLIBC_2.2.5,pthread_mutex_lock@@GLIBC_2.2.5 @libc,0.140,0.000,0.000,0.000,0.239,0.064,0.120,0.154,0.223
+92,Mod_BSP_GetPVS,Mod_BSP_GetPVS,0.136,0.071,0.065,0.000,0.000,0.130,0.142,0.139,0.134
+93,VM_CL_setorigin,VM_CL_setorigin,0.136,0.000,0.000,0.136,0.000,0.163,0.157,0.133,0.092
+94,EntityFrameCSQC_WriteFrame,EntityFrameCSQC_WriteFrame,0.132,0.128,0.003,0.000,0.000,0.000,0.151,0.157,0.218
+95,__printf_buffer,__printf_buffer @libc,0.125,0.000,0.000,0.000,0.128,0.137,0.125,0.116,0.123
+96,CL_UpdateEntityShading_Entity,CL_UpdateEntityShading_Entity,0.124,0.000,0.000,0.124,0.000,0.142,0.129,0.102,0.124
+97,dp_model[da4116922802b7f8]::dynamic::extent,_RNvNtCsiJLg6Gv6waa_8dp_model7dynamic6extent,0.123,0.123,0.000,0.000,0.000,0.145,0.072,0.088,0.190
+98,__strcasecmp_l_evex,__strcasecmp_l_evex @libc,0.122,0.000,0.000,0.000,0.122,0.091,0.156,0.038,0.203
+99,RSurf_UploadBuffersForBatch,RSurf_UploadBuffersForBatch,0.117,0.000,0.000,0.117,0.000,0.152,0.083,0.124,0.108
+100,VM_CL_skel_build,VM_CL_skel_build,0.115,0.000,0.000,0.115,0.000,0.147,0.094,0.162,0.057
+101,?,?,0.113,0.000,0.000,0.000,0.000,0.117,0.105,0.105,0.127
+102,<dp_collision[551919b6c2cd3454]::trace::Extended>::new,_RNvMs_NtCs7iYrzLwjGVk_12dp_collision5traceNtB4_8Extended3new,0.113,0.113,0.000,0.000,0.000,0.099,0.181,0.076,0.097
+103,<dp_math[1a18fe72930ae2af]::matrix::Matrix>::inverse,_RNvMNtCs2eURhd60XOB_7dp_math6matrixNtB2_6Matrix7inverse,0.112,0.112,0.000,0.000,0.000,0.152,0.063,0.172,0.060
+104,Sys_DirtyTime,Sys_DirtyTime,0.109,0.000,0.000,0.109,0.000,0.061,0.136,0.109,0.133
+105,Collision_TraceBrushBrushFloat,Collision_TraceBrushBrushFloat,0.108,0.008,0.100,0.000,0.000,0.043,0.119,0.115,0.154
+106,Mod_Mesh_AddSurface,Mod_Mesh_AddSurface,0.106,0.000,0.106,0.000,0.000,0.113,0.081,0.086,0.145
+107,u8_getnchar_utf8_enabled,u8_getnchar_utf8_enabled,0.105,0.028,0.077,0.000,0.000,0.169,0.087,0.127,0.038
+108,R_Mesh_UpdateMeshBuffer,R_Mesh_UpdateMeshBuffer,0.104,0.000,0.000,0.104,0.000,0.110,0.059,0.100,0.148
+109,RSurf_ActiveModelEntity,RSurf_ActiveModelEntity,0.104,0.000,0.000,0.104,0.000,0.151,0.089,0.123,0.056
+110,R_BufferData_Store,R_BufferData_Store,0.104,0.045,0.059,0.000,0.000,0.125,0.086,0.084,0.122
+111,Mod_BSP_BoxTouchingPVS,Mod_BSP_BoxTouchingPVS,0.103,0.020,0.083,0.000,0.000,0.124,0.176,0.112,0.000
+112,dp_collision[551919b6c2cd3454]::sweep::brush::<core[dae7ea8d17805511]::option::Option<core[dae7ea8d17805511]::ptr::non_null::NonNull<dp_ffi[d746d21011e96a5f]::model::Texture>>>,_RINvNtCs7iYrzLwjGVk_12dp_collision5sweep5brushINtNtCsiNekjdl96nZ_4core6option6OptionINtNtNtBN_3ptr8non_null7NonNullNtNtCsitUzIDacGAt_6dp_ffi5model7TextureEEEB1T_,0.100,0.100,0.000,0.000,0.000,0.035,0.130,0.087,0.148
+113,__memchr_evex_rtm,__memchr_evex_rtm @libc,0.099,0.000,0.000,0.000,0.099,0.105,0.063,0.097,0.128
+114,VM_CL_skel_get_boneabs,VM_CL_skel_get_boneabs,0.097,0.000,0.000,0.097,0.000,0.112,0.088,0.142,0.048
+115,Matrix4x4_Accumulate,Matrix4x4_Accumulate,0.096,0.000,0.096,0.000,0.000,0.104,0.091,0.160,0.029
+116,S_Update,S_Update,0.095,0.000,0.000,0.095,0.000,0.096,0.067,0.062,0.155
+117,R_BlendFuncFlags,R_BlendFuncFlags,0.093,0.000,0.000,0.093,0.000,0.107,0.081,0.087,0.098
+118,"dp_collision[551919b6c2cd3454]::bsp::find_solid::<dp_ffi[d746d21011e96a5f]::model_brush_bsp::Loaded, dp_ffi[d746d21011e96a5f]::model_brush_bsp::Mod_Q3BSP_TraceLineOfSight::{closure#1}>",_RINvNtCs7iYrzLwjGVk_12dp_collision3bsp10find_solidNtNtCsitUzIDacGAt_6dp_ffi15model_brush_bsp6LoadedNCNvBO_26Mod_Q3BSP_TraceLineOfSights_0EBQ_,0.093,0.078,0.015,0.000,0.000,0.000,0.340,0.009,0.022
+119,VM_CL_R_SetView,VM_CL_R_SetView,0.093,0.000,0.000,0.093,0.000,0.089,0.090,0.074,0.118
+120,VM_substring,VM_substring,0.092,0.000,0.000,0.092,0.000,0.153,0.090,0.102,0.022

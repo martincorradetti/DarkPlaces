@@ -1,0 +1,338 @@
+BIH_Build 10000 leafs              C    1181963.0 ns   Rust    1191620.0 ns     +0.8%
+BIH_GetTriangleListForBox          C        250.3 ns   Rust        243.9 ns     -2.6%
+AVI, start and end                 C      22467.3 ns   Rust      15484.6 ns    -31.1%
+AVI, 640 x 480, not written        C     528680.0 ns   Rust     532466.0 ns     +0.7%
+AVI, 1000 sounds                   C    3626385.0 ns   Rust    4196678.0 ns    +15.7%
+Ogg, start and end                 C     151974.2 ns   Rust      43835.2 ns    -71.2%
+Ogg, 10 pictures, 640 x 480        C    6624141.0 ns   Rust    5119310.0 ns    -22.7%
+Ogg, 1000 sounds                   C    1930373.0 ns   Rust    1567418.0 ns    -18.8%
+CDAudio_Update                     C          3.0 ns   Rust          2.7 ns     -9.8%
+CDAudio_Play                       C       2058.9 ns   Rust       2164.9 ns     +5.1%
+CL_LinkEdict, 63                   C       2652.3 ns   Rust       2197.5 ns    -17.1%
+CL_TracePoint, 64                  C       7793.2 ns   Rust       8757.0 ns    +12.4%
+CL_TraceLine, near, 64             C       9339.7 ns   Rust       9880.9 ns     +5.8%
+CL_TraceBox, near, 64              C       9690.4 ns   Rust      10233.0 ns     +5.6%
+CL_TraceLine, far, 64              C      58986.4 ns   Rust      49915.8 ns    -15.4%
+CL_TraceBox, far, 64               C      59244.6 ns   Rust      55856.0 ns     -5.7%
+CL_Cache_TraceLineSurfaces, 64     C       7997.8 ns   Rust       7974.0 ns     -0.3%
+CL_SelectTraceLine, 64             C      17829.9 ns   Rust      15478.0 ns    -13.2%
+CL_WriteDemoMessage                C         40.6 ns   Rust         20.7 ns    -48.9%
+a demo at normal speed             C     120262.8 ns   Rust     125538.5 ns     +4.4%
+a demo at full speed               C     113683.4 ns   Rust     115463.1 ns     +1.6%
+EntityFrame_CL_ReadFrame, 100 entities C       4066.8 ns   Rust       4272.2 ns     +5.1%
+EntityFrame4_CL_ReadFrame, 200 entities C       8279.6 ns   Rust       8823.6 ns     +6.6%
+EntityFrame5_CL_ReadFrame          C       1903.8 ns   Rust       1185.9 ns    -37.7%
+EntityFrameQuake_ReadEntity QUAKE  C       2416.5 ns   Rust       1966.8 ns    -18.6%
+EntityFrameQuake_ReadEntity QUAKEDP C       2513.0 ns   Rust       2035.4 ns    -19.0%
+EntityFrameQW_CL_ReadFrame, 50 entities C       1268.5 ns   Rust       1244.8 ns     -1.9%
+EntityStateQW_ReadPlayerUpdate     C         62.7 ns   Rust         68.1 ns     +8.7%
+NewBrushFromPlanes, 64             C     433306.5 ns   Rust     440391.0 ns     +1.6%
+TraceBrushBrush, box               C    1629693.0 ns   Rust    1504434.0 ns     -7.7%
+TraceLineBrush                     C     334511.5 ns   Rust     349671.5 ns     +4.5%
+TracePointBrush                    C     101142.9 ns   Rust      46271.1 ns    -54.3%
+TraceBrushTriangle                 C    1890261.0 ns   Rust    2013198.0 ns     +6.5%
+TraceLineTriangle                  C      69874.5 ns   Rust      80391.8 ns    +15.1%
+TraceLineTriangleMesh              C      44801.4 ns   Rust      55516.4 ns    +23.9%
+ClipLineToWorld, 64                C       1558.4 ns   Rust        686.3 ns    -56.0%
+Cache_ClipLineToWorld, 64          C       3789.2 ns   Rust       2164.3 ns    -42.9%
+CRC_Block 16 B                     C         21.3 ns   Rust         17.5 ns    -17.9%
+CRC_Block_CaseInsensitive 16 B     C         25.3 ns   Rust         25.9 ns     +2.4%
+CRC_Block 1 KiB                    C       3734.1 ns   Rust       2857.3 ns    -23.5%
+CRC_Block_CaseInsensitive 1 KiB    C       3666.6 ns   Rust       2802.5 ns    -23.6%
+CRC_Block 1 MiB                    C    3830387.0 ns   Rust    2951154.0 ns    -23.0%
+CRC_Block_CaseInsensitive 1 MiB    C    3818788.0 ns   Rust    3034013.0 ns    -20.6%
+COM_BlockSequenceCRCByteQW         C        178.1 ns   Rust        136.5 ns    -23.3%
+EntityFrame_FetchFrame 200         C        990.8 ns   Rust        986.2 ns     -0.5%
+EntityFrame4 commit and ack 200    C       3817.8 ns   Rust       3901.8 ns     +2.2%
+COM_InitGameType                   C       1073.8 ns   Rust       1133.5 ns     +5.6%
+COM_ChangeGameTypeForGameDirs      C        144.0 ns   Rust         78.7 ns    -45.3%
+InfoString_GetValue last key       C        125.6 ns   Rust        132.2 ns     +5.2%
+InfoString_SetValue                C        164.1 ns   Rust         69.9 ns    -57.4%
+MSG_Write, 32 entities, DP7        C       1661.5 ns   Rust        820.5 ns    -50.6%
+MSG_Read, 32 entities, DP7         C        547.5 ns   Rust        274.2 ns    -49.9%
+MSG_Write, 32 entities, Quake      C        928.3 ns   Rust        943.2 ns     +1.6%
+MSG_Read, 32 entities, Quake       C        628.9 ns   Rust        283.0 ns    -55.0%
+MSG_ReadString, 62 characters      C        120.8 ns   Rust         26.5 ns    -78.1%
+CSQC_AddRenderEdict, a frame with 8 entities C        507.3 ns   Rust        573.5 ns    +13.1%
+CL_VM_UpdateView, without the program C         85.3 ns   Rust         52.3 ns    -38.6%
+CSQC_ReadEntities, 6 entities, without the program C         47.1 ns   Rust         47.5 ns     +0.8%
+CL_VM_Event_Sound, without the program C         17.2 ns   Rust         19.2 ns    +11.7%
+Q3PatchTesselateFloat 2            C       6308.8 ns   Rust       5244.2 ns    -16.9%
+Q3PatchTesselateFloat 3            C       8056.5 ns   Rust       6089.5 ns    -24.4%
+Q3PatchTesselateFloat 4            C       5935.7 ns   Rust       3683.2 ns    -37.9%
+Q3PatchTesselationOnX 9x9          C        225.5 ns   Rust        235.9 ns     +4.6%
+Q3PatchTriangleElements 41x41      C       2076.2 ns   Rust       2135.5 ns     +2.9%
+Cvar_FindVar 3000                  C     123805.0 ns   Rust     120240.5 ns     -2.9%
+Cvar_VariableValue 3000            C     361163.0 ns   Rust     351406.5 ns     -2.7%
+Cvar_Set twice                     C        295.2 ns   Rust        277.2 ns     -6.1%
+Cvar_SetValue twice                C        571.7 ns   Rust        538.2 ns     -5.9%
+Cvar_Get and Cvar_Del_f            C      42130.7 ns   Rust      43946.1 ns     +4.3%
+Cvar_CompleteCountPossible         C      32159.6 ns   Rust      33196.2 ns     +3.2%
+Cvar_WriteVariables                C     150875.5 ns   Rust     156544.2 ns     +3.8%
+DPV, 10 frames (nothing changes)   C     454285.0 ns   Rust     194674.0 ns    -57.1%
+DPV, 10 frames (few colors)        C    1283873.0 ns   Rust     688776.0 ns    -46.4%
+DPV, 10 frames (many colors)       C    3561601.0 ns   Rust    1742736.0 ns    -51.1%
+matchpattern, 500 names            C      70351.4 ns   Rust      54838.9 ns    -22.1%
+stringlist, 500 names              C      71100.2 ns   Rust     105179.4 ns    +47.9%
+fractalnoise 128x128               C     502255.0 ns   Rust     506944.0 ns     +0.9%
+fractalnoisequick 8x8              C       2012.5 ns   Rust       2031.0 ns     +0.9%
+noise4f 256 points                 C      11946.8 ns   Rust      10601.8 ns    -11.3%
+FS_OpenPackedFile stored, and FS_Close C        562.5 ns   Rust        559.1 ns     -0.6%
+FS_Read 4 of stored, and FS_Seek   C         11.1 ns   Rust         13.1 ns    +17.3%
+FS_Read 700 of stored, and FS_Seek C        216.6 ns   Rust        198.2 ns     -8.5%
+FS_Read 800000 of stored, and FS_Seek C      28734.9 ns   Rust      29606.8 ns     +3.0%
+FS_OpenPackedFile compressed, and FS_Close C        860.4 ns   Rust        896.3 ns     +4.2%
+FS_Read 4 of compressed, and FS_Seek C         41.6 ns   Rust         41.8 ns     +0.3%
+FS_Read 700 of compressed, and FS_Seek C       5224.6 ns   Rust       5272.2 ns     +0.9%
+FS_Read 800000 of compressed, and FS_Seek C    4974577.0 ns   Rust    4935222.0 ns     -0.8%
+FS_Getc from memory                C          7.6 ns   Rust          5.6 ns    -26.5%
+FS_SysLoadFile                     C     109918.8 ns   Rust     109581.8 ns     -0.3%
+FS_Inflate                         C   12235712.0 ns   Rust    4903540.0 ns    -59.9%
+FS_WriteFile                       C     629568.0 ns   Rust     519520.0 ns    -17.5%
+R_FrameData_Store, 500 times       C      14262.2 ns   Rust      15711.0 ns    +10.2%
+R_BufferData_Store, 500 times      C      19217.9 ns   Rust      22356.5 ns    +16.3%
+hmac 40 B                          C        363.3 ns   Rust        302.5 ns    -16.7%
+hmac 1400 B                        C       1782.7 ns   Rust       1721.9 ns     -3.4%
+LoadTGA_BGRA 32 bits               C      12275.6 ns   Rust      12400.9 ns     +1.0%
+LoadTGA_BGRA 24 bits               C      50126.9 ns   Rust      35941.9 ns    -28.3%
+LoadTGA_BGRA 32 bits packed        C      44209.0 ns   Rust      35993.8 ns    -18.6%
+LoadTGA_BGRA 24 bits packed        C      44040.4 ns   Rust      43865.7 ns     -0.4%
+loadimagepixelsbgra                C     123672.0 ns   Rust      98935.0 ns    -20.0%
+Image_CopyMux 4 to 4               C     157172.5 ns   Rust      35547.0 ns    -77.4%
+Image_CopyMux 4 to 3               C     111394.8 ns   Rust      40492.2 ns    -63.6%
+Image_CopyMux values               C     178021.5 ns   Rust      35563.2 ns    -80.0%
+Image_CopyMux turned               C     189947.5 ns   Rust     189418.5 ns     -0.3%
+Image_Copy8bitBGRA                 C      15972.6 ns   Rust      15971.8 ns     -0.0%
+Image_MakeLinearColorsFromsRGB     C     126357.8 ns   Rust      56666.5 ns    -55.2%
+Image_Resample32 smooth            C     241064.0 ns   Rust     184690.0 ns    -23.4%
+Image_Resample32 sharp             C      21719.2 ns   Rust      36159.1 ns    +66.5%
+Image_MipReduce32 both             C      38536.5 ns   Rust      26533.7 ns    -31.1%
+Image_MipReduce32 width            C      44871.9 ns   Rust      28739.0 ns    -36.0%
+Image_MipReduce32 height           C      48564.4 ns   Rust      10111.8 ns    -79.2%
+Image_HeightmapToNormalmap_BGRA    C     634457.0 ns   Rust     684803.0 ns     +7.9%
+Image_WriteTGABGRA                 C     326238.5 ns   Rust     327901.5 ns     +0.5%
+fixtransparentpixels               C    1223985.0 ns   Rust    1273860.0 ns     +4.1%
+AngleVectors, 256                  C       6426.3 ns   Rust       6654.3 ns     +3.5%
+AngleVectors with roll, 256        C       8733.8 ns   Rust       8802.8 ns     +0.8%
+AnglesFromVectors, 256             C      23039.8 ns   Rust      27274.9 ns    +18.4%
+VectorVectors, 256                 C       2400.2 ns   Rust       1166.5 ns    -51.4%
+VectorNormalizeLength, 256         C        792.5 ns   Rust        555.2 ns    -29.9%
+BoxOnPlaneSide, 256                C        702.4 ns   Rust        639.6 ns     -8.9%
+BoxFromPoints 8 points, 256        C       5043.9 ns   Rust       1214.4 ns    -75.9%
+R_ConcatTransforms, 256            C       2999.2 ns   Rust       2095.9 ns    -30.1%
+Math_crandomf, 256                 C       1571.3 ns   Rust        605.7 ns    -61.5%
+Math_atov, 256                     C      38302.8 ns   Rust      41535.8 ns     +8.4%
+Matrix4x4_Concat, 64               C       1025.1 ns   Rust        376.8 ns    -63.2%
+Matrix4x4_Invert_Simple, 64        C        696.4 ns   Rust        636.9 ns     -8.5%
+Matrix4x4_Invert_Full, 64          C       1729.8 ns   Rust       1414.6 ns    -18.2%
+Matrix4x4_CreateFromQuakeEntity, 64 C       1860.7 ns   Rust       1725.3 ns     -7.3%
+Matrix4x4_Interpolate, 64          C        796.4 ns   Rust        804.5 ns     +1.0%
+Matrix4x4_Transform, 64            C        486.6 ns   Rust        176.7 ns    -63.7%
+Matrix4x4_TransformPositivePlane, 64 C        556.0 ns   Rust        274.5 ns    -50.6%
+Matrix4x4_FromBonePose7s, 64       C        882.1 ns   Rust        644.1 ns    -27.0%
+Matrix4x4_ToBonePose7s, 64         C        817.6 ns   Rust       1216.8 ns    +48.8%
+mdfour 16 B                        C         90.9 ns   Rust         70.5 ns    -22.4%
+mdfour 1 KiB                       C       1085.5 ns   Rust       1061.1 ns     -2.2%
+mdfour 1 MiB                       C    1041341.0 ns   Rust    1003674.0 ns     -3.6%
+R_MeshQueue scene 20               C       4685.3 ns   Rust       1697.1 ns    -63.8%
+R_MeshQueue scene 2000             C      26481.3 ns   Rust      24676.3 ns     -6.8%
+AnimateVertices_Generic, positions C      18158.7 ns   Rust      10467.4 ns    -42.4%
+AnimateVertices_Generic, with normals C      40066.5 ns   Rust      20013.2 ns    -50.0%
+AnimateVertices_Generic, everything C      67474.0 ns   Rust      29409.2 ns    -56.4%
+AnimateVertices_SSE, positions     C       8418.6 ns   Rust      10214.2 ns    +21.3%
+AnimateVertices_SSE, with normals  C      11760.8 ns   Rust      12975.3 ns    +10.3%
+AnimateVertices_SSE, everything    C      18829.1 ns   Rust      20060.9 ns     +6.5%
+model_alias.c, load MDL            C    1076246.0 ns   Rust    1284413.0 ns    +19.3%
+model_alias.c, move the vertices of MDL C       9391.2 ns   Rust       9266.8 ns     -1.3%
+model_alias.c, line through MDL    C       9472.7 ns   Rust       9344.5 ns     -1.4%
+model_alias.c, load MD2            C    1582320.0 ns   Rust    2049957.0 ns    +29.6%
+model_alias.c, load MD3            C    1429016.0 ns   Rust    1427323.0 ns     -0.1%
+model_alias.c, move the vertices of MD3 C      15601.8 ns   Rust      12008.3 ns    -23.0%
+model_alias.c, line through MD3    C      13647.3 ns   Rust      13678.4 ns     +0.2%
+Mod_Alias_GetTagMatrix, MD3        C          9.8 ns   Rust         13.5 ns    +37.5%
+model_alias.c, load ZYM            C     663162.0 ns   Rust     577810.0 ns    -12.9%
+model_alias.c, load DPM            C    1212706.0 ns   Rust    1084762.0 ns    -10.6%
+model_alias.c, load PSK            C     730189.0 ns   Rust     850157.0 ns    +16.4%
+model_alias.c, load IQM            C     473751.0 ns   Rust     401744.0 ns    -15.2%
+model_alias.c, move the vertices of IQM C       9576.6 ns   Rust      11884.8 ns    +24.1%
+model_alias.c, line through IQM    C      17534.2 ns   Rust      19776.7 ns    +12.8%
+Mod_Alias_GetTagMatrix, IQM        C         53.5 ns   Rust         55.5 ns     +3.8%
+BSP PointInLeaf, 64                C       2043.7 ns   Rust       1092.1 ns    -46.6%
+BSP BoxTouchingVisibleLeafs, none  C       4169.8 ns   Rust       2022.0 ns    -51.5%
+BSP BoxTouchingPVS, none           C       4266.1 ns   Rust       2038.9 ns    -52.2%
+BSP BoxTouchingLeafPVS, none       C       4354.8 ns   Rust       2044.7 ns    -53.0%
+BSP BoxTouchingVisibleLeafs, all   C       3639.4 ns   Rust       1729.8 ns    -52.5%
+BSP BoxTouchingPVS, all            C       3706.4 ns   Rust       1768.9 ns    -52.3%
+BSP BoxTouchingLeafPVS, all        C       3700.4 ns   Rust       1736.3 ns    -53.1%
+BSP FindBoxClusters, small         C       4143.9 ns   Rust       2111.4 ns    -49.0%
+BSP FindBoxClusters, large         C      11254.1 ns   Rust       9438.0 ns    -16.1%
+BSP FatPVS, 64                     C       4764.7 ns   Rust       3485.8 ns    -26.8%
+BSP TraceLineOfSight, 64           C       5077.2 ns   Rust       5070.3 ns     -0.1%
+BSP GetPVS, 64                     C       2166.0 ns   Rust       1010.6 ns    -53.3%
+BSP LightPoint, 64                 C       3365.1 ns   Rust       2728.9 ns    -18.9%
+BSP FindNonSolidLocation, 64       C      25326.2 ns   Rust      24963.8 ns     -1.4%
+Q1BSP TraceLine near, 64           C       5877.4 ns   Rust       5043.7 ns    -14.2%
+Q1BSP TraceLineAgainstSurfaces near C       2344.5 ns   Rust       1715.4 ns    -26.8%
+Q1BSP TraceBox near, 64            C       6189.8 ns   Rust       5370.9 ns    -13.2%
+Q1BSP TraceLine far, 64            C       9659.8 ns   Rust       8269.6 ns    -14.4%
+Q1BSP TraceLineAgainstSurfaces far C       4502.9 ns   Rust       4342.3 ns     -3.6%
+Q1BSP TraceBox far, 64             C      10704.2 ns   Rust       9336.1 ns    -12.8%
+Q1BSP TraceLine all, 64            C      13889.1 ns   Rust      12234.2 ns    -11.9%
+Q1BSP TraceLineAgainstSurfaces all C       7555.8 ns   Rust       7650.3 ns     +1.3%
+Q1BSP TraceBox all, 64             C      14199.7 ns   Rust      12603.5 ns    -11.2%
+Q1BSP PointSuperContents, 64       C       2614.9 ns   Rust       3123.6 ns    +19.5%
+BSP LightPoint of floors, 64       C       8257.5 ns   Rust       6608.1 ns    -20.0%
+ClipTrace_Box, 64                  C       1878.1 ns   Rust       1214.8 ns    -35.3%
+BIH TracePoint, 64                 C       6479.1 ns   Rust       5616.3 ns    -13.3%
+BIH TraceLine, 64 short            C      12022.5 ns   Rust       7278.9 ns    -39.5%
+BIH TraceLineAgainstSurf., 64 short C       7007.5 ns   Rust       4599.2 ns    -34.4%
+BIH TraceBox, 64 short             C      30334.9 ns   Rust      16236.6 ns    -46.5%
+BIH TraceLine, 64 long             C      49659.7 ns   Rust      35184.8 ns    -29.1%
+BIH TraceLineAgainstSurf., 64 long C      22135.1 ns   Rust      12627.2 ns    -43.0%
+BIH TraceBox, 64 long              C     184200.0 ns   Rust     151673.8 ns    -17.7%
+Mod_Q3BSP_Load, 35000 vertices     C   43599764.0 ns   Rust   40425413.0 ns     -7.3%
+Mod_Q3BSP_Load with portals        C   44288152.0 ns   Rust   41728089.0 ns     -5.8%
+Mod_MakeCollisionBIH, 40000 triangles C    5562503.0 ns   Rust    4216508.0 ns    -24.2%
+Mod_MakeCollisionBIH, 9000 for collisions C    1153798.0 ns   Rust     946763.0 ns    -17.9%
+Mod_BuildNormals, 20000 triangles  C     131456.8 ns   Rust     111006.2 ns    -15.6%
+Mod_BuildTextureVectors, 20000     C     269957.5 ns   Rust     328969.0 ns    +21.9%
+Mod_RemoveDegenerateTriangles      C      61281.8 ns   Rust      48779.4 ns    -20.4%
+Mod_ShadowMesh, 20000 triangles    C     911277.0 ns   Rust    1582692.0 ns    +73.7%
+Mod_BuildVBOs, 10201 vertices      C      43883.8 ns   Rust      32058.9 ns    -26.9%
+Mod_LoadQ3Shaders, 2000 materials  C    5633416.0 ns   Rust    5530914.0 ns     -1.8%
+Mod_LoadTextureFromQ3Shader, 2000  C     935549.0 ns   Rust     993100.0 ns     +6.2%
+Mod_Mesh, 500 letters              C      29644.3 ns   Rust      32573.2 ns     +9.9%
+Mod_Mesh_Finalize, 500 letters     C       3216.2 ns   Rust       2454.6 ns    -23.7%
+Mod_IDSP_Load, 256 colors          C     280889.0 ns   Rust     280697.0 ns     -0.1%
+Mod_IDSP_Load, 32 bits             C     279621.5 ns   Rust     297537.5 ns     +6.4%
+Mod_IDSP_Load, server              C      24175.7 ns   Rust      24509.1 ns     +1.4%
+Mod_IDS2_Load                      C      27323.7 ns   Rust      27441.6 ns     +0.4%
+BuildGammaTable16 256              C       5487.4 ns   Rust       4063.0 ns    -26.0%
+Palette_Init                       C       6359.8 ns   Rust       6432.9 ns     +1.1%
+PHYS_NudgeOutOfSolid, free         C         73.1 ns   Rust         73.1 ns     -0.0%
+PHYS_NudgeOutOfSolid, stuck        C        226.2 ns   Rust        244.9 ns     +8.3%
+PHYS_UnstickEntityReturnOffset     C        115.5 ns   Rust        126.5 ns     +9.5%
+PolygonD brush faces               C       3976.4 ns   Rust       4016.3 ns     +1.0%
+PolygonF brush faces               C       3656.9 ns   Rust       3772.1 ns     +3.1%
+PolygonD_QuadForPlane              C         13.2 ns   Rust         14.0 ns     +5.5%
+PolygonF_Clip triangle cut         C         13.2 ns   Rust          7.5 ns    -43.7%
+PolygonF_Clip triangle kept whole  C         10.1 ns   Rust          5.4 ns    -45.9%
+Portal_Visibility, exact           C       5813.2 ns   Rust       5196.9 ns    -10.6%
+Portal_Visibility, rooms only      C       4014.9 ns   Rust       3556.8 ns    -11.4%
+Protocol_EnumForName               C         41.0 ns   Rust         12.0 ns    -70.7%
+Protocol_UpdateClientStats         C        185.7 ns   Rust        104.3 ns    -43.9%
+Protocol_WriteStatsReliable        C        207.6 ns   Rust        138.9 ns    -33.1%
+VM_bufstr_set, 100                 C       3343.3 ns   Rust       4097.8 ns    +22.6%
+VM_bufstr_get, 100                 C       1183.3 ns   Rust       1997.3 ns    +68.8%
+VM_bufstr_find, 100                C       5168.0 ns   Rust       2285.6 ns    -55.8%
+VM_buf_implode, 100                C       3930.2 ns   Rust       1112.6 ns    -71.7%
+VM_buf_sort, 100 twice             C       4680.0 ns   Rust       1879.0 ns    -59.9%
+VM_buf_cvarlist, 8                 C        244.3 ns   Rust        402.6 ns    +64.8%
+entities: load 500                 C   10291602.0 ns   Rust    2303288.0 ns    -77.6%
+entities: make 500                 C     173254.8 ns   Rust     120306.8 ns    -30.6%
+entities: make and free one, 500 freed C       1398.4 ns   Rust        832.5 ns    -40.5%
+entities: find 12 names            C      54958.0 ns   Rust      14640.2 ns    -73.4%
+entities: write 99                 C     417406.0 ns   Rust     409505.0 ns     -1.9%
+entities: print 99                 C     356153.5 ns   Rust     323017.5 ns     -9.3%
+entities: prvm_fields              C    1559553.0 ns   Rust    1464787.0 ns     -6.1%
+PRVM_Prog_Load, 30000 statements   C    5806450.0 ns   Rust    3655279.0 ns    -37.0%
+the same with 32 bits              C    6806196.0 ns   Rust    4486651.0 ns    -34.1%
+PRVM_GarbageCollection, 50 frames  C      40007.6 ns   Rust      39333.4 ns     -1.7%
+PRVM_GetString, 300                C        645.8 ns   Rust        709.2 ns     +9.8%
+PRVM_SetEngineString, 500 known    C        902.7 ns   Rust        867.6 ns     -3.9%
+PRVM_SetTempString, 100            C        603.8 ns   Rust        634.8 ns     +5.1%
+PRVM_AllocString and FreeString, 50 C       1311.3 ns   Rust       1322.6 ns     +0.9%
+SVVM_ExecuteProgram, numbers       C       2081.9 ns   Rust       3224.9 ns    +54.9%
+SVVM_ExecuteProgram, vectors       C       2626.5 ns   Rust       2960.4 ns    +12.7%
+SVVM_ExecuteProgram, fields of entities C       2607.9 ns   Rust       2734.8 ns     +4.9%
+SVVM_ExecuteProgram, calls         C       6052.9 ns   Rust       4848.4 ns    -19.9%
+SVVM_ExecuteProgram, calls of the engine C       1644.2 ns   Rust       1822.1 ns    +10.8%
+explosion in 20 frames, clipped    C     160073.8 ns   Rust     113959.5 ns    -28.8%
+explosion in 20 frames             C       6426.0 ns   Rust       6805.6 ns     +5.9%
+R_Modules_Start (explosions)       C    1414519.0 ns   Rust    1444491.0 ns     +2.1%
+CL_Beam_AddPolygons                C        289.9 ns   Rust        364.3 ns    +25.7%
+CL_Beam_AddPolygons (texture)      C      73241.1 ns   Rust      74364.8 ns     +1.5%
+R_Modules_DeviceLost               C         26.6 ns   Rust         29.8 ns    +11.7%
+R_Modules_Shutdown and Start       C       1881.2 ns   Rust       1814.5 ns     -3.5%
+4 sprites                          C       1234.4 ns   Rust        632.4 ns    -48.8%
+4 labels in view                   C       1448.4 ns   Rust        833.1 ns    -42.5%
+4 labels out of view               C       1836.4 ns   Rust       1226.9 ns    -33.2%
+4 overhead sprites                 C       1393.1 ns   Rust        854.6 ns    -38.7%
+R_Sky (nothing)                    C        287.9 ns   Rust        279.4 ns     -3.0%
+R_Sky (clouds)                     C       2679.3 ns   Rust       2716.8 ns     +1.4%
+R_SetSkyBox                        C      17362.2 ns   Rust      16162.2 ns     -6.9%
+R_Sky (box)                        C       6791.0 ns   Rust       6771.8 ns     -0.3%
+R_TimeReport_EndFrame (hidden)     C         61.4 ns   Rust         44.2 ns    -28.0%
+R_TimeReport_EndFrame (text)       C      19154.6 ns   Rust      19716.8 ns     +2.9%
+R_TimeReport_EndFrame (graph)      C     204330.0 ns   Rust     181388.5 ns    -11.2%
+S_LoadSound, 100 loaded            C        183.1 ns   Rust        145.6 ns    -20.5%
+S_LoadSound, missing               C        471.0 ns   Rust        388.7 ns    -17.5%
+Snd_CreateRingBuffer               C         21.4 ns   Rust         20.5 ns     -4.1%
+S_MixToBuffer, mono                C      47337.1 ns   Rust      57659.9 ns    +21.8%
+S_MixToBuffer, stereo              C      56631.4 ns   Rust      63394.6 ns    +11.9%
+S_MixToBuffer, mono, 8 speakers    C      58808.0 ns   Rust      64785.4 ns    +10.2%
+S_MixToBuffer, stereo, 8 speakers  C     117392.9 ns   Rust     100900.1 ns    -14.0%
+S_MixToBuffer, no sounds, 16 bits  C       1578.6 ns   Rust       2237.3 ns    +41.7%
+S_MixToBuffer, no sounds, 32 bits  C        372.1 ns   Rust        392.1 ns     +5.4%
+S_MixToBuffer, no sounds, 8 speakers C       4815.6 ns   Rust       7239.8 ns    +50.3%
+S_MixToBuffer, no sounds, effects  C       7035.4 ns   Rust       8149.1 ns    +15.8%
+OGG_LoadVorbisFile, 100 samples    C       5874.1 ns   Rust       5771.4 ns     -1.7%
+OGG_LoadVorbisFile, 2 s, stereo    C     180200.8 ns   Rust     179759.8 ns     -0.2%
+getsamplesfloat, Ogg, 1000         C        220.2 ns   Rust        263.7 ns    +19.7%
+getsamplesfloat, Ogg, 2 s          C     184867.2 ns   Rust     185162.8 ns     +0.2%
+1024 frames for the device         C         39.7 ns   Rust         52.0 ns    +30.9%
+1024 frames, around the end        C         44.6 ns   Rust         44.1 ns     -1.1%
+S_LoadWavFile, 8 bits, 1 s         C       1435.4 ns   Rust       1352.6 ns     -5.8%
+getsamplesfloat, 8 bits, 1000      C        131.3 ns   Rust        146.2 ns    +11.4%
+S_LoadWavFile, 16 bits, 1 s        C       4233.1 ns   Rust       4219.6 ns     -0.3%
+getsamplesfloat, 16 bits, 1000     C        190.8 ns   Rust        185.0 ns     -3.0%
+XMP_LoadModFile, 100 KB            C     139128.0 ns   Rust     139195.2 ns     +0.0%
+getsamplesfloat, module, 2 s       C     541817.0 ns   Rust     540647.0 ns     -0.2%
+SV_WriteDemoMessage                C         58.2 ns   Rust         27.0 ns    -53.6%
+a demo with a name                 C        663.0 ns   Rust        528.9 ns    -20.2%
+EntityState_WriteUpdate            C       3845.8 ns   Rust       2073.8 ns    -46.1%
+EntityFrame_WriteFrame             C       1306.0 ns   Rust       1870.9 ns    +43.3%
+SV_WriteEntitiesToClient 60 entities C       4848.6 ns   Rust       3220.7 ns    -33.6%
+SV_WriteEntitiesToClient no entities C        919.7 ns   Rust       1047.2 ns    +13.9%
+EntityFrame4_WriteFrame and ack    C      10278.7 ns   Rust      11850.7 ns    +15.3%
+EntityFrame5_WriteFrame and ack, all C      11506.5 ns   Rust       8433.5 ns    -26.7%
+EntityFrame5_WriteFrame and ack, 1400 bytes C      11261.7 ns   Rust       8027.3 ns    -28.7%
+EntityFrame5_WriteFrame and loss   C      14068.0 ns   Rust       8720.9 ns    -38.0%
+EntityFrameCSQC_WriteFrame         C       2864.8 ns   Rust       3098.6 ns     +8.2%
+EntityFrameCSQC_LostFrame, 50 back C       3423.1 ns   Rust       2544.0 ns    -25.7%
+EntityFrameQuake_WriteFrame QUAKE  C       3195.7 ns   Rust       1907.1 ns    -40.3%
+EntityFrameQuake_WriteFrame QUAKEDP C       3073.8 ns   Rust       1918.1 ns    -37.6%
+SV_CheckBottom                     C         58.6 ns   Rust         59.4 ns     +1.3%
+SV_movestep                        C        148.9 ns   Rust        164.2 ns    +10.2%
+VM_SV_MoveToGoal                   C       2180.7 ns   Rust       2225.1 ns     +2.0%
+SV_Savegame_f                      C    1087588.0 ns   Rust    1109078.0 ns     +2.0%
+SV_Loadgame_f                      C     945819.0 ns   Rust     967924.0 ns     +2.3%
+SVBSP 200 occluders                C     100295.0 ns   Rust     117624.6 ns    +17.3%
+SVBSP 200 queries                  C      38781.7 ns   Rust      47920.4 ns    +23.6%
+2000 tasks without threads         C      50894.7 ns   Rust      30455.4 ns    -40.2%
+AtomicLock and AtomicUnlock, 100   C        940.5 ns   Rust        952.0 ns     +1.2%
+AtomicAdd, 100                     C        820.1 ns   Rust        794.5 ns     -3.1%
+WaitBarrier, one thread            C        388.4 ns   Rust        373.8 ns     -3.8%
+u8_getchar, ASCII, 244 bytes       C        883.5 ns   Rust        287.7 ns    -67.4%
+u8_strlen, ASCII                   C        107.8 ns   Rust        103.3 ns     -4.2%
+u8_COM_StringLengthNoColors, ASCII C        172.3 ns   Rust        164.2 ns     -4.7%
+u8_strpad_colorcodes, ASCII        C        620.3 ns   Rust        317.9 ns    -48.8%
+u8_getchar, mixed, 280 bytes       C       1090.3 ns   Rust        346.0 ns    -68.3%
+u8_strlen, mixed                   C        321.9 ns   Rust        287.2 ns    -10.8%
+u8_COM_StringLengthNoColors, mixed C        343.1 ns   Rust        332.0 ns     -3.2%
+u8_strpad_colorcodes, mixed        C       1058.1 ns   Rust        514.8 ns    -51.4%
+u8_tolower, 31 characters          C         87.7 ns   Rust        141.5 ns    +61.4%
+W_GetLumpName last of 200          C        646.6 ns   Rust        154.5 ns    -76.1%
+W_LoadTextureWadFile 200           C       1797.4 ns   Rust       1683.5 ns     -6.3%
+W_GetTextureBGRA 64x64             C       5141.6 ns   Rust       1611.1 ns    -68.7%
+World_LinkEdict, 511               C      21168.8 ns   Rust      14841.7 ns    -29.9%
+World_EntitiesInBox, small, 64     C       2515.3 ns   Rust       2584.3 ns     +2.7%
+World_EntitiesInBox, large, 64     C      89479.2 ns   Rust      97323.9 ns     +8.8%
+Mem_Alloc and Mem_Free 8           C         30.6 ns   Rust         35.9 ns    +17.3%
+Mem_Alloc and Mem_Free 64          C         29.1 ns   Rust         32.5 ns    +11.7%
+Mem_Alloc and Mem_Free 4096        C         97.0 ns   Rust        112.7 ns    +16.2%
+Mem_Alloc and Mem_Free 1048576     C      22175.1 ns   Rust      22632.2 ns     +2.1%
+Mem_Realloc 1000 to 2000           C         96.0 ns   Rust        104.5 ns     +8.8%
+Mem_FreePool 20000 blocks          C    1125892.0 ns   Rust    1263095.0 ns    +12.2%
+Mem_ExpandableArray record of 1000 C         67.4 ns   Rust         54.3 ns    -19.4%
+Mem_ExpandableArray all by number  C       4582.4 ns   Rust       3037.6 ns    -33.7%
