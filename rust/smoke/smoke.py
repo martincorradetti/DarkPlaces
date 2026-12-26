@@ -50,6 +50,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 PASSWORD = b"smoke-password"
@@ -1635,6 +1636,27 @@ defer 18 "stopdemo; startdemos; quit"
 """
 
 
+def pack_files(game):
+    """Moves some of the files into archives: compressed and stored ones into a PK3 file, others into a PAK file."""
+    packed = [*sorted((game / "progs").glob("*.sp*")), *sorted((game / "sound" / "smoke").iterdir()),
+              game / "maps" / "flooded.bsp", game / "progs" / "worm.iqm", game / "video" / "smoke.dpv"]
+    with zipfile.ZipFile(game / "files.pk3", "w") as archive:
+        for number, file in enumerate(packed):
+            info = zipfile.ZipInfo(file.relative_to(game).as_posix())
+            info.compress_type = zipfile.ZIP_STORED if number % 3 == 2 else zipfile.ZIP_DEFLATED
+            info.extra = b"xx" + struct.pack("<H", number) + bytes(number)
+            archive.writestr(info, file.read_bytes())
+    data, names = b"", b""
+    stored = [game / "gfx.wad", game / "maps" / "squares.bsp", game / "maps" / "smoke.rtlights"]
+    for file in stored:
+        contents = file.read_bytes()
+        names += struct.pack("<56s2i", file.relative_to(game).as_posix().encode(), 12 + len(data), len(contents))
+        data += contents
+    (game / "pak0.pak").write_bytes(b"PACK" + struct.pack("<2i", 12 + len(data), len(names)) + data + names)
+    for file in packed + stored:
+        file.unlink()
+
+
 def write_data(root):
     """The files the engine reads: a map, a server program and an empty config."""
     fteqcc = shutil.which("fteqcc") or shutil.which("fteqcc64")
@@ -1685,6 +1707,7 @@ def write_data(root):
         done = subprocess.run([fteqcc, "-srcfile", f"{program}.src"], cwd=root, capture_output=True, text=True)
         if done.returncode or not (game / f"{program}.dat").exists():
             raise SystemExit("fteqcc failed:\n" + done.stdout + done.stderr)
+    pack_files(game)
 
 
 def main():

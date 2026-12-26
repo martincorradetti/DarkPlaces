@@ -18,6 +18,8 @@ dp-math = { path = "../crates/dp-math" }
 dp-model = { path = "../crates/dp-model" }
 dp-net = { path = "../crates/dp-net" }
 dp-render = { path = "../crates/dp-render" }
+# Compiled for the target, so that the tests need no library on Windows.
+libz-sys = { version = "1", default-features = false, features = ["static"] }
 
 [features]
 # The memory system as in builds with DP_ALLOC_DIAG=1. Only for the tests that start with `zone`.

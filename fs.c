@@ -290,6 +290,7 @@ typedef struct
 #endif
 
 
+#ifndef DP_RUST_FS_FILES
 /// inside a package (PAK or PK3)
 #define QFILE_FLAG_PACKED (1 << 0)
 /// file is compressed using the deflate algorithm (PK3 only)
@@ -328,6 +329,13 @@ struct qfile_s
 
 	const char *filename; ///< Kept around for QFILE_FLAG_REMOVE, unused otherwise
 };
+#else // DP_RUST_FS_FILES
+// The start of the one in Rust, for FS_VPrintf
+struct qfile_s
+{
+	filedesc_t handle;
+};
+#endif // DP_RUST_FS_FILES
 
 
 // ------ PK3 files on disk ------ //
@@ -898,6 +906,7 @@ static pack_t *FS_LoadPackPK3 (const char *packfile)
 }
 
 
+#ifndef DP_RUST_FS_FILES
 /*
 ====================
 PK3_GetTrueFileOffset
@@ -933,7 +942,71 @@ static qbool PK3_GetTrueFileOffset (packfile_t *pfile, pack_t *pack)
 	pfile->flags |= PACKFILE_FLAG_TRUEOFFS;
 	return true;
 }
+#else // DP_RUST_FS_FILES
+#if USE_RWOPS
+#error The part in Rust only knows files of the C library
+#endif
+// These are for the part in Rust
+qfile_t *FS_OpenPackedFile (pack_t *pack, int pack_ind);
+filedesc_t FS_DuplicateHandle (const char *path, filedesc_t handle);
+qbool FS_ZlibLoaded (void);
+int FS_InflateInit (z_stream *strm);
+int FS_InflateMore (z_stream *strm, int flush);
+int FS_InflateReset (z_stream *strm);
+int FS_InflateEnd (z_stream *strm);
+int FS_DeflateInit (z_stream *strm, int level);
+int FS_DeflateMore (z_stream *strm, int flush);
+int FS_DeflateEnd (z_stream *strm);
 
+filedesc_t FS_DuplicateHandle (const char *path, filedesc_t handle)
+{
+	return FILEDESC_DUP (path, handle);
+}
+
+qbool FS_ZlibLoaded (void)
+{
+#ifdef LINK_TO_ZLIB
+	return true;
+#else
+	return zlib_dll != NULL;
+#endif
+}
+
+int FS_InflateInit (z_stream *strm)
+{
+	return qz_inflateInit2 (strm, -MAX_WBITS);
+}
+
+int FS_InflateMore (z_stream *strm, int flush)
+{
+	return qz_inflate (strm, flush);
+}
+
+int FS_InflateReset (z_stream *strm)
+{
+	return qz_inflateReset (strm);
+}
+
+int FS_InflateEnd (z_stream *strm)
+{
+	return qz_inflateEnd (strm);
+}
+
+int FS_DeflateInit (z_stream *strm, int level)
+{
+	return qz_deflateInit2 (strm, level, Z_DEFLATED, -MAX_WBITS, Z_MEMLEVEL_DEFAULT, Z_BINARY);
+}
+
+int FS_DeflateMore (z_stream *strm, int flush)
+{
+	return qz_deflate (strm, flush);
+}
+
+int FS_DeflateEnd (z_stream *strm)
+{
+	return qz_deflateEnd (strm);
+}
+#endif // DP_RUST_FS_FILES
 
 /*
 =============================================================================
@@ -2475,6 +2548,7 @@ int FS_SysOpenFD(const char *filepath, const char *mode, qbool nonblocking)
 #endif
 }
 
+#ifndef DP_RUST_FS_FILES
 /*
 ====================
 FS_SysOpen
@@ -2606,6 +2680,7 @@ static qfile_t *FS_OpenPackedFile (pack_t* pack, int pack_ind)
 
 	return file;
 }
+#endif // DP_RUST_FS_FILES
 
 /*
 ====================
@@ -2943,6 +3018,7 @@ qfile_t* FS_OpenVirtualFile (const char* filepath, qbool quiet)
 }
 
 
+#ifndef DP_RUST_FS_FILES
 /*
 ====================
 FS_FileFromData
@@ -3264,6 +3340,7 @@ int FS_Print (qfile_t* file, const char *msg)
 {
 	return (int)FS_Write (file, msg, strlen (msg));
 }
+#endif // DP_RUST_FS_FILES
 
 /*
 ====================
@@ -3315,6 +3392,7 @@ int FS_VPrintf (qfile_t* file, const char* format, va_list ap)
 }
 
 
+#ifndef DP_RUST_FS_FILES
 /*
 ====================
 FS_Getc
@@ -3595,7 +3673,7 @@ qbool FS_WriteFile (const char *filename, const void *data, fs_offset_t len)
 {
 	return FS_WriteFileInBlocks(filename, &data, &len, 1);
 }
-
+#endif // DP_RUST_FS_FILES
 
 /*
 =============================================================================
@@ -4177,6 +4255,7 @@ int FS_CRCFile(const char *filename, size_t *filesizepointer)
 	return crc;
 }
 
+#ifndef DP_RUST_FS_FILES
 unsigned char *FS_Deflate(const unsigned char *data, size_t size, size_t *deflated_size, int level, mempool_t *mempool)
 {
 	z_stream strm;
@@ -4365,3 +4444,4 @@ unsigned char *FS_Inflate(const unsigned char *data, size_t size, size_t *inflat
 
 	return out;
 }
+#endif // DP_RUST_FS_FILES

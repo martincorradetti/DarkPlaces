@@ -961,6 +961,97 @@ pub mod hmac {
     }
 }
 
+/// The part of `fs.c` about open files, with real files.
+pub mod fs_files {
+    use super::*;
+    use dp_ffi::fs_files::{Archive, File};
+    // The tests link zlib with this.
+    use libz_sys as _;
+
+    /// `qfile_t` of the C version.
+    pub enum CFile {}
+
+    #[allow(missing_docs, improper_ctypes)]
+    unsafe extern "C" {
+        pub fn c_FS_Close(file: *mut CFile) -> c_int;
+        pub fn c_FS_Deflate(
+            data: *const u8,
+            size: usize,
+            deflated_size: *mut usize,
+            level: c_int,
+            pool: *mut c_void,
+        ) -> *mut u8;
+        pub fn c_FS_FileFromData(data: *const u8, size: usize, quiet: bool) -> *mut CFile;
+        pub fn c_FS_FileSize(file: *mut CFile) -> i64;
+        pub fn c_FS_Getc(file: *mut CFile) -> c_int;
+        pub fn c_FS_Inflate(
+            data: *const u8,
+            size: usize,
+            inflated_size: *mut usize,
+            pool: *mut c_void,
+        ) -> *mut u8;
+        pub fn c_FS_LoadFile(
+            path: *const c_char,
+            pool: *mut c_void,
+            quiet: bool,
+            size: *mut i64,
+        ) -> *mut u8;
+        pub fn c_FS_OpenPackedFile(archive: *mut Archive, place: c_int) -> *mut CFile;
+        pub fn c_FS_Print(file: *mut CFile, text: *const c_char) -> c_int;
+        pub fn c_FS_Purge(file: *mut CFile);
+        pub fn c_FS_Read(file: *mut CFile, buffer: *mut c_void, size: usize) -> i64;
+        pub fn c_FS_RemoveOnClose(file: *mut CFile);
+        pub fn c_FS_Seek(file: *mut CFile, offset: i64, whence: c_int) -> c_int;
+        pub fn c_FS_SysLoadFile(
+            path: *const c_char,
+            pool: *mut c_void,
+            quiet: bool,
+            size: *mut i64,
+        ) -> *mut u8;
+        pub fn c_FS_SysOpen(
+            path: *const c_char,
+            mode: *const c_char,
+            nonblocking: bool,
+        ) -> *mut CFile;
+        pub fn c_FS_Tell(file: *mut CFile) -> i64;
+        pub fn c_FS_UnGetc(file: *mut CFile, byte: u8) -> c_int;
+        pub fn c_FS_Write(file: *mut CFile, data: *const c_void, size: usize) -> i64;
+        pub fn c_FS_WriteFile(path: *const c_char, data: *const c_void, size: i64) -> bool;
+        pub fn c_FS_WriteFileInBlocks(
+            path: *const c_char,
+            data: *const *const c_void,
+            sizes: *const i64,
+            count: usize,
+        ) -> bool;
+        /// A memory pool that is cleared.
+        pub static fs_mempool: *mut c_void;
+        /// Whether zlib is there and loaded files are printed, the files that the game finds and
+        /// writes, or nothing, and the function that opens them for Rust. Call it before all others.
+        pub fn oracle_prepare_files(
+            zlib: bool,
+            messages: c_int,
+            found: *const c_char,
+            written: *const c_char,
+            open: unsafe extern "C" fn(*const c_char, *const c_char, bool) -> *mut File,
+        );
+        /// For [`dp_ffi::fs_files::LAYOUT`].
+        pub fn oracle_file_layout(layout: *mut usize);
+        /// How many streams of zlib the Rust version has started and not ended. Needs the lock of the
+        /// tests.
+        pub fn oracle_zlib_streams() -> c_int;
+        /// Opens an archive with one file.
+        pub fn oracle_open_archive(
+            path: *const c_char,
+            name: *const c_char,
+            offset: i64,
+            packed_size: i64,
+            size: i64,
+            flags: c_int,
+        ) -> *mut Archive;
+        pub fn oracle_close_archive(archive: *mut Archive);
+    }
+}
+
 /// `image.c`, and files for it.
 pub mod image {
     use super::*;

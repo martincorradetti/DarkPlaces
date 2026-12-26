@@ -3,9 +3,11 @@
 //! C code can read all of it, and a pool can free everything in it at once. Then nothing may use or
 //! drop the owners anymore, which is easy as long as they are in the pool themselves.
 
+#![allow(dead_code, reason = "which ones are used depends on the features")]
+
 use core::ffi::{CStr, c_char, c_int, c_void};
 use core::marker::PhantomData;
-use core::mem::offset_of;
+use core::mem::{ManuallyDrop, offset_of};
 use core::ops::{Deref, DerefMut};
 use core::panic::Location;
 use core::ptr::{self, NonNull};
@@ -98,6 +100,106 @@ impl Drop for PoolText {
     fn drop(&mut self) {
         // SAFETY: nothing else frees it, and it isn't used again.
         unsafe { free(self.0) };
+    }
+}
+
+/// A value.
+#[repr(transparent)]
+#[derive(Debug)]
+pub struct PoolBox<T>(NonNull<T>, PhantomData<T>);
+
+impl<T> PoolBox<T> {
+    /// Moves a value to memory of its own.
+    #[track_caller]
+    pub fn new(pool: Pool, value: T) -> Self {
+        let place = pool.allocate::<T>(1);
+        // SAFETY: the memory is large enough, and new.
+        unsafe { place.write(value) };
+        Self(place, PhantomData)
+    }
+
+    /// Gives it to C code, which gives it back with [`from_raw`](Self::from_raw).
+    pub fn into_raw(self) -> NonNull<T> {
+        ManuallyDrop::new(self).0
+    }
+
+    /// Takes it back.
+    ///
+    /// # Safety
+    ///
+    /// `value` must come from [`into_raw`](Self::into_raw), and only the result may use it.
+    pub unsafe fn from_raw(value: NonNull<T>) -> Self {
+        Self(value, PhantomData)
+    }
+}
+
+impl<T> Deref for PoolBox<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        // SAFETY: it belongs to this.
+        unsafe { self.0.as_ref() }
+    }
+}
+
+impl<T> DerefMut for PoolBox<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        // SAFETY: as in `deref`.
+        unsafe { self.0.as_mut() }
+    }
+}
+
+impl<T> Drop for PoolBox<T> {
+    fn drop(&mut self) {
+        // SAFETY: neither the value nor the memory is used again.
+        unsafe {
+            self.0.drop_in_place();
+            free(self.0);
+        }
+    }
+}
+
+/// Bytes, which C code can free after it got them.
+#[derive(Debug)]
+pub struct PoolBytes {
+    data: NonNull<u8>,
+    count: usize,
+}
+
+impl PoolBytes {
+    /// So many zeros.
+    #[track_caller]
+    pub fn new(pool: Pool, count: usize) -> Self {
+        let data = pool.allocate(count);
+        Self { data, count }
+    }
+
+    /// Gives them to C code.
+    pub fn into_raw(self) -> *mut u8 {
+        ManuallyDrop::new(self).data.as_ptr()
+    }
+}
+
+impl Deref for PoolBytes {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        // SAFETY: there are this many, and they belong to this.
+        unsafe { raw::slice(self.data.as_ptr(), self.count) }
+    }
+}
+
+impl DerefMut for PoolBytes {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        // SAFETY: as in `deref`.
+        unsafe { raw::slice_mut(self.data.as_ptr(), self.count) }
+    }
+}
+
+impl Drop for PoolBytes {
+    fn drop(&mut self) {
+        // SAFETY: nothing else frees them, and they aren't used again.
+        unsafe { free(self.data) };
     }
 }
 

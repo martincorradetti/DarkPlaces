@@ -145,6 +145,8 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [206](#206) | `Image_Resample32Lerp` | `image.c` | The last rows of images that get much higher are missing | Reproduced in a test | Same as C |
 | [207](#207) | `fixtransparentpixels` | `image.c` | The memory for repaired edges is never freed | Reproduced in a test | It is freed |
 | [208](#208) | `fixtrans` | `image.c` | Stops at the first image that can't be loaded | Reproduced in a test | Same as C, but the results are freed |
+| [215](#215) | `FS_UnGetc` | `fs.c` | The next bytes replace the one that was put back | Reproduced in a test | Same as C |
+| [216](#216) | `FS_Close` | `fs.c` | Memory is lost if closing fails | By reading | It is freed |
 
 ## 1
 
@@ -1367,6 +1369,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `fixtrans textures/*` with a file that isn't an image.
 - **Solution:** go on with the next one.
 - **In Rust:** it stops as well, but the results are freed.
+
+## 215
+
+**The next bytes replace the one that was put back**
+
+- **Location:** `fs.c`, `FS_Read`. After it has stored the byte from `FS_UnGetc`, it copies what is in the buffer, or the data in memory, to the start of the result again instead of behind the byte. For data in memory, the byte is also missing in the number it returns.
+- **Reproduce:** read a byte of a file, put it back with `FS_UnGetc`, and read four bytes with one call. The engine itself only reads single bytes after `FS_UnGetc`, which works.
+- **Solution:** copy to `buffer + done`, and add `done` to the number.
+- **In Rust:** the same as in C.
+
+## 216
+
+**Memory is lost if closing a file fails**
+
+- **Location:** `fs.c`, `FS_Close`. It returns before it frees the name, the state of zlib and the file itself.
+- **Reproduce:** hardly possible, because closing only fails for a few file systems, for example when a network drive is full.
+- **Solution:** free them first.
+- **In Rust:** they are freed. The file isn't deleted then, as in C.
 
 ## Not a bug in the engine
 

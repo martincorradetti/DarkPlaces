@@ -74,6 +74,7 @@ pub mod drawn;
     feature = "cl_demo",
     feature = "csprogs",
     feature = "dpvsimpledecode",
+    feature = "fs_files",
     feature = "image",
     feature = "palette",
     feature = "prvm_cmds_buffers",
@@ -86,6 +87,8 @@ mod file;
 pub mod filematch;
 #[cfg(feature = "fractalnoise")]
 pub mod fractalnoise;
+#[cfg(feature = "fs_files")]
+pub mod fs_files;
 #[cfg(feature = "gl_rmain_framedata")]
 pub mod gl_rmain_framedata;
 #[cfg(feature = "hmac")]
@@ -167,6 +170,7 @@ pub mod phys;
 #[cfg(feature = "polygon")]
 pub mod polygon;
 #[cfg(any(
+    feature = "fs_files",
     feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
     feature = "sv_save"

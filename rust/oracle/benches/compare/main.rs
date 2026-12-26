@@ -31,6 +31,7 @@ mod cvar;
 mod dpvsimpledecode;
 mod filematch;
 mod fractalnoise;
+mod fs_files;
 mod gl_rmain_framedata;
 mod hmac;
 mod image;
@@ -145,6 +146,7 @@ fn main() {
     dpvsimpledecode::run(&bench);
     filematch::run(&bench);
     fractalnoise::run(&bench);
+    fs_files::run(&bench);
     gl_rmain_framedata::run(&bench);
     hmac::run(&bench);
     image::run(&bench);

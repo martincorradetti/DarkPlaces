@@ -980,6 +980,32 @@ const FILES: &[(&str, &[&str])] = &[
 /// `#ifndef` with its name and the `#endif` or `#else` for it.
 const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     (
+        "fs.c",
+        "fs_files",
+        &[
+            "FS_Close",
+            "FS_Deflate",
+            "FS_FileFromData",
+            "FS_FileSize",
+            "FS_Getc",
+            "FS_Inflate",
+            "FS_LoadFile",
+            "FS_OpenPackedFile",
+            "FS_Print",
+            "FS_Purge",
+            "FS_Read",
+            "FS_RemoveOnClose",
+            "FS_Seek",
+            "FS_SysLoadFile",
+            "FS_SysOpen",
+            "FS_Tell",
+            "FS_UnGetc",
+            "FS_Write",
+            "FS_WriteFile",
+            "FS_WriteFileInBlocks",
+        ],
+    ),
+    (
         "gl_rmain.c",
         "gl_rmain_framedata",
         &[
@@ -1071,6 +1097,15 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
 /// way, and have the same programs and settings. Of some functions, `engine.c` has its own versions
 /// for the tests of other files; in the oracle, the Rust versions of these aren't exported.
 const USED_BY_ALL: [&str; 3] = ["image.c", "prvm_edict.c", "zone.c"];
+/// The same for a part of a file. The other files, also those in Rust, use the files that `engine.c`
+/// makes up.
+const FILES_PART: &str = "fs_files";
+/// What it needs from the rest of `fs.c`.
+const FILE_TYPES: [(&str, &str); 3] = [
+    ("#if USE_RWOPS\n", "#define FILEDESC_WRITE WriteAll\n"),
+    ("// Magic numbers of a ZIP file", "} z_stream;\n#endif\n"),
+    ("// ------ PK3 files on disk", "} pack_t;\n"),
+];
 /// `sv_save.c` compares the program with those in the list that all files use.
 const SAVE: &str = "#undef SV_Savegame_to\n#define SV_Savegame_to oracle_save_program\n";
 
@@ -1191,7 +1226,8 @@ fn visible(code: &str, symbols: &[&str]) -> String {
     let mut code = code.to_owned();
     for symbol in symbols {
         let named = format!(" {symbol}(");
-        let named = [named.clone(), named.replacen(' ', " *", 1)];
+        let pointer = named.replacen(' ', " *", 1);
+        let named = [named, pointer.replace('(', " ("), pointer];
         let lines = code
             .split_inclusive('\n')
             .map(|line| match line.strip_prefix("static ") {
@@ -1331,14 +1367,29 @@ fn main() {
         // These are lists in the middle of something else.
         let is_list = |line: &str| line.contains("offsets") || line.contains("shader_glsl");
         let is_header = |line: &&str| line.starts_with("#include") && !is_list(line);
-        for line in text.lines().filter(is_header) {
-            code += &[line, "\n"].concat();
+        if *part == FILES_PART {
+            // Many of them are only for one operating system.
+            let (headers, _) = text.split_once(FILE_TYPES[0].0).expect("the first type");
+            code += headers;
+        } else {
+            for line in text.lines().filter(is_header) {
+                code += &[line, "\n"].concat();
+            }
         }
         // Tests of other files have their own versions of some of these functions. They, and
         // the C files that call them, get other names.
         for symbol in *symbols {
-            build.define(symbol, format!("oracle_{symbol}").as_str());
+            if *part != FILES_PART {
+                build.define(symbol, format!("oracle_{symbol}").as_str());
+            }
             code += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");
+        }
+        if *part == FILES_PART {
+            for (start, end) in FILE_TYPES {
+                let (_, rest) = text.split_once(start).expect("the start of a type");
+                let (types, _) = rest.split_once(end).expect("the end of a type");
+                code += &[start, types, end].concat();
+            }
         }
         code += &format!("#include \"{part}.h\"\n");
         println!("cargo::rerun-if-changed=src/{part}.h");

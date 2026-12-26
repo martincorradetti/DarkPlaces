@@ -20,6 +20,7 @@ version = "0.1.0"
 dependencies = [
  "dp-audio",
  "dp-collision",
+ "dp-file",
  "dp-geometry",
  "dp-hash",
  "dp-image",
@@ -33,6 +34,10 @@ dependencies = [
  "dp-tasks",
  "dp-text",
 ]
+
+[[package]]
+name = "dp-file"
+version = "0.1.0"
 
 [[package]]
 name = "dp-geometry"
