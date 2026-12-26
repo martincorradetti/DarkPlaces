@@ -2606,6 +2606,20 @@ static void Mod_Q1BSP_GenerateWarpMesh(msurface_t *surface)
 #endif
 
 extern cvar_t gl_max_lightmapsize;
+// far more than any real map has, and small enough that sizes and offsets of the mesh fit in an int
+#define MAX_SURFACEVERTICES (1 << 25)
+
+// adds up the vertices and triangles of all surfaces, to allocate the mesh
+static void Mod_BSP_CountSurfaceEdges(int numedges, int *totalverts, int *totaltris)
+{
+	if (numedges < 0 || numedges > loadmodel->brushq1.numsurfedges)
+		Host_Error("Mod_BSP_CountSurfaceEdges: invalid number of edges %i in %s (model edges %i)", numedges, loadmodel->name, loadmodel->brushq1.numsurfedges);
+	if (numedges > MAX_SURFACEVERTICES - *totalverts)
+		Host_Error("Mod_BSP_CountSurfaceEdges: too many surface vertices in %s", loadmodel->name);
+	*totalverts += numedges;
+	*totaltris += max(numedges - 2, 0);
+}
+
 static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 {
 	msurface_t *surface;
@@ -2633,10 +2647,12 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 		if (loadmodel->brush.isbsp2)
 			numedges = BuffLittleLong(sb->data + structsize * surfacenum + 12);
 		else
-			numedges = BuffLittleShort(sb->data + structsize * surfacenum + 8);
-		totalverts += numedges;
-		totaltris += numedges - 2;
+			numedges = (unsigned short)BuffLittleShort(sb->data + structsize * surfacenum + 8);
+		Mod_BSP_CountSurfaceEdges(numedges, &totalverts, &totaltris);
 	}
+
+	if (count && !totalverts)
+		Host_Error("Mod_BSP_LoadFaces: no surface of %s has any edges", loadmodel->name);
 
 	Mod_AllocSurfMesh(loadmodel->mempool, totalverts, totaltris, true, false);
 
@@ -2685,9 +2701,9 @@ static void Mod_Q1BSP_LoadFaces(sizebuf_t *sb)
 		surface->num_firstvertex = totalverts;
 		surface->num_vertices = numedges;
 		surface->num_firsttriangle = totaltris;
-		surface->num_triangles = numedges - 2;
-		totalverts += numedges;
-		totaltris += numedges - 2;
+		surface->num_triangles = max(numedges - 2, 0);
+		totalverts += surface->num_vertices;
+		totaltris += surface->num_triangles;
 
 		// convert edges back to a normal polygon
 		for (i = 0;i < surface->num_vertices;i++)
@@ -8135,10 +8151,12 @@ static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 	totaltris = 0;
 	for (surfacenum = 0;surfacenum < count;surfacenum++)
 	{
-		numedges = BuffLittleShort(sb->data + structsize * surfacenum + 8);
-		totalverts += numedges;
-		totaltris += numedges - 2;
+		numedges = (unsigned short)BuffLittleShort(sb->data + structsize * surfacenum + 8);
+		Mod_BSP_CountSurfaceEdges(numedges, &totalverts, &totaltris);
 	}
+
+	if (count && !totalverts)
+		Host_Error("Mod_BSP_LoadFaces: no surface of %s has any edges", loadmodel->name);
 
 	Mod_AllocSurfMesh(loadmodel->mempool, totalverts, totaltris, true, false);
 
@@ -8187,9 +8205,9 @@ static void Mod_VBSP_LoadFaces(sizebuf_t *sb)
 		surface->num_firstvertex = totalverts;
 		surface->num_vertices = numedges;
 		surface->num_firsttriangle = totaltris;
-		surface->num_triangles = numedges - 2;
-		totalverts += numedges;
-		totaltris += numedges - 2;
+		surface->num_triangles = max(numedges - 2, 0);
+		totalverts += surface->num_vertices;
+		totaltris += surface->num_triangles;
 
 		// convert edges back to a normal polygon
 		for (i = 0;i < surface->num_vertices;i++)
