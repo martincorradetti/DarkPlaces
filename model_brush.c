@@ -18,6 +18,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 */
 
+#include <limits.h>
 #include "quakedef.h"
 #include "image.h"
 #include "r_shadow.h"
@@ -1560,6 +1561,23 @@ void Mod_BSP_LightPoint(model_t *model, const vec3_t p, vec3_t ambientcolor, vec
 void Mod_Q1BSP_RoundUpToHullSize(model_t *cmodel, const vec3_t inmins, const vec3_t inmaxs, vec3_t outmins, vec3_t outmaxs);
 #endif // DP_RUST_MODEL_BRUSH_HULLS
 
+// allocates the visibility data of a map: one bit per pair of clusters
+static void Mod_BSP_AllocVis(int numclusters)
+{
+	size_t clusterbytes, size;
+
+	if (numclusters < 0)
+		Host_Error("Mod_BSP_AllocVis: invalid number of clusters %i in %s", numclusters, loadmodel->name);
+	clusterbytes = ((size_t)numclusters + 7) >> 3;
+	size = numclusters * clusterbytes;
+	// the offsets into this data are ints
+	if (size > INT_MAX)
+		Host_Error("Mod_BSP_AllocVis: too many clusters (%i) in %s", numclusters, loadmodel->name);
+	loadmodel->brush.num_pvsclusters = numclusters;
+	loadmodel->brush.num_pvsclusterbytes = (int)clusterbytes;
+	loadmodel->brush.data_pvsclusters = (unsigned char *)Mem_Alloc(loadmodel->mempool, size);
+}
+
 static void Mod_BSP_DecompressVis(const unsigned char *in, const unsigned char *inend, unsigned char *out, unsigned char *outend)
 {
 	int c;
@@ -3062,10 +3080,8 @@ static void Mod_Q1BSP_LoadLeafs(sizebuf_t *sb)
 	loadmodel->brush.data_leafs = out;
 	loadmodel->brush.num_leafs = count;
 	// get visleafs from the submodel data
-	loadmodel->brush.num_pvsclusters = loadmodel->brushq1.submodels[0].visleafs;
-	loadmodel->brush.num_pvsclusterbytes = (loadmodel->brush.num_pvsclusters+7)>>3;
-	loadmodel->brush.data_pvsclusters = (unsigned char *)Mem_Alloc(loadmodel->mempool, loadmodel->brush.num_pvsclusters * loadmodel->brush.num_pvsclusterbytes);
-	memset(loadmodel->brush.data_pvsclusters, 0xFF, loadmodel->brush.num_pvsclusters * loadmodel->brush.num_pvsclusterbytes);
+	Mod_BSP_AllocVis(max(loadmodel->brushq1.submodels[0].visleafs, 0));
+	memset(loadmodel->brush.data_pvsclusters, 0xFF, (size_t)loadmodel->brush.num_pvsclusters * loadmodel->brush.num_pvsclusterbytes);
 
 	// FIXME: this function could really benefit from some error checking
 	for ( i=0 ; i<count ; i++, out++)
@@ -4355,13 +4371,18 @@ static void Mod_Q2BSP_LoadVisibility(sizebuf_t *sb)
 		return;
 
 	count = MSG_ReadLittleLong(sb);
-	loadmodel->brush.num_pvsclusters = count;
-	loadmodel->brush.num_pvsclusterbytes = (count+7)>>3;
-	loadmodel->brush.data_pvsclusters = (unsigned char *)Mem_Alloc(loadmodel->mempool, count*loadmodel->brush.num_pvsclusterbytes);
+	if (count < 0 || count > (sb->cursize - 4) / 8)
+		Host_Error("Mod_Q2BSP_LoadVisibility: invalid number of clusters %i in %s", count, loadmodel->name);
+	Mod_BSP_AllocVis(count);
 	for (i = 0;i < count;i++)
 	{
 		int pvsofs = MSG_ReadLittleLong(sb);
 		/*int phsofs = */MSG_ReadLittleLong(sb);
+		if (pvsofs < 0 || pvsofs > sb->cursize)
+		{
+			Con_Print("Mod_Q2BSP_LoadVisibility: invalid visofs\n");
+			continue;
+		}
 		// decompress the vis data for this cluster
 		// (note this accesses the underlying data store of sb, which is kind of evil)
 		Mod_BSP_DecompressVis(sb->data + pvsofs, sb->data + sb->cursize, loadmodel->brush.data_pvsclusters + i * loadmodel->brush.num_pvsclusterbytes, loadmodel->brush.data_pvsclusters + (i+1) * loadmodel->brush.num_pvsclusterbytes);
