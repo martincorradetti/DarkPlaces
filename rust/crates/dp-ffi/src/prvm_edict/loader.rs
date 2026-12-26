@@ -452,7 +452,7 @@ unsafe fn allocate_lists(
         Mem_ExpandableArray_NewArray(
             lists,
             (*program).pool,
-            size_of::<cleanup::TextList>(),
+            size_of::<crate::text_list::TextList>(),
             TEXT_LISTS,
         );
 

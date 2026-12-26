@@ -64,13 +64,6 @@ struct View {
     has_menu: bool,
 }
 
-/// `settingsview_t` there: the settings that the source of a command knows.
-#[repr(C)]
-struct Settings {
-    list: *mut c_void,
-    flags: c_uint,
-}
-
 unsafe extern "C" {
     /// The last word that was read from a text.
     static mut com_token: [c_char; LINE];
@@ -116,11 +109,6 @@ unsafe extern "C" {
 
     // These are in `rust/bridge_common.c`.
     fn Bridge_EntityView() -> View;
-    #[allow(
-        clashing_extern_declarations,
-        reason = "cvar.rs knows what is in the list"
-    )]
-    fn Bridge_CommandSettings(command: *mut c_void) -> Settings;
     fn Bridge_ArgumentCount(command: *mut c_void) -> c_int;
     fn Bridge_Argument(command: *mut c_void, number: c_int) -> *const c_char;
     /// Everything after the name of the command, or null.
@@ -1294,7 +1282,8 @@ unsafe fn show_value(
             engine::Con_Printf(c"%s\n".as_ptr(), value);
             return;
         }
-        let Settings { list, flags } = Bridge_CommandSettings(command.0);
+        let engine::CommandSettings { settings, flags } = engine::Bridge_CommandSettings(command.0);
+        let list = settings.cast::<c_void>();
         let known = Cvar_FindVar(list, setting, flags);
         if known.is_null() || !Cvar_Readonly(known, name.as_ptr()) {
             Cvar_Get(list, setting, value, flags, ptr::null());

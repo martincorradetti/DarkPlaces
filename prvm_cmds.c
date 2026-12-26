@@ -3805,6 +3805,8 @@ void VM_altstr_ins(prvm_prog_t *prog)
 }
 
 
+// replaced by rust/crates/dp-ffi/src/prvm_cmds_buffers.rs
+#ifndef DP_RUST_PRVM_CMDS_BUFFERS
 ////////////////////////////////////////
 // BufString functions
 ////////////////////////////////////////
@@ -4731,6 +4733,7 @@ void VM_buf_cvarlist(prvm_prog_t *prog)
 		++n;
 	}
 }
+#endif // DP_RUST_PRVM_CMDS_BUFFERS
 
 
 

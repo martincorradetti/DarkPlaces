@@ -138,6 +138,10 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [193](#193) | Loading entities | `prvm_edict.c` | A setting stays after an error | By reading | Same as C |
 | [196](#196) | Too little memory on Windows | `zone.c` | Waits for minutes instead of half a second | By reading | Same as C |
 | [197](#197) | `memlist` and `memstats` | `zone.c` | The "actual" size only grows | Reproduced in a test | Corrected |
+| [199](#199) | `buf_copy` | `prvm_cmds.c` | The texts of the first list are lost, and the second stays as it was | Reproduced in a test | Same as C |
+| [200](#200) | `buf_implode` | `prvm_cmds.c` | The separator is also before the first text | Reproduced in a test | Same as C |
+| [201](#201) | `buf_loadfile` | `prvm_cmds.c` | A file stays open, or a list gets a line that isn't in the file | Reproduced in a test | File closed, the line as in C |
+| [202](#202) | `bufstr_find` and `matchpattern` | `prvm_cmds.c` | Patterns that start with `*` miss texts | Reproduced in a test | Same as C |
 
 ## 1
 
@@ -1297,6 +1301,42 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `memlist` or `memstats` during a long game. The "actual" and "total allocated size" grow by 16 bytes with each block that was freed, even if all memory is given back.
 - **Solution:** subtract the alignment, too.
 - **In Rust:** corrected. A byte behind each block, which was unused before, keeps the alignment.
+
+## 199
+
+**`buf_copy` empties the list that it should copy**
+
+- **Location:** `prvm_cmds.c`, `VM_buf_copy`. It looks for the second list with the number of the first one, so it frees the texts of the first list and then copies what is left.
+- **Reproduce:** a program that calls `buf_copy(a, b)`. Afterwards `buf_getsize(a)` is the same, but `bufstr_get(a, 0)` gives no text, and `b` hasn't changed.
+- **Solution:** use the second argument for the second list, and free the text about its origin, or keep it.
+- **In Rust:** the same as in C.
+
+## 200
+
+**`buf_implode` starts with the separator**
+
+- **Location:** `prvm_cmds.c`, `VM_buf_implode`. It only counts the separator from the second text on, but always adds it.
+- **Reproduce:** `buf_implode(list, ", ")` for the texts `a` and `b` gives `, a, b`.
+- **Solution:** only add it if something is there already.
+- **In Rust:** the same as in C.
+
+## 201
+
+**`buf_loadfile` leaves a file open and can add a line**
+
+- **Location:** `prvm_cmds.c`, `VM_buf_loadfile`. It opens the file before it looks for the list, and doesn't close it if there is none. If the file ends with `\r`, it puts back the end of the file as if it was a character, and reads that as another line with the byte 255.
+- **Reproduce:** `buf_loadfile("x.txt", 99)` without such a list, or with a list and a file that ends with `\r`.
+- **Solution:** look for the list first, and only put back what is a character.
+- **In Rust:** the file is closed. The additional line is the same as in C.
+
+## 202
+
+**Patterns that start with `*` miss texts**
+
+- **Location:** `prvm_cmds.c`, `detect_match_rule` and `match_rule`, for `bufstr_find` and `matchpattern`. For a pattern with only one `*` at the start, they look for the first place with the rest of it, and only compare that place with the end of the text. The conditions for patterns that end with `*` are never true, which only makes them slower.
+- **Reproduce:** `matchpattern("a_b_", "*_", 0)` and `matchpattern("a", "*", 0)` give 0.
+- **Solution:** compare the end of the text, and the last character of the pattern in the conditions.
+- **In Rust:** the same as in C.
 
 ## Not a bug in the engine
 

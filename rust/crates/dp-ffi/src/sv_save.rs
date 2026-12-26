@@ -11,10 +11,9 @@ use dp_text::savegame::{self, Entry};
 
 use crate::engine::{self, MAX_INPUTLINE, Setting};
 use crate::file::tempmempool;
-use crate::program::{
-    Entity, ExpandableArray, Field, Global, PRVM_GetString, Program, server_program,
-};
+use crate::program::{Entity, Field, Global, PRVM_GetString, Program, server_program};
 use crate::raw;
+use crate::text_list::{TextList, TextLists};
 
 /// The format of the files, the same as in Quake.
 const VERSION: c_int = 5;
@@ -82,22 +81,6 @@ pub struct SavedServer {
     pub now: f64,
 }
 
-/// `prvm_stringbuffer_t`: a list of texts that belongs to a game.
-#[repr(C)]
-#[derive(Debug)]
-pub struct TextList {
-    /// How many texts there is space for.
-    pub space: c_int,
-    /// Behind the last one.
-    pub count: c_int,
-    /// The texts. Some may be null.
-    pub texts: *mut *const c_char,
-    /// Which function of the game has created it, or null.
-    pub origin: *const c_char,
-    /// Whether it is saved, and whether it is in use.
-    pub flags: u8,
-}
-
 unsafe extern "C" {
     /// The last word that was read from a text.
     static mut com_token: [c_char; MAX_INPUTLINE as usize];
@@ -138,13 +121,6 @@ unsafe extern "C" {
     /// Makes space for more entities.
     fn PRVM_MEM_IncreaseEdicts(program: *mut Program);
 
-    /// Behind the last number of a list.
-    fn Mem_ExpandableArray_IndexRange(array: *const ExpandableArray) -> usize;
-    /// The list with a number, or null.
-    fn Mem_ExpandableArray_RecordAtIndex(
-        array: *const ExpandableArray,
-        index: usize,
-    ) -> *mut c_void;
     fn BufStr_FindCreateReplace(
         program: *mut Program,
         index: c_int,
@@ -196,11 +172,10 @@ macro_rules! copy_string {
 unsafe fn text_lists(program: *mut Program) -> impl Iterator<Item = (c_int, *mut TextList)> {
     // SAFETY: the caller guarantees this.
     unsafe {
-        let array = &raw const (*program).string_buffers;
-        let count = Mem_ExpandableArray_IndexRange(array) as c_int;
-        (0..count).filter_map(move |number| {
-            let list = Mem_ExpandableArray_RecordAtIndex(array, number as usize).cast::<TextList>();
-            (!list.is_null()).then_some((number, list))
+        let mut lists = TextLists::new(program);
+        (0..lists.end()).filter_map(move |number| {
+            let list = ptr::from_mut(lists.get(number)?);
+            Some((number as c_int, list))
         })
     }
 }
@@ -248,18 +223,17 @@ unsafe fn write_text_lists(file: *mut c_void, program: *mut Program) {
                 number,
                 flags as c_int & FLAGS_OF_GAMES,
             );
-            for place in 0..(*list).count {
-                let text = *(*list).texts.add(place as usize);
-                if text.is_null() {
+            for (place, text) in (*list).texts.iter().enumerate() {
+                let Some(text) = text else {
                     continue;
-                }
-                let length = savegame::escape(raw::text(text), &mut line);
+                };
+                let length = savegame::escape(text.text().to_bytes(), &mut line);
                 line[length] = 0;
                 FS_Printf(
                     file,
                     c"sv.bufstr %i %i \"%s\"\n".as_ptr(),
                     number,
-                    place,
+                    place as c_int,
                     line.as_ptr(),
                 );
             }

@@ -1006,6 +1006,31 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
             "Mod_Mesh_Validate",
         ],
     ),
+    (
+        "prvm_cmds.c",
+        "prvm_cmds_buffers",
+        &[
+            "BufStr_Del",
+            "BufStr_FindCreateReplace",
+            "BufStr_Flush",
+            "BufStr_Set",
+            "VM_buf_copy",
+            "VM_buf_create",
+            "VM_buf_cvarlist",
+            "VM_buf_del",
+            "VM_buf_getsize",
+            "VM_buf_implode",
+            "VM_buf_loadfile",
+            "VM_buf_sort",
+            "VM_buf_writefile",
+            "VM_bufstr_add",
+            "VM_bufstr_find",
+            "VM_bufstr_free",
+            "VM_bufstr_get",
+            "VM_bufstr_set",
+            "VM_matchpattern",
+        ],
+    ),
 ];
 
 /// The file whose functions and variables only get other names in itself. The C code of the other
@@ -1284,6 +1309,7 @@ fn main() {
             code += &format!("#undef {symbol}\n#define {symbol} c_{symbol}\n");
         }
         code += &format!("#include \"{part}.h\"\n");
+        println!("cargo::rerun-if-changed=src/{part}.h");
         let name = format!("DP_RUST_{}", part.to_uppercase());
         for rest in text.split(&format!("#ifndef {name}\n")).skip(1) {
             let (part, _) = rest

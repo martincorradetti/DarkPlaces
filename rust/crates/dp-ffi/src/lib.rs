@@ -7,6 +7,8 @@
 
 #[cfg(feature = "bih")]
 pub mod bih;
+#[cfg(feature = "prvm_cmds_buffers")]
+mod builtin;
 #[cfg(feature = "cap_avi")]
 pub mod cap_avi;
 #[cfg(feature = "cap_ogg")]
@@ -73,6 +75,7 @@ pub mod drawn;
     feature = "csprogs",
     feature = "dpvsimpledecode",
     feature = "palette",
+    feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
     feature = "sv_save",
     feature = "wad"
@@ -160,12 +163,19 @@ pub mod palette;
 pub mod phys;
 #[cfg(feature = "polygon")]
 pub mod polygon;
+#[cfg(any(
+    feature = "prvm_cmds_buffers",
+    feature = "prvm_edict",
+    feature = "sv_save"
+))]
+pub mod pool;
 #[cfg(feature = "portals")]
 pub mod portals;
 #[cfg(any(
     feature = "cl_collision",
     feature = "csprogs",
     feature = "phys",
+    feature = "prvm_cmds_buffers",
     feature = "prvm_edict",
     feature = "prvm_exec",
     feature = "sv_demo",
@@ -181,6 +191,8 @@ pub mod portals;
 pub mod program;
 #[cfg(feature = "protocol")]
 pub mod protocol;
+#[cfg(feature = "prvm_cmds_buffers")]
+pub mod prvm_cmds_buffers;
 #[cfg(feature = "prvm_edict")]
 pub mod prvm_edict;
 #[cfg(feature = "prvm_exec")]
@@ -249,6 +261,12 @@ pub mod sv_save;
 pub mod svbsp;
 #[cfg(feature = "taskqueue")]
 pub mod taskqueue;
+#[cfg(any(
+    feature = "prvm_cmds_buffers",
+    feature = "prvm_edict",
+    feature = "sv_save"
+))]
+pub mod text_list;
 #[cfg(feature = "thread_sdl")]
 pub mod thread_sdl;
 #[cfg(feature = "utf8lib")]
@@ -388,7 +406,18 @@ mod engine {
         pub arguments: *const *const c_char,
     }
 
+    /// `settingsview_t` in `rust/bridge_common.c`: what a source of commands can use.
+    #[repr(C)]
+    pub struct CommandSettings {
+        /// `cvar_state_t`, which starts with a pointer to the first setting.
+        pub settings: *mut *mut Setting,
+        /// Which of them, as a flag.
+        pub flags: c_uint,
+    }
+
     unsafe extern "C" {
+        /// The settings for a source of commands (`cmd_state_t`).
+        pub fn Bridge_CommandSettings(command: *mut c_void) -> CommandSettings;
         /// Allocates cleared memory from a pool, or changes the size of `data` if
         /// that isn't null. The last two are where the call is, for messages.
         fn _Mem_Alloc(

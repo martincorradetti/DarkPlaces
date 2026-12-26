@@ -1623,6 +1623,58 @@ pub mod files {
     }
 }
 
+/// The functions of `prvm_cmds.c` for lists of texts.
+pub mod prvm_cmds_buffers {
+    use super::*;
+    use dp_ffi::program::Program;
+    use dp_ffi::text_list::TextList;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_BufStr_FindCreateReplace(
+            prog: *mut Program,
+            bufindex: c_int,
+            flags: c_uint,
+            format: *const c_char,
+        ) -> *mut TextList;
+        pub fn c_BufStr_Set(
+            prog: *mut Program,
+            list: *mut TextList,
+            index: c_int,
+            text: *const c_char,
+        );
+        pub fn c_BufStr_Del(prog: *mut Program, list: *mut TextList);
+        pub fn c_BufStr_Flush(prog: *mut Program);
+        pub fn c_VM_buf_copy(prog: *mut Program);
+        pub fn c_VM_buf_create(prog: *mut Program);
+        pub fn c_VM_buf_cvarlist(prog: *mut Program);
+        pub fn c_VM_buf_del(prog: *mut Program);
+        pub fn c_VM_buf_getsize(prog: *mut Program);
+        pub fn c_VM_buf_implode(prog: *mut Program);
+        pub fn c_VM_buf_loadfile(prog: *mut Program);
+        pub fn c_VM_buf_sort(prog: *mut Program);
+        pub fn c_VM_buf_writefile(prog: *mut Program);
+        pub fn c_VM_bufstr_add(prog: *mut Program);
+        pub fn c_VM_bufstr_find(prog: *mut Program);
+        pub fn c_VM_bufstr_free(prog: *mut Program);
+        pub fn c_VM_bufstr_get(prog: *mut Program);
+        pub fn c_VM_bufstr_set(prog: *mut Program);
+        pub fn c_VM_matchpattern(prog: *mut Program);
+
+        /// Prepares a program, which has these global variables, for lists of texts.
+        pub fn oracle_start_lists(prog: *mut Program, globals: *mut f32);
+        /// Prints all lists of a program.
+        pub fn oracle_print_lists(prog: *mut Program);
+        /// Makes a file for the functions that open one.
+        pub fn oracle_set_file(name: *const c_char, data: *const u8, size: usize);
+        /// What was written to files since the last call.
+        pub fn oracle_written(length: *mut usize) -> *const u8;
+        /// How many files are open.
+        pub fn oracle_open_files() -> c_int;
+        /// Changes whether more messages are printed.
+        pub fn oracle_set_checks(value: c_int);
+    }
+}
+
 /// The functions of `prvm_edict.c` for the texts of QuakeC programs.
 pub mod prvm_edict_strings {
     use super::*;
@@ -3182,7 +3234,8 @@ pub mod sv_demo {
 pub mod sv_save {
     use super::*;
     use dp_ffi::program::Program;
-    use dp_ffi::sv_save::{SavedServer, TextList};
+    use dp_ffi::sv_save::SavedServer;
+    use dp_ffi::text_list::TextList;
 
     #[allow(missing_docs)]
     unsafe extern "C" {

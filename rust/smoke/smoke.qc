@@ -81,6 +81,22 @@ void(float search) search_end = #445;
 float(float search) search_getsize = #446;
 string(float search, float index) search_getfilename = #447;
 float(string s, string pattern, float rule) matchpattern = #538;
+float() buf_create = #460;
+void(float list) buf_del = #461;
+float(float list) buf_getsize = #462;
+void(float from, float to) buf_copy = #463;
+void(float list, float length, float backward) buf_sort = #464;
+string(float list, string glue) buf_implode = #465;
+string(float list, float place) bufstr_get = #466;
+void(float list, float place, string s) bufstr_set = #467;
+float(float list, string s, float order) bufstr_add = #468;
+void(float list, float place) bufstr_free = #469;
+void(float list, string prefix, string other) buf_cvarlist = #517;
+float(string name, float list) buf_loadfile = #535;
+float(float file, float list) buf_writefile = #536;
+float(float list, string pattern, float rule, float start) bufstr_find = #537;
+float(string name, float mode) fopen = #110;
+void(float file) fclose = #111;
 string(string format, ...) sprintf = #627;
 void(string name, string value) cvar_set = #72;
 float(string name) cvar = #45;
@@ -225,6 +241,49 @@ void() keep =
 		i = i + 1;
 	}
 	print("SMOKE kept ", ftos(sum), "\n");
+};
+
+// Fills a list of texts, looks for some, sorts it, and writes it to a file and back.
+void() lists =
+{
+	local float list, other, i, file;
+	list = buf_create();
+	other = buf_create();
+	i = 0;
+	while (i < 150)
+	{
+		bufstr_set(list, i * 2, strcat(ftos(crc16(0, ftos(i))), "/", ftos(i)));
+		i = i + 1;
+	}
+	bufstr_free(list, 298);
+	i = 0;
+	while (i < 5)
+	{
+		print("SMOKE list ", ftos(bufstr_add(list, strcat("new ", ftos(i)), i > 2)), "\n");
+		i = i + 1;
+	}
+	print("SMOKE list ", ftos(buf_getsize(list)), " ", bufstr_get(list, 5), " ", bufstr_get(list, 6), "\n");
+	i = bufstr_find(list, "*/?7", 0, 0);
+	while (i >= 0)
+	{
+		print("SMOKE list ", ftos(i), " ", bufstr_get(list, i), "\n");
+		i = bufstr_find(list, "*/?7", 0, i + 1);
+	}
+	buf_sort(list, 0, 1);
+	print("SMOKE list ", ftos(buf_getsize(list)), " ", buf_implode(list, " "), "\n");
+	buf_sort(list, 2, 0);
+	file = fopen("smoke-list.txt", 2);
+	print("SMOKE list ", ftos(buf_writefile(file, list)), "\n");
+	fclose(file);
+	print("SMOKE list ", ftos(buf_loadfile("smoke-list.txt", other)), " ", ftos(buf_getsize(other)));
+	print(" ", bufstr_get(other, 0), " ", bufstr_get(other, 152), "\n");
+	buf_cvarlist(other, "sv_*step*", "sv_step");
+	print("SMOKE list ", buf_implode(other, " "), "\n");
+	buf_copy(list, other);
+	print("SMOKE list ", ftos(buf_getsize(list)), " ", ftos(buf_getsize(other)), "\n");
+	buf_del(list);
+	buf_del(other);
+	print("SMOKE list ", ftos(buf_create()), "\n");
 };
 
 void() vectors =
@@ -792,6 +851,7 @@ void() worldspawn =
 	files();
 	texts();
 	keep();
+	lists();
 	cvar_set("utf8_enable", "1");
 	texts();
 	cvar_set("utf8_enable", "0");

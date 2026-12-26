@@ -16,7 +16,7 @@ type Vec3 = [f32; 3];
 
 const STACK: usize = 1024;
 const LOCALS: usize = 16384;
-const OPEN_FILES: usize = 256;
+pub(crate) const OPEN_FILES: usize = 256;
 const OPEN_SEARCHES: usize = 128;
 const MAX_ENTITIES: usize = 32768;
 const MAX_PATH: usize = 128;

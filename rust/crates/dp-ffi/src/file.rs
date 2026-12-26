@@ -20,6 +20,10 @@ unsafe extern "C" {
     fn FS_Read(file: *mut c_void, buffer: *mut c_void, size: usize) -> i64;
     /// Goes to a position, as `fseek` does. Returns -1 if it is not in the file.
     fn FS_Seek(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
+    /// Reads a byte, or returns -1.
+    fn FS_Getc(file: *mut c_void) -> c_int;
+    /// Puts a byte back, which is the next one to read then.
+    fn FS_UnGetc(file: *mut c_void, byte: u8) -> c_int;
     fn FS_FileSize(file: *mut c_void) -> i64;
 }
 
@@ -92,6 +96,18 @@ impl OpenFile {
     pub unsafe fn open(path: *const c_char) -> Option<Self> {
         // SAFETY: the caller guarantees this.
         NonNull::new(unsafe { FS_OpenVirtualFile(path, false) }).map(Self)
+    }
+
+    /// Reads the next byte.
+    pub fn byte(&mut self) -> Option<u8> {
+        // SAFETY: the file is open.
+        u8::try_from(unsafe { FS_Getc(self.0.as_ptr()) }).ok()
+    }
+
+    /// Puts a byte back after reading one, which is the next one to read then.
+    pub fn put_back(&mut self, byte: u8) {
+        // SAFETY: the file is open.
+        unsafe { FS_UnGetc(self.0.as_ptr(), byte) };
     }
 
     /// Goes to a position. Returns whether that is possible.

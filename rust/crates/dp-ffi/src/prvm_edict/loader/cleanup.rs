@@ -14,12 +14,11 @@ use super::settings::{
     prvm_leaktest_follow_targetname, prvm_leaktest_ignore_classnames,
 };
 use crate::engine;
-use crate::program::{
-    Entity, ExpandableArray, Field, PRVM_GetString, Program, client_program, server_program,
-};
+use crate::program::{Entity, Field, PRVM_GetString, Program, client_program, server_program};
 use crate::prvm_edict::entities::PRVM_ED_Print;
 use crate::prvm_edict::strings::KNOWN;
 use crate::raw;
+use crate::text_list::TextLists;
 
 /// `KNOWNSTRINGFLAG_ENGINE`: the text belongs to the engine.
 const ENGINE: u8 = 1;
@@ -28,23 +27,8 @@ const USED: u8 = 2;
 /// `KNOWNSTRINGFLAG_GCPRUNE`: the last search didn't find a use.
 const UNUSED: u8 = 4;
 
-/// `prvm_stringbuffer_t`: a list of texts that belongs to a game.
-#[repr(C)]
-pub(super) struct TextList {
-    counts: [c_int; 2],
-    texts: *mut *mut c_char,
-    /// Where the program has made it, or null.
-    origin: *const c_char,
-    flags: u8,
-}
-
 unsafe extern "C" {
     fn strstr(text: *const c_char, part: *const c_char) -> *const c_char;
-    fn Mem_ExpandableArray_IndexRange(array: *const ExpandableArray) -> usize;
-    fn Mem_ExpandableArray_RecordAtIndex(
-        array: *const ExpandableArray,
-        index: usize,
-    ) -> *mut c_void;
 }
 
 /// Where the variables of a type are, among global variables or fields.
@@ -303,13 +287,11 @@ pub unsafe extern "C" fn PRVM_LeakTest(prog: *mut Program) {
             (*private).leak_mark = 0;
         }
 
-        let lists = &raw const (*prog).string_buffers;
-        // Their number is an `int` in C, too.
-        for index in 0..Mem_ExpandableArray_IndexRange(lists) as c_int {
-            let list = Mem_ExpandableArray_RecordAtIndex(lists, index as usize).cast::<TextList>();
-            if !list.is_null() && !(*list).origin.is_null() {
+        let mut lists = TextLists::new(prog);
+        for number in 0..lists.end() {
+            if let Some(origin) = lists.get(number).and_then(|x| x.origin.as_ref()) {
                 let format = c"Open string buffer handle found!\n  Allocated at: %s\n";
-                engine::Con_Printf(format.as_ptr(), (*list).origin);
+                engine::Con_Printf(format.as_ptr(), origin.text().as_ptr());
                 has_leaks = true;
             }
         }

@@ -909,6 +909,7 @@ struct qfile_s
 	fs_offset_t size;
 	fs_offset_t position;
 	qbool recorded; // written by cap_avi.c
+	int pushed; // one more than a byte that is read again
 };
 
 static _Thread_local int open_files;
@@ -930,6 +931,7 @@ qfile_t *FS_OpenVirtualFile(const char *filepath, qbool quiet)
 	file->size = files[i].size;
 	file->position = 0;
 	file->recorded = false;
+	file->pushed = 0;
 	open_files++;
 	return file;
 }
@@ -976,8 +978,18 @@ fs_offset_t FS_Read(qfile_t *file, void *buffer, size_t buffersize)
 int FS_Getc(qfile_t *file)
 {
 	unsigned char c;
+	int pushed = file->pushed;
 
-	return FS_Read(file, &c, 1) == 1 ? c : EOF;
+	file->pushed = 0;
+	return pushed ? pushed - 1 : FS_Read(file, &c, 1) == 1 ? c : EOF;
+}
+
+int FS_UnGetc(qfile_t *file, unsigned char c)
+{
+	if (file->pushed)
+		return EOF;
+	file->pushed = c + 1;
+	return c;
 }
 
 // For wad.c.
@@ -7982,4 +7994,51 @@ size_t oracle_mesh_layout(size_t *out)
 
 	memcpy(out, layout, sizeof(layout));
 	return sizeof(layout) / sizeof(layout[0]);
+}
+
+// For prvm_cmds_buffers.rs
+
+// Prepares a program for functions about lists of texts. It has some settings, and a file with the
+// number 1.
+void oracle_start_lists(prvm_prog_t *prog, prvm_vec_t *globals)
+{
+	static cvar_t settings[] =
+	{
+		{0, "cl_a"}, {0, "cl_bob"}, {0, "cl_fov"}, {0, "r_fov"}, {0, "r_glsl"}, {0, "sv_a"}, {0, "sv_ab"}, {0, "sv_fov_x"},
+	};
+	static cvar_state_t list;
+	static cmd_state_t commands = {.cvars = &list};
+	static qfile_t file;
+	int i;
+
+	resizes = true;
+	for (i = 0;i + 1 < (int)(sizeof(settings) / sizeof(settings[0]));i++)
+		settings[i].next = settings + i + 1;
+	list.vars = settings;
+	prog->console_cmd = &commands;
+	prog->progs_mempool = oracle_pool();
+	prog->globals.fp = globals;
+	prog->error_cmd = Host_Error;
+	prog->openfiles[1] = &file;
+	Mem_ExpandableArray_NewArray(&prog->stringbuffersarray, prog->progs_mempool, sizeof(prvm_stringbuffer_t), 64);
+}
+
+// Prints all lists of a program.
+void oracle_print_lists(prvm_prog_t *prog)
+{
+	int i, k;
+
+	for (i = 0;i < (int)Mem_ExpandableArray_IndexRange(&prog->stringbuffersarray);i++)
+	{
+		prvm_stringbuffer_t *list = Mem_ExpandableArray_RecordAtIndex(&prog->stringbuffersarray, i);
+
+		if (!list)
+			continue;
+		Con_Printf("list %i flags %i, %i of %i, %s\n", i, list->flags, list->num_strings, list->max_strings, list->origin ? list->origin : "no origin");
+		if (!list->strings != !list->max_strings)
+			Con_Print("wrong space\n");
+		for (k = 0;k < list->num_strings;k++)
+			if (list->strings[k])
+				Con_Printf("%i \"%.60s\" %i\n", k, list->strings[k], (int)strlen(list->strings[k]));
+	}
 }

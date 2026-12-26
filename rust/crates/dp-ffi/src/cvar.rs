@@ -17,7 +17,7 @@ use dp_text::pattern;
 use dp_text::setting;
 
 pub use crate::engine::Setting;
-use crate::engine::{self, zonemempool};
+use crate::engine::{self, Bridge_CommandSettings, zonemempool};
 
 const FILE: &CStr = c"cvar.rs";
 
@@ -101,14 +101,6 @@ const EMPTY: *const c_char = c"".as_ptr();
 #[unsafe(no_mangle)]
 pub static mut cvar_dummy_description: *const c_char = NO_DESCRIPTION.as_ptr();
 
-/// `settingsview_t` in `rust/bridge_common.c`.
-#[repr(C)]
-struct View {
-    settings: *mut Settings,
-    /// Which of them the source of the command can use.
-    flags: c_uint,
-}
-
 /// `programfield_t` in `rust/bridge_common.c`: a global variable of a QuakeC program.
 #[repr(C)]
 struct Global {
@@ -158,7 +150,6 @@ unsafe extern "C" {
     // These are in `rust/bridge_common.c`.
     fn Bridge_ArgumentCount(command: *mut c_void) -> c_int;
     fn Bridge_Argument(command: *mut c_void, number: c_int) -> *const c_char;
-    fn Bridge_CommandSettings(command: *mut c_void) -> View;
     /// Whether a server runs that tells players about changes.
     fn Bridge_ServerTellsChanges() -> bool;
     /// The name of a program, or null if it isn't loaded.
@@ -1212,7 +1203,7 @@ pub unsafe extern "C" fn Cvar_Command(cmd: *mut c_void) -> bool {
     unsafe {
         let view = Bridge_CommandSettings(cmd);
         let name = Bridge_Argument(cmd, 0);
-        let setting = Cvar_FindVar(view.settings, name, view.flags);
+        let setting = Cvar_FindVar(view.settings.cast(), name, view.flags);
         if setting.is_null() {
             return false;
         }
@@ -1241,7 +1232,7 @@ pub unsafe extern "C" fn Cvar_Command(cmd: *mut c_void) -> bool {
 /// `cmd` must be one, and the list may only change as [`list`] allows.
 unsafe fn settings_of(cmd: *mut c_void) -> impl Iterator<Item = *mut Setting> {
     // SAFETY: the caller guarantees this.
-    unsafe { list((*Bridge_CommandSettings(cmd).settings).first) }
+    unsafe { list(*Bridge_CommandSettings(cmd).settings) }
 }
 
 /// Lets [`Cvar_LockDefaults_f`] set all default values again.
@@ -1329,7 +1320,7 @@ unsafe fn reset(cmd: *mut c_void, mask: c_uint, flags: c_uint) {
     // SAFETY: the caller guarantees this.
     unsafe {
         // What is called after a change can add settings, so the next one is only known then.
-        let mut next = (*Bridge_CommandSettings(cmd).settings).first;
+        let mut next = *Bridge_CommandSettings(cmd).settings;
         while let Some(setting) = next.as_ref() {
             if setting.flags & mask == flags {
                 Cvar_SetQuick(next, setting.default);
@@ -1478,7 +1469,7 @@ unsafe fn set(cmd: *mut c_void, command: &CStr, lower: &CStr, flags: c_uint) {
         }
         let view = Bridge_CommandSettings(cmd);
         let [name, value] = [1, 2].map(|number| Bridge_Argument(cmd, number));
-        let known = Cvar_FindVar(view.settings, name, ANY);
+        let known = Cvar_FindVar(view.settings.cast(), name, ANY);
         if !known.is_null() && Cvar_Readonly(known, command.as_ptr()) {
             return;
         }
@@ -1490,7 +1481,13 @@ unsafe fn set(cmd: *mut c_void, command: &CStr, lower: &CStr, flags: c_uint) {
         } else {
             ptr::null()
         };
-        Cvar_Get(view.settings, name, value, view.flags | flags, description);
+        Cvar_Get(
+            view.settings.cast(),
+            name,
+            value,
+            view.flags | flags,
+            description,
+        );
     }
 }
 
@@ -1532,7 +1529,7 @@ pub unsafe extern "C" fn Cvar_Del_f(cmd: *mut c_void) {
             engine::Con_Printf(format, command);
             return;
         }
-        let settings = Bridge_CommandSettings(cmd).settings;
+        let settings = Bridge_CommandSettings(cmd).settings.cast::<Settings>();
         for number in 1..count {
             let name = CStr::from_ptr(Bridge_Argument(cmd, number));
             delete(settings, name, Some(command));

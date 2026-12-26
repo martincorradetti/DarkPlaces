@@ -9,6 +9,7 @@ use std::sync::{Mutex, PoisonError};
 
 use dp_ffi::program::Program;
 use dp_ffi::sv_save::*;
+use dp_ffi::text_list::TextList;
 use dp_oracle::files::with_files;
 use dp_oracle::r_lightning::oracle_change_value;
 use dp_oracle::sound::oracle_allocations;
@@ -58,11 +59,11 @@ fn layout_matches() {
         offset_of!(SavedServer, sound_names),
         offset_of!(SavedServer, parameters),
         offset_of!(SavedServer, now),
-        size_of::<TextList>(),
-        offset_of!(TextList, count),
-        offset_of!(TextList, texts),
-        offset_of!(TextList, origin),
-        offset_of!(TextList, flags),
+        TextList::LAYOUT[0],
+        TextList::LAYOUT[1],
+        TextList::LAYOUT[2],
+        TextList::LAYOUT[3],
+        TextList::LAYOUT[4],
         COMMENT,
         PARAMETERS,
         PATH,

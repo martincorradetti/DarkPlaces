@@ -1,0 +1,201 @@
+//! Memory of the engine's pools with an owner in Rust, which frees it.
+//!
+//! C code can read all of it, and a pool can free everything in it at once. Then nothing may use or
+//! drop the owners anymore, which is easy as long as they are in the pool themselves.
+
+use core::ffi::{CStr, c_char, c_int, c_void};
+use core::marker::PhantomData;
+use core::mem::offset_of;
+use core::ops::{Deref, DerefMut};
+use core::panic::Location;
+use core::ptr::{self, NonNull};
+
+use crate::{engine, raw};
+
+/// A memory pool, and the name of the file that uses it, for reports.
+#[derive(Clone, Copy, Debug)]
+pub struct Pool {
+    pool: NonNull<c_void>,
+    file: &'static CStr,
+}
+
+impl Pool {
+    /// # Safety
+    ///
+    /// `pool` must be a memory pool of the engine, and exist as long as this and all owners of
+    /// its memory are used.
+    pub unsafe fn new(pool: *mut c_void, file: &'static CStr) -> Self {
+        let Some(pool) = NonNull::new(pool) else {
+            // SAFETY: the format needs nothing.
+            unsafe { engine::Sys_Error(c"There is no memory pool".as_ptr()) }
+        };
+        Self { pool, file }
+    }
+
+    /// Cleared memory for some values, which isn't null. The engine ends if there isn't enough.
+    #[track_caller]
+    fn allocate<T>(self, count: usize) -> NonNull<T> {
+        const { assert!(align_of::<T>() <= 16 && size_of::<T>() > 0) };
+        let size = count.saturating_mul(size_of::<T>()).max(1);
+        // SAFETY: the pool exists.
+        let data = unsafe {
+            engine::allocate(
+                self.pool.as_ptr(),
+                size,
+                self.file,
+                Location::caller().line(),
+            )
+        };
+        NonNull::new(data.cast()).unwrap_or_else(|| Self::fail())
+    }
+
+    fn fail() -> ! {
+        // SAFETY: the format needs nothing.
+        unsafe { engine::Sys_Error(c"Not enough memory".as_ptr()) }
+    }
+}
+
+/// Frees memory of a pool.
+///
+/// # Safety
+///
+/// `data` must come from [`Pool::allocate`] or C, and not be used afterwards.
+unsafe fn free<T>(data: NonNull<T>) {
+    // SAFETY: the caller guarantees this.
+    unsafe { engine::free(data.as_ptr().cast(), c"pool.rs", line!()) };
+}
+
+/// A text. `Option<PoolText>` is a `char *`.
+#[repr(transparent)]
+#[derive(Debug)]
+pub struct PoolText(NonNull<c_char>);
+
+impl PoolText {
+    /// Copies a text.
+    #[track_caller]
+    pub fn new(pool: Pool, text: &CStr) -> Self {
+        let bytes = text.to_bytes_with_nul();
+        let copy = pool.allocate::<c_char>(bytes.len());
+        // SAFETY: the memory has this size, and is new.
+        unsafe { ptr::copy_nonoverlapping(bytes.as_ptr().cast(), copy.as_ptr(), bytes.len()) };
+        Self(copy)
+    }
+
+    /// The text.
+    pub fn text(&self) -> &CStr {
+        // SAFETY: it is terminated, and only changes with a mutable reference.
+        unsafe { CStr::from_ptr(self.0.as_ptr()) }
+    }
+
+    /// Its bytes, without looking for the end first.
+    pub fn bytes(&self) -> raw::Bytes<'_> {
+        // SAFETY: as in `text`.
+        unsafe { raw::Bytes::new(self.0.as_ptr()) }
+    }
+}
+
+impl Drop for PoolText {
+    fn drop(&mut self) {
+        // SAFETY: nothing else frees it, and it isn't used again.
+        unsafe { free(self.0) };
+    }
+}
+
+/// Values one after the other. In C, these are two `int`, for how many there is space and how many
+/// there are, and a pointer, which is null if there is no space. If everything is zero, it is empty.
+#[repr(C)]
+#[derive(Debug)]
+pub struct PoolVec<T> {
+    space: c_int,
+    count: c_int,
+    data: *mut T,
+    values: PhantomData<T>,
+}
+
+impl<T: Default> PoolVec<T> {
+    /// Where the number of values and the pointer are, for a comparison with C.
+    pub const LAYOUT: [usize; 2] = [offset_of!(Self, count), offset_of!(Self, data)];
+
+    /// How many values there is space for.
+    pub fn space(&self) -> usize {
+        usize::try_from(self.space).unwrap_or(0)
+    }
+
+    /// Makes space for so many values, but not less than there are.
+    #[track_caller]
+    pub fn set_space(&mut self, pool: Pool, space: usize) {
+        let count = self.len();
+        let Ok(space) = c_int::try_from(space.max(count)) else {
+            Pool::fail();
+        };
+        if space == 0 {
+            self.clear();
+            return;
+        }
+        let data = pool.allocate::<T>(space as usize).as_ptr();
+        let old = core::mem::replace(&mut self.data, data);
+        self.space = space;
+        if let Some(old) = NonNull::new(old) {
+            // SAFETY: the values move to the new memory, which has space for them, and the old
+            // memory is not used again.
+            unsafe {
+                ptr::copy_nonoverlapping(old.as_ptr(), data, count);
+                free(old);
+            }
+        }
+    }
+
+    /// Changes how many values there are, as far as there is space. New ones are the default.
+    pub fn set_count(&mut self, count: usize) {
+        let count = count.min(self.space());
+        for place in self.len()..count {
+            // SAFETY: there is space for this many, and this one isn't in use.
+            unsafe { self.data.add(place).write(T::default()) };
+        }
+        let old = self.len();
+        self.count = count as c_int;
+        for place in count..old {
+            // SAFETY: it was in use, and isn't anymore.
+            unsafe { self.data.add(place).drop_in_place() };
+        }
+    }
+}
+
+impl<T> PoolVec<T> {
+    /// Removes all values, and the space for them.
+    pub fn clear(&mut self) {
+        let values: *mut [T] = &raw mut **self;
+        // Before anything is dropped, so that nothing can find the values again.
+        (self.space, self.count) = (0, 0);
+        let data = core::mem::replace(&mut self.data, ptr::null_mut());
+        // SAFETY: the values and the memory are not used again.
+        unsafe {
+            values.drop_in_place();
+            if let Some(data) = NonNull::new(data) {
+                free(data);
+            }
+        }
+    }
+}
+
+impl<T> Deref for PoolVec<T> {
+    type Target = [T];
+
+    fn deref(&self) -> &[T] {
+        // SAFETY: there are this many, or C has cleared everything.
+        unsafe { raw::slice(self.data, usize::try_from(self.count).unwrap_or(0)) }
+    }
+}
+
+impl<T> DerefMut for PoolVec<T> {
+    fn deref_mut(&mut self) -> &mut [T] {
+        // SAFETY: as in `deref`.
+        unsafe { raw::slice_mut(self.data, usize::try_from(self.count).unwrap_or(0)) }
+    }
+}
+
+impl<T> Drop for PoolVec<T> {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}

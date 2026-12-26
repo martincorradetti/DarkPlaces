@@ -11,6 +11,7 @@ pub mod entity;
 pub mod game;
 pub mod infostring;
 pub mod pattern;
+pub mod rule;
 pub mod savegame;
 pub mod setting;
 pub mod wide;
