@@ -263,6 +263,39 @@ fn contents(brush: &ColBrush) -> Contents {
     (numbers, textures, floats)
 }
 
+/// Makes a brush with both versions, and compares them. Returns whether there is one, and what was
+/// printed.
+fn compare_brushes(planes: &[Face<Surface>], texture: Surface, flags: c_int) -> (bool, String) {
+    let [c, rust] = NEW_BRUSH.map(|function| {
+        // SAFETY: the planes are there, and the pool can be anything.
+        let brush = unsafe {
+            function(
+                oracle_pool(),
+                planes.len() as c_int,
+                planes.as_ptr(),
+                flags,
+                flags + 1,
+                texture,
+                flags % 2,
+            )
+        };
+        let text = console();
+        // SAFETY: null or a brush.
+        let brush = unsafe { brush.as_ref() };
+        (
+            brush.map(|brush| {
+                // Without corners, C may read beyond the brush for the box.
+                let boxed = brush.numpoints > 0;
+                let corners = boxed.then(|| [brush.mins, brush.maxs].map(bits));
+                (contents(brush), corners)
+            }),
+            text,
+        )
+    });
+    assert_eq!(rust, c, "{} planes", planes.len());
+    (c.0.is_some(), c.1)
+}
+
 #[test]
 fn brushes_match() {
     let _engine = engine();
@@ -272,39 +305,46 @@ fn brushes_match() {
     for _ in 0..20_000 {
         let planes = planes(&mut rng, &textures);
         let (texture, flags) = (textures.pick(&mut rng), rng.below(9) as c_int);
-        let [c, rust] = NEW_BRUSH.map(|function| {
-            // SAFETY: the planes are there, and the pool can be anything.
-            let brush = unsafe {
-                function(
-                    oracle_pool(),
-                    planes.len() as c_int,
-                    planes.as_ptr(),
-                    flags,
-                    flags + 1,
-                    texture,
-                    flags % 2,
-                )
-            };
-            let text = console();
-            // SAFETY: null or a brush.
-            let brush = unsafe { brush.as_ref() };
-            (
-                brush.map(|brush| {
-                    // Without corners, C may read beyond the brush for the box.
-                    let boxed = brush.numpoints > 0;
-                    let corners = boxed.then(|| [brush.mins, brush.maxs].map(bits));
-                    (contents(brush), corners)
-                }),
-                text,
-            )
-        });
-        made += usize::from(c.0.is_some());
-        failed += usize::from(c.0.is_none());
-        odd += usize::from(!c.1.is_empty());
-        assert_eq!(c, rust);
+        let (is_made, text) = compare_brushes(&planes, texture, flags);
+        made += usize::from(is_made);
+        failed += usize::from(!is_made);
+        odd += usize::from(!text.is_empty());
     }
     println!("{made} made, {failed} failed, {odd} with messages");
     assert!(made > 10_000 && failed > 100 && odd > 100);
+}
+
+/// Columns with ever more sides, until there is no space for them.
+#[test]
+fn columns_match() {
+    let _engine = engine();
+    let mut rng = Rng(72);
+    let textures = Textures::new();
+    let mut most = 0;
+    for sides in 3..130 {
+        let mut planes: Vec<_> = (0..sides)
+            .map(|i| {
+                let angle = i as f32 * std::f32::consts::TAU / sides as f32;
+                ([angle.cos(), angle.sin(), 0.0], 100.0)
+            })
+            .collect();
+        planes.extend([([0.0, 0.0, 1.0], 50.0), ([0.0, 0.0, -1.0], 50.0)]);
+        let planes: Vec<_> = planes
+            .into_iter()
+            .map(|(normal, dist)| Face {
+                texture: textures.pick(&mut rng),
+                surface_flags: 0,
+                plane: Plane { normal, dist },
+            })
+            .collect();
+        let (is_made, text) = compare_brushes(&planes, textures.pick(&mut rng), 1);
+        if is_made {
+            most = sides;
+        } else {
+            assert!(text.contains("too many"), "{text}");
+        }
+    }
+    assert_eq!(most, 22);
 }
 
 #[test]

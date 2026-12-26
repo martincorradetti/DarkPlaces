@@ -1478,6 +1478,15 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Solution:** step over `numrecords * recordsize` bytes and print the message of the other loop.
 - **In Rust:** the same as in C.
 
+## 244
+
+**Brushes with many sides don't collide**
+
+- **Location:** `collision.c`, `Collision_NewBrushFromPlanes`, `maxelementsbuf`. The buffer has space for 1024 numbers, but the limit is 256, which is 85 triangles. A column with 23 or more sides needs more, so it gets no brush, and everything moves through it. Only a message for developers says so.
+- **Reproduce:** `rust/oracle/tests/collision.rs`, `columns_match`. The Xonotic map `afterslime` has such brushes.
+- **Solution:** set the limit to the size of the buffer.
+- **In Rust:** the same as in C, because it changes how things move, and a client and a server with different versions would disagree.
+
 ## Not a bug in the engine
 
 `BSDmakefile` can't be used at the moment, because `makefile.inc` contains conditions that only GNU make understands.

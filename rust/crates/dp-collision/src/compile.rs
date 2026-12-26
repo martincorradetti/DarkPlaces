@@ -8,7 +8,7 @@ use crate::brush::{Face, PLANE_TOLERANCE, furthest};
 /// A brush can have fewer planes than this, and as many corners and edges.
 const MAX: usize = 256;
 /// The most numbers of corners that its triangles can list.
-const MAX_TRIANGLE_CORNERS: usize = 1024;
+const MAX_TRIANGLE_CORNERS: usize = 256;
 /// The most corners of one face.
 const MAX_FACE_CORNERS: usize = 64;
 /// Points with less than this as the square of their distance are the same.
