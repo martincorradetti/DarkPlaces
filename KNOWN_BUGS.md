@@ -156,6 +156,7 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 | [233](#233) | `Mod_LoadSkinFiles` | `model_shared.c` | A mesh without a material gets the one of an earlier line | Reproduced in a test | Same as C |
 | [234](#234) | `Mod_ZYMOTICMODEL_Load`, `Mod_DARKPLACESMODEL_Load` | `model_alias.c` | Small models move less precisely than they could | Read in the code | Same as C |
 | [235](#235) | `Mod_PSKMODEL_Load` | `model_alias.c` | A part of a PSK file with an unknown name isn't skipped | Read in the code | Same as C |
+| [266](#266) | A renderer restart | `gl_rmain.c` | Loses about 62 KB of memory each time in Xonotic | Reproduced | Not migrated |
 
 ## 1
 
@@ -1513,6 +1514,18 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Reproduce:** `sv_gameplayfix_q1bsptracelinereportstexture 0`, and a line of sight that is blocked, to a box around the origin of the map. It counts as visible.
 - **Solution:** set `endpos` at the end, as `Mod_Q1BSP_TraceLineAgainstSurfaces` does.
 - **In Rust:** the same as in C.
+
+## 266
+
+**A renderer restart loses memory**
+
+- **Location:** `gl_rmain.c`, three places:
+  - `R_SkinFrame_LoadInternalQuake`: `qpixels` is freed when the skin is drawn for the first time. If that never happened, `gl_main_shutdown` empties the list of skins without freeing it. The code already says `FIXME LEAK`.
+  - `R_GetCubemap`: the entries of `r_texture_cubemaps`. `gl_main_shutdown` sets their number to 0, and `gl_main_start` clears the list.
+  - `R_BuildNoTexture`: the picture from `Image_GenerateNoTexture`, once for each start of the renderer.
+- **Reproduce:** Xonotic, `map stormkeep`, then `memlist`, `r_restart` several times, and `memlist` again. For each restart, the pool `Renderer` grows by 62,528 bytes and `Temporary Memory` by 1,024 bytes. The same with the C and the Rust build. Changing the map doesn't lose anything here.
+- **Solution:** free `qpixels` of all skins and the entries for cube maps in `gl_main_shutdown`, and the picture in `R_BuildNoTexture` after the texture was made.
+- **In Rust:** these functions aren't migrated.
 
 ## Not a bug in the engine
 
