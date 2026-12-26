@@ -111,6 +111,7 @@ Written by `rust/tools/verify.py --write-status`.
 | `gl_rmain.c`, memory for one frame | 4 | 2 | All memory and buffers that the renderer uses for one frame, client only. If all parts of the memory start at the same place, or buffers are used 16 bytes too late, the screenshots are blank |
 | `model_brush.c`, traces | 9 | 2 | Players, objects and shots in the map of the test, on the server and the client. A box that is too small makes the test fail |
 | `model_brush.c`, places | 5 | 11 | Everything the server and the client look for in the map, and light and visibility at 100 places on the server. Lost parts of the tree or a slightly wrong light make the test fail |
+| `model_brush.c`, search trees | 2 | 6 | The map and models, client and server: every trace and shot uses them |
 | `model_shared.c`, triangles of models | 13 | 6 | The map, a model and sprites, client and server: their directions, the order of surfaces and what is copied to the graphics card. If all vertices use the wrong part of a buffer for the texture, the screenshots differ. The mesh for the physics engine and shadow maps of single lamps are only compared by the tests |
 | `model_shared.c`, materials | 6 | 4 | The materials of the test map: a curved surface with a reflection and moved normals, and a sky. The files that give a model other materials are only compared by the tests |
 | `model_shared.c`, changing meshes | 5 | 2 | Everything that is drawn on the screen, beams and polygons of the client's program, client only. If triangles use the wrong corner, the screenshots differ |
@@ -192,6 +193,7 @@ The demo test ([rust/difftest](rust/difftest/README.md)) replays the player's in
 | `model_alias.c` | Quake's models are half as large | Yes, in four of nine simulations and playbacks. The runtime test notices it, too, in the screenshots |
 | `model_brush.c`, traces | A box that is too small | Yes, in one of the simulations. The runtime test notices it, too |
 | `model_brush.c`, places | Parts of the tree are left out when a box is searched | Yes, in six of nine simulations and playbacks. The runtime test notices it, too |
+| `model_brush.c`, search trees | Brushes are missing in the tree | Yes: 867 instead of 920 traces hit a brush, the first at once. In the arena, all 1,280 frames of the simulation and 857 of 1,273 of the playback differ. The maps of LibreQuake have no such brushes, so they stay identical |
 | `model_shared.c`, triangles of models | Texture coordinates come from the start of the buffer | No, they compare no pictures. The runtime test notices it |
 | `model_shared.c`, materials | Reflections use the coordinates of the texture | Not tried. The runtime test notices it in the screenshots |
 | `model_shared.c`, changing meshes | Triangles use the wrong corner | No, they compare no pictures. The runtime test notices it in a screenshot |

@@ -96,6 +96,8 @@ pub struct Surface {
     pub bounds: Bounds,
     pub lightmap: *const c_void,
     pub effect: *const c_void,
+    /// Only for curves: the first triangle of the simpler version for collisions, how many there are,
+    /// and how many vertices.
     pub collision: [c_int; 3],
     /// Whether it is in the order in which a dynamic mesh is drawn.
     pub included: bool,
@@ -289,7 +291,7 @@ pub struct MapBrush {
     /// `colbrushf_t`
     pub brush: *const c_void,
     sides: List,
-    texture: *const Texture,
+    pub texture: *const Texture,
 }
 
 /// `bih_t`
@@ -301,10 +303,12 @@ pub struct Bih {
     pub node_count: c_int,
     pub nodes: *const bih::Node,
     pub root: c_int,
-    bounds: Bounds,
-    max_nodes: c_int,
-    error: c_int,
-    scratch: [*const c_int; 2],
+    pub bounds: Bounds,
+    /// Only for `BIH_Build`.
+    pub max_nodes: c_int,
+    /// `biherror_t`
+    pub error: c_int,
+    pub scratch: [*const c_int; 2],
 }
 
 /// `aliasbone_t`
@@ -558,8 +562,9 @@ pub struct Model {
     /// Which of the sorted surfaces belong to it.
     pub submodel_surfaces: [c_int; 2],
     pub sorted_surfaces: *const c_int,
-    first_brush: c_int,
-    brush_count: c_int,
+    /// Which of the brushes belong to it.
+    pub first_brush: c_int,
+    pub brush_count: c_int,
     pub collision_tree: Bih,
     pub render_tree: Bih,
     /// Places where something can be attached, for each frame.

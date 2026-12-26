@@ -578,6 +578,21 @@ size_t oracle_trace_layout(size_t *out)
 	return sizeof(layout) / sizeof(layout[0]);
 }
 
+// For the search trees of model_brush.c.
+
+size_t oracle_tree_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(model_t, firstmodelbrush), offsetof(model_t, nummodelbrushes), offsetof(model_t, submodelsurfaces_start),
+		offsetof(q3mbrush_t, texture), offsetof(msurface_t, num_firstcollisiontriangle), offsetof(texture_t, basematerialflags),
+		offsetof(bih_t, mins), offsetof(bih_t, maxnodes),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
 // For what finds places in a map.
 
 cvar_t mod_q3bsp_tracelineofsight_brushes;

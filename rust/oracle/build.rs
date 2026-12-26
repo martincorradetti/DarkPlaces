@@ -1083,6 +1083,11 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
         ],
     ),
     (
+        "model_brush.c",
+        "model_brush_tree",
+        &["Mod_MakeCollisionBIH"],
+    ),
+    (
         "model_shared.c",
         "model_shared_geometry",
         &[

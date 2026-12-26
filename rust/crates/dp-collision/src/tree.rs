@@ -313,10 +313,7 @@ mod tests {
                 ..Leaf::default()
             })
             .collect();
-        let mut nodes = vec![Node::default(); count];
-        let (mut order, mut scratch) = (vec![0; count], vec![0; count]);
-        let built = build(&leafs, &mut nodes, &mut order, &mut scratch);
-        nodes.truncate(built.nodes);
+        let nodes = build(&leafs, count).nodes;
         (leafs, nodes)
     }
 

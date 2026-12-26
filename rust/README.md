@@ -128,7 +128,7 @@ When all parts of a file are replaced, make them modules of one, such as `prvm_e
 name to `MIGRATED`, and remove the lines from the C file again.
 
 If the Rust version of one file calls that of another directly, `DP_RUST` has to select both. For
-`model_alias` and `model_brush_trace` the makefile adds `collision`.
+`model_alias`, `model_brush_trace` and `model_brush_tree` the makefile adds `collision`.
 
 GitHub's Linux machines come with the newest Rust, and its linter knows new rules.
 If only the "Equivalence / Linux" check fails there, compare `rustc --version`

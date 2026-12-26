@@ -2241,6 +2241,19 @@ pub mod model_brush_bsp {
     }
 }
 
+/// What makes the search trees of a model, in `model_brush.c`.
+pub mod model_brush_tree {
+    use dp_ffi::model::{Bih, Model};
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_MakeCollisionBIH(
+            model: *mut Model,
+            userendersurfaces: bool,
+            out: *mut Bih,
+        ) -> *mut Bih;
+    }
+}
+
 /// The traces of `model_brush.c`.
 pub mod model_brush_trace {
     use super::*;

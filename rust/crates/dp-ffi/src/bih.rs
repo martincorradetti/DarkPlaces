@@ -37,9 +37,8 @@ const _: () = assert!(size_of::<Bih>() == 88 && size_of::<Node>() == 60 && size_
 ///
 /// # Safety
 ///
-/// `bih` must be writable, `leafs` readable for `numleafs` leafs, and `nodes`,
-/// `temp_leafsort` and `temp_leafsortscratch` must point to `maxnodes`,
-/// `numleafs` and `numleafs` initialized values. None of them may overlap.
+/// `bih` must be writable, `leafs` readable for `numleafs` leafs, and `nodes` writable for
+/// `maxnodes` nodes. None of them may overlap. The rest isn't used.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn BIH_Build(
     bih: *mut Bih,
@@ -50,15 +49,13 @@ pub unsafe extern "C" fn BIH_Build(
     temp_leafsort: *mut c_int,
     temp_leafsortscratch: *mut c_int,
 ) -> c_int {
-    let count = raw::length(numleafs);
-    // SAFETY: the caller guarantees all of these.
+    let limit = raw::length(maxnodes);
+    // SAFETY: the caller guarantees both, and there are at most as many nodes as allowed.
     let built = unsafe {
-        build(
-            raw::slice(leafs, count),
-            raw::slice_mut(nodes, raw::length(maxnodes)),
-            raw::slice_mut(temp_leafsort, count),
-            raw::slice_mut(temp_leafsortscratch, count),
-        )
+        let built = build(raw::slice(leafs, raw::length(numleafs)), limit);
+        nodes.write_bytes(0, limit);
+        nodes.copy_from_nonoverlapping(built.nodes.as_ptr(), built.nodes.len());
+        built
     };
     let error = c_int::from(!built.complete);
     // SAFETY: the caller guarantees that it is writable.
@@ -66,7 +63,7 @@ pub unsafe extern "C" fn BIH_Build(
         bih.write(Bih {
             numleafs,
             leafs,
-            numnodes: built.nodes as c_int,
+            numnodes: built.nodes.len() as c_int,
             nodes,
             rootnode: 0,
             mins: built.mins,

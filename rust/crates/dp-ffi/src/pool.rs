@@ -231,6 +231,12 @@ unsafe impl Plain for c_int {}
 unsafe impl Plain for f32 {}
 // SAFETY: as above.
 unsafe impl<T: Plain, const N: usize> Plain for [T; N] {}
+#[cfg(feature = "model_brush_tree")]
+// SAFETY: it consists of plain numbers.
+unsafe impl Plain for dp_geometry::bih::Leaf {}
+#[cfg(feature = "model_brush_tree")]
+// SAFETY: as above.
+unsafe impl Plain for dp_geometry::bih::Node {}
 
 /// An array, which is a pointer in C. Its owner knows how long it is. Null if it is empty.
 #[repr(transparent)]
@@ -242,6 +248,15 @@ impl<T: Plain> PoolArray<T> {
     #[track_caller]
     pub fn new(pool: Pool, count: usize) -> Self {
         Self((count > 0).then(|| pool.allocate(count)), PhantomData)
+    }
+
+    /// A copy of some values.
+    #[track_caller]
+    pub fn copy_of(pool: Pool, values: &[T]) -> Self {
+        let mut array = Self::new(pool, values.len());
+        // SAFETY: it has this length.
+        unsafe { array.get_mut(values.len()) }.copy_from_slice(values);
+        array
     }
 
     /// The values.
@@ -294,7 +309,6 @@ impl<T: Plain> PoolArray<T> {
     }
 
     /// Leaves it to the pool.
-    #[cfg(feature = "model_alias")]
     pub fn leak(self) -> *mut T {
         let this = ManuallyDrop::new(self);
         this.0.map_or(ptr::null_mut(), NonNull::as_ptr)

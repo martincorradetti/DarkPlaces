@@ -30,6 +30,22 @@ pub struct Leaf {
     pub item: i32,
 }
 
+impl Leaf {
+    /// The box around a triangle, with some space.
+    pub fn around(corners: [&Vec3<f32>; 3]) -> Self {
+        let edge = |pick: fn(f32, f32) -> f32, more: f32| {
+            let [a, b, c] = corners;
+            core::array::from_fn(|axis| pick(a[axis], pick(b[axis], c[axis])) + more)
+        };
+        // Unlike `f32::min`, these take the second one if one of them isn't a number.
+        Self {
+            mins: edge(|a, b| if a < b { a } else { b }, -1.0),
+            maxs: edge(|a, b| if a > b { a } else { b }, 1.0),
+            ..Self::default()
+        }
+    }
+}
+
 /// A box around some leafs, and either two children or a list of the leafs.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -90,41 +106,32 @@ impl Node {
 }
 
 /// What [`build`] made.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Built {
-    /// How many nodes were used. The first one is the root.
-    pub nodes: usize,
+    /// The first one is the root.
+    pub nodes: Vec<Node>,
     /// Lower corner of the box around everything.
     pub mins: Vec3<f32>,
     /// Upper corner of the box around everything.
     pub maxs: Vec3<f32>,
-    /// False if there were too few nodes. Then the tree isn't usable.
+    /// False if there are too few nodes. Then the tree isn't usable.
     pub complete: bool,
 }
 
-/// Builds the tree. As many nodes as leafs are always enough.
-///
-/// `order` and `scratch` are temporary space with a place for each leaf.
-///
-/// # Panics
-///
-/// If `order` or `scratch` is too short.
-pub fn build(leafs: &[Leaf], nodes: &mut [Node], order: &mut [i32], scratch: &mut [i32]) -> Built {
-    nodes.fill(Node::default());
-    let order = &mut order[..leafs.len()];
-    for (i, leaf) in order.iter_mut().enumerate() {
-        *leaf = i as i32;
-    }
+/// Builds the tree with at most `limit` nodes. As many as there are leafs are always enough, except
+/// that no leafs need one, too.
+pub fn build(leafs: &[Leaf], limit: usize) -> Built {
+    let mut order: Vec<i32> = (0..leafs.len() as i32).collect();
     let mut builder = Builder {
         leafs,
-        nodes,
-        used: 0,
+        nodes: Vec::new(),
+        limit,
         complete: true,
-        scratch: &mut scratch[..leafs.len()],
+        scratch: vec![0; leafs.len()],
     };
-    let (_, [mins, maxs]) = builder.add(order);
+    let (_, [mins, maxs]) = builder.add(&mut order);
     Built {
-        nodes: builder.used,
+        nodes: builder.nodes,
         mins,
         maxs,
         complete: builder.complete,
@@ -133,10 +140,10 @@ pub fn build(leafs: &[Leaf], nodes: &mut [Node], order: &mut [i32], scratch: &mu
 
 struct Builder<'a> {
     leafs: &'a [Leaf],
-    nodes: &'a mut [Node],
-    used: usize,
+    nodes: Vec<Node>,
+    limit: usize,
     complete: bool,
-    scratch: &'a mut [i32],
+    scratch: Vec<i32>,
 }
 
 impl Builder<'_> {
@@ -144,12 +151,12 @@ impl Builder<'_> {
     /// and bounds.
     fn add(&mut self, order: &mut [i32]) -> (i32, [Vec3<f32>; 2]) {
         let [mins, maxs] = self.bounds(order);
-        if self.used == self.nodes.len() {
+        let index = self.nodes.len();
+        if index == self.limit {
             self.complete = false;
             return (0, [mins, maxs]);
         }
-        let index = self.used;
-        self.used += 1;
+        self.nodes.push(Node::default());
 
         // Parents have a lower index than their children, so fill in what is
         // known and come back for the rest.
@@ -304,18 +311,11 @@ mod tests {
     }
 
     fn items(leafs: &[Leaf], space: usize, mins: Vec3<f32>, maxs: Vec3<f32>) -> (Built, Vec<i32>) {
-        let mut nodes = vec![Node::default(); space];
-        let mut temporary = vec![0; 2 * leafs.len()];
-        let (order, scratch) = temporary.split_at_mut(leafs.len());
-        let built = build(leafs, &mut nodes, order, scratch);
+        let built = build(leafs, space);
         let mut items = Vec::new();
-        leafs_in_box(
-            &nodes[..built.nodes],
-            leafs,
-            0,
-            [&mins, &maxs],
-            &mut |leaf| items.push(leaf.item),
-        );
+        leafs_in_box(&built.nodes, leafs, 0, [&mins, &maxs], &mut |leaf| {
+            items.push(leaf.item)
+        });
         items.sort_unstable();
         (built, items)
     }
@@ -337,13 +337,16 @@ mod tests {
         assert!(built.complete);
         assert_eq!(found.len(), 50);
         let (built, found) = items(&[], 1, [0.0; 3], [1.0; 3]);
-        assert_eq!((built.nodes, built.complete, found.len()), (1, true, 0));
+        assert_eq!(
+            (built.nodes.len(), built.complete, found.len()),
+            (1, true, 0)
+        );
     }
 
     #[test]
     fn running_out_of_nodes_is_reported_and_searches_still_end() {
         let (built, _) = items(&row(100), 3, [0.0; 3], [100.0; 3]);
         assert!(!built.complete);
-        assert_eq!(built.nodes, 3);
+        assert_eq!(built.nodes.len(), 3);
     }
 }

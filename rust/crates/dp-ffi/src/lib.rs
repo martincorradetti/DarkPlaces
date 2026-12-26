@@ -166,6 +166,8 @@ pub mod model_alias;
 pub mod model_brush_bsp;
 #[cfg(feature = "model_brush_trace")]
 pub mod model_brush_trace;
+#[cfg(feature = "model_brush_tree")]
+pub mod model_brush_tree;
 #[cfg(feature = "model_shared_geometry")]
 pub mod model_shared_geometry;
 #[cfg(feature = "model_shared_materials")]
@@ -183,6 +185,7 @@ pub mod polygon;
 #[cfg(any(
     feature = "fs_files",
     feature = "model_alias",
+    feature = "model_brush_tree",
     feature = "model_shared_geometry",
     feature = "model_shared_materials",
     feature = "prvm_cmds_buffers",

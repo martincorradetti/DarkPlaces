@@ -7438,6 +7438,8 @@ void Mod_CollisionBIH_TraceLineAgainstSurfaces(model_t *model, const frameblend_
 #endif // DP_RUST_MODEL_BRUSH_TRACE
 
 
+// replaced by rust/crates/dp-ffi/src/model_brush_tree.rs
+#ifndef DP_RUST_MODEL_BRUSH_TREE
 bih_t *Mod_MakeCollisionBIH(model_t *model, qbool userendersurfaces, bih_t *out)
 {
 	int j;
@@ -7573,6 +7575,7 @@ bih_t *Mod_MakeCollisionBIH(model_t *model, qbool userendersurfaces, bih_t *out)
 
 	return out;
 }
+#endif // DP_RUST_MODEL_BRUSH_TREE
 
 static int Mod_Q3BSP_SuperContentsFromNativeContents(int nativecontents)
 {
