@@ -1496,6 +1496,24 @@ Ordinary bugs found in the C code of DarkPlaces during the migration to Rust. Th
 - **Solution:** convert to `unsigned char`.
 - **In Rust:** the byte that the compilers for x86 give, on every processor.
 
+## 254
+
+**A trace of a point in a map of Quake 1 never says that the point is in something solid**
+
+- **Location:** `model_brush.c`, `Mod_Q1BSP_TracePoint`. It doesn't copy the contents that count as solid to the result, so the function it calls compares with none. `Mod_Q1BSP_TraceLine` calls it if nothing moves, and `Mod_Q1BSP_TraceBox` if the box has no size, too.
+- **Reproduce:** `traceline` in QuakeC from a point in a wall to the same point, or `tracebox` with a box without a size. `trace_startsolid` is 0. The contents of the point are right.
+- **Solution:** copy the three masks, as the other traces do.
+- **In Rust:** the same as in C.
+
+## 255
+
+**Traces through maps of Quake 1 don't say where they end**
+
+- **Location:** `model_brush.c`, `Mod_Q1BSP_TraceLine` and `Mod_Q1BSP_TraceBox`. Only traces to surfaces set `endpos`. Most callers calculate it from `fraction`, but `Mod_Q1BSP_TraceLineOfSight` compares it with the box to look at.
+- **Reproduce:** `sv_gameplayfix_q1bsptracelinereportstexture 0`, and a line of sight that is blocked, to a box around the origin of the map. It counts as visible.
+- **Solution:** set `endpos` at the end, as `Mod_Q1BSP_TraceLineAgainstSurfaces` does.
+- **In Rust:** the same as in C.
+
 ## Not a bug in the engine
 
 `BSDmakefile` can't be used at the moment, because `makefile.inc` contains conditions that only GNU make understands.

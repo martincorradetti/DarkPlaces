@@ -167,6 +167,8 @@ pub mod model;
 pub mod model_alias;
 #[cfg(feature = "model_brush_bsp")]
 pub mod model_brush_bsp;
+#[cfg(feature = "model_brush_hulls")]
+pub mod model_brush_hulls;
 #[cfg(feature = "model_brush_portals")]
 pub mod model_brush_portals;
 #[cfg(feature = "model_brush_quake3")]
@@ -531,6 +533,12 @@ mod engine {
         pub fn Collision_Init();
         /// Whether curved surfaces are solid.
         pub static mut mod_q3bsp_curves_collisions: Setting;
+        /// Whether what is stuck in a wall can move out of it.
+        pub static mut mod_q1bsp_traceoutofsolid: Setting;
+        /// What is less wide than this counts as a point.
+        pub static mut mod_q1bsp_zero_hullsize_cutoff: Setting;
+        /// Whether lines through maps of Quake 1 find textures.
+        pub static mut sv_gameplayfix_q1bsptracelinereportstexture: Setting;
         /// Whether boxes without a size are traced as lines.
         pub static mut mod_q3bsp_optimizedtraceline: Setting;
         /// Whether the brushes of a map block the view, and not only its leafs.

@@ -13,6 +13,7 @@ pub mod bsp;
 pub mod cache;
 pub mod compile;
 pub mod grid;
+pub mod hull;
 pub mod obstacle;
 pub mod sweep;
 pub mod trace;

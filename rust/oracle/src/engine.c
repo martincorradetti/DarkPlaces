@@ -607,6 +607,50 @@ void oracle_place_settings(int novis, int trippy, int brushes)
 	mod_q3bsp_tracelineofsight_brushes.integer = brushes;
 }
 
+// For the traces through maps of Quake 1.
+
+cvar_t mod_q1bsp_traceoutofsolid;
+cvar_t mod_q1bsp_zero_hullsize_cutoff;
+cvar_t sv_gameplayfix_q1bsptracelinereportstexture;
+texture_t mod_q1bsp_texture_solid;
+texture_t mod_q1bsp_texture_sky;
+texture_t mod_q1bsp_texture_lava;
+texture_t mod_q1bsp_texture_slime;
+texture_t mod_q1bsp_texture_water;
+
+// Also gives the textures different properties, and sets how bright the lights are.
+void oracle_hull_settings(int out_of_solid, float cutoff, int textures, const float *brightness)
+{
+	mod_q1bsp_traceoutofsolid.integer = out_of_solid;
+	mod_q1bsp_zero_hullsize_cutoff.value = cutoff;
+	sv_gameplayfix_q1bsptracelinereportstexture.integer = textures;
+	mod_q1bsp_texture_solid.surfaceflags = 1;
+	mod_q1bsp_texture_sky.surfaceflags = 2;
+	mod_q1bsp_texture_lava.surfaceflags = 3;
+	mod_q1bsp_texture_slime.surfaceflags = 4;
+	mod_q1bsp_texture_water.surfaceflags = 5;
+	memcpy(r_refdef.scene.rtlightstylevalue, brightness, sizeof(r_refdef.scene.rtlightstylevalue));
+}
+
+size_t oracle_hull_layout(size_t *out)
+{
+	size_t layout[] =
+	{
+		offsetof(hull_t, clipnodes), offsetof(hull_t, planes), offsetof(hull_t, lastclipnode), offsetof(hull_t, clip_mins),
+		offsetof(hull_t, clip_size), sizeof(mclipnode_t), offsetof(mclipnode_t, children), offsetof(model_t, brushq1.lightdata),
+		offsetof(model_t, brush.ishlbsp), offsetof(msurface_t, lightmapinfo), sizeof(msurface_lightmapinfo_t),
+		offsetof(msurface_lightmapinfo_t, texinfo), offsetof(msurface_lightmapinfo_t, styles),
+		offsetof(msurface_lightmapinfo_t, samples), offsetof(msurface_lightmapinfo_t, texturemins),
+		offsetof(msurface_lightmapinfo_t, extents), offsetof(mtexinfo_t, vecs), sizeof(((mtexinfo_t *)0)->vecs),
+		offsetof(mnode_t, firstsurface), offsetof(mnode_t, numsurfaces), offsetof(mleaf_t, contents),
+		offsetof(texture_t, basematerialflags), offsetof(texture_t, currentmaterialflags), offsetof(texture_t, currentframe),
+		offsetof(texture_t, surfaceflags), offsetof(texture_t, supercontents),
+	};
+
+	memcpy(out, layout, sizeof(layout));
+	return sizeof(layout) / sizeof(layout[0]);
+}
+
 // As at the start of the engine.
 void oracle_fill_sine(void)
 {

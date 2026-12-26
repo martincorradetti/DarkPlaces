@@ -21,6 +21,7 @@ qbool Bridge_IsDedicated(void);
 qbool Bridge_FixesSRGB(void);
 int Bridge_MaxTextureSize(void);
 size_t Bridge_MemorySize(void *data);
+const float *Bridge_LightStyles(void);
 unsigned int *Bridge_FrameCounter(void);
 qbool Bridge_Is2D(void);
 
@@ -603,6 +604,11 @@ int Bridge_MaxTextureSize(void)
 size_t Bridge_MemorySize(void *data)
 {
 	return Mem_Size(data);
+}
+
+const float *Bridge_LightStyles(void)
+{
+	return r_refdef.scene.rtlightstylevalue;
 }
 
 // Where effects are added to the scene, its time, and from where it is seen.

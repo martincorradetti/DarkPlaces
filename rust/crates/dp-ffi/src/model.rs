@@ -112,13 +112,38 @@ pub struct Surface {
     pub texture: *const Texture,
     pub light_textures: [*const c_void; 2],
     pub bounds: Bounds,
-    pub lightmap: *const c_void,
+    /// Only for some formats.
+    pub lightmap: *const Lightmap,
     pub effect: *const c_void,
     /// Only for curves: the first triangle of the simpler version for collisions, how many there are,
     /// and how many vertices.
     pub collision: [c_int; 3],
     /// Whether it is in the order in which a dynamic mesh is drawn.
     pub included: bool,
+}
+
+/// `msurface_lightmapinfo_t`: the light on a surface of Quake 1 or 2.
+#[repr(C)]
+#[derive(Debug)]
+pub struct Lightmap {
+    pub texinfo: *const TextureInfo,
+    /// The numbers of the lights that change, up to the first 255.
+    pub styles: [u8; 4],
+    /// The colors for each style, row by row.
+    pub samples: *const [u8; 3],
+    directions: *const u8,
+    stains: *const u8,
+    /// The lowest texture coordinates, and how far the others are from them.
+    pub texture_mins: [c_int; 2],
+    pub extents: [c_int; 2],
+    origin: [c_int; 2],
+}
+
+/// The start of `mtexinfo_t`: how texture coordinates follow from a position.
+#[repr(C)]
+#[derive(Debug)]
+pub struct TextureInfo {
+    pub axes: [[f32; 4]; 2],
 }
 
 /// `surfmesh_t`
@@ -259,13 +284,14 @@ pub struct Brush {
 #[repr(C)]
 #[derive(Debug)]
 pub struct Hull {
-    nodes: *const c_void,
-    planes: *const MapPlane,
+    /// `mclipnode_t`
+    pub nodes: *const c_void,
+    pub planes: *const MapPlane,
     /// The node at the top. For the first hull, this is one of the nodes that are drawn.
     pub first_node: c_int,
-    last_node: c_int,
+    pub last_node: c_int,
     /// The box, as its lowest and highest corner and its size.
-    size: [Vec3<f32>; 3],
+    pub size: [Vec3<f32>; 3],
 }
 
 /// `model_brushq1_t`. The other formats use the first hull, too.
@@ -277,7 +303,10 @@ pub struct Quake1 {
     parts: [List; 5],
     pub hulls: [Hull; 16],
     compressed_clusters: List,
-    light_data: List,
+    // Always 0.
+    light_data_size: c_int,
+    /// The colors of all lightmaps.
+    pub light_data: *const u8,
     light_directions: *const u8,
     light_styles: List,
     light_updates: *const u8,

@@ -53,6 +53,70 @@ pub fn leaf_at<M: Map>(map: &M, mut node: M::Node, point: Vec3) -> Option<M::Lea
     }
 }
 
+/// How many planes a line down can meet inside of each other. No real map comes near this.
+const MAX_DEPTH: u32 = 4096;
+/// How many it can meet at all.
+const MAX_STEPS: u32 = 1 << 20;
+
+/// Goes straight down through a map, from one height to another, until `visit` returns true for a
+/// node with a plane on the way and the height there. Returns whether that happened.
+pub fn fall<M: Map>(
+    map: &M,
+    node: M::Node,
+    [x, y]: [f32; 2],
+    (from, to): (f32, f32),
+    visit: &mut impl FnMut(M::Node, f32) -> bool,
+) -> bool {
+    fall_through(map, node, [x, y], (from, to), visit, 0, &mut { MAX_STEPS })
+}
+
+fn fall_through<M: Map>(
+    map: &M,
+    mut node: M::Node,
+    [x, y]: [f32; 2],
+    (mut from, to): (f32, f32),
+    visit: &mut impl FnMut(M::Node, f32) -> bool,
+    mut depth: u32,
+    left: &mut u32,
+) -> bool {
+    while let Place::Split(plane, children) = map.place(node) {
+        // How far the ends are along the normal.
+        let (start, end) = match plane.axis {
+            0 => (x, x),
+            1 => (y, y),
+            2 => (from, to),
+            _ => {
+                let [a, b, c] = plane.normal;
+                let flat = x * a + y * b;
+                (flat + from * c, flat + to * c)
+            }
+        };
+        let near = usize::from(start < plane.dist);
+        if usize::from(end < plane.dist) == near {
+            node = children[near];
+            continue;
+        }
+        if depth >= MAX_DEPTH || *left == 0 {
+            return false;
+        }
+        *left -= 1;
+        depth += 1;
+        let height = if plane.axis == 2 {
+            plane.dist
+        } else {
+            from + (to - from) * (start - plane.dist) / (start - end)
+        };
+        let part = (from, height);
+        if fall_through(map, children[near], [x, y], part, visit, depth, left)
+            || visit(node, height)
+        {
+            return true;
+        }
+        (node, from) = (children[1 - near], height);
+    }
+    false
+}
+
 /// Passes each leaf that a box touches to `visit`, which can end the search. What is behind
 /// a plane comes first. Without enough space for the nodes that wait for their turn, some
 /// are left out.

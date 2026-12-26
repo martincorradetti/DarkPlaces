@@ -5,6 +5,7 @@
 
 use core::ffi::{c_char, c_int, c_uint, c_void};
 
+pub mod hulls;
 pub mod maps;
 pub mod models;
 pub mod places;
@@ -2239,6 +2240,138 @@ pub mod model_brush_bsp {
         pub fn _Mem_Free(data: *mut c_void, file: *const c_char, line: c_int);
         /// The number of blocks of memory that this thread has.
         pub fn oracle_allocations() -> c_int;
+    }
+}
+
+/// Traces through maps of Quake 1, and light on their floors, in `model_brush.c`.
+pub mod model_brush_hulls {
+    use super::*;
+    use dp_ffi::collision::{Surface, Trace};
+    use dp_ffi::model::Model;
+    use dp_math::vector::Vec3;
+    #[allow(missing_docs)]
+    unsafe extern "C" {
+        pub fn c_Mod_Q1BSP_SuperContentsFromNativeContents(number: c_int) -> c_int;
+        pub fn c_Mod_Q1BSP_NativeContentsFromSuperContents(contents: c_int) -> c_int;
+        pub fn c_Mod_Q1BSP_TracePoint(
+            model: *mut Model,
+            frames: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            solid: c_int,
+            skipped: c_int,
+            materials: c_int,
+        );
+        pub fn c_Mod_Q1BSP_TraceLine(
+            model: *mut Model,
+            frames: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            end: *const Vec3,
+            solid: c_int,
+            skipped: c_int,
+            materials: c_int,
+        );
+        pub fn c_Mod_Q1BSP_TraceLineAgainstSurfaces(
+            model: *mut Model,
+            frames: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            end: *const Vec3,
+            solid: c_int,
+            skipped: c_int,
+            materials: c_int,
+        );
+        pub fn c_Mod_Q1BSP_TraceBox(
+            model: *mut Model,
+            frames: *const c_void,
+            skeleton: *const c_void,
+            trace: *mut Trace,
+            start: *const Vec3,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            end: *const Vec3,
+            solid: c_int,
+            skipped: c_int,
+            materials: c_int,
+        );
+        pub fn c_Mod_Q1BSP_PointSuperContents(
+            model: *mut Model,
+            frame: c_int,
+            point: *const Vec3,
+        ) -> c_int;
+        pub fn c_Mod_Q1BSP_TraceLineOfSight(
+            model: *mut Model,
+            start: *const Vec3,
+            end: *const Vec3,
+            acceptmins: *const Vec3,
+            acceptmaxs: *const Vec3,
+        ) -> bool;
+        pub fn c_Mod_BSP_LightPoint(
+            model: *mut Model,
+            p: *const Vec3,
+            ambientcolor: *mut Vec3,
+            diffusecolor: *mut Vec3,
+            diffusenormal: *mut Vec3,
+        );
+        pub fn c_Mod_Q1BSP_RoundUpToHullSize(
+            model: *mut Model,
+            inmins: *const Vec3,
+            inmaxs: *const Vec3,
+            outmins: *mut Vec3,
+            outmaxs: *mut Vec3,
+        );
+        pub fn c_Collision_ClipTrace_Box(
+            trace: *mut Trace,
+            cmins: *const Vec3,
+            cmaxs: *const Vec3,
+            start: *const Vec3,
+            mins: *const Vec3,
+            maxs: *const Vec3,
+            end: *const Vec3,
+            solid: c_int,
+            skipped: c_int,
+            materials: c_int,
+            contents: c_int,
+            surface_flags: c_int,
+            texture: Surface,
+        );
+        pub fn c_Collision_ClipTrace_Point(
+            trace: *mut Trace,
+            cmins: *const Vec3,
+            cmaxs: *const Vec3,
+            start: *const Vec3,
+            solid: c_int,
+            skipped: c_int,
+            materials: c_int,
+            contents: c_int,
+            surface_flags: c_int,
+            texture: Surface,
+        );
+
+        /// Memory from a pool.
+        pub fn _Mem_Alloc(
+            pool: *mut c_void,
+            old: *mut c_void,
+            size: usize,
+            alignment: usize,
+            file: *const c_char,
+            line: c_int,
+        ) -> *mut c_void;
+        /// Like `oracle_model_layout`.
+        pub fn oracle_hull_layout(out: *mut usize) -> usize;
+        /// `mod_q1bsp_traceoutofsolid`, `mod_q1bsp_zero_hullsize_cutoff`,
+        /// `sv_gameplayfix_q1bsptracelinereportstexture`, and how bright the 256 lights are, for both
+        /// versions.
+        pub fn oracle_hull_settings(
+            out_of_solid: c_int,
+            cutoff: f32,
+            textures: c_int,
+            brightness: *const f32,
+        );
     }
 }
 

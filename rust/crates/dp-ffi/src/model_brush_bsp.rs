@@ -24,7 +24,7 @@ const SOLID: c_int = 1;
 
 unsafe extern "C" {
     /// The size of memory from `Mem_Alloc`.
-    fn Bridge_MemorySize(data: *mut c_void) -> usize;
+    pub(crate) fn Bridge_MemorySize(data: *mut c_void) -> usize;
     /// The sine of the angles from 0 to 319, where 256 is a full turn.
     static mod_md3_sin: [f32; 320];
 }
@@ -33,8 +33,8 @@ const _: () = assert!(size_of::<MapPlane>() == size_of::<Plane>());
 
 /// A map that is loaded.
 #[derive(Clone, Copy)]
-struct Loaded<'a> {
-    model: &'a Model,
+pub(crate) struct Loaded<'a> {
+    pub(crate) model: &'a Model,
     /// The sizes of the arrays in bytes.
     planes_size: usize,
     leafs_size: usize,
@@ -45,7 +45,7 @@ impl<'a> Loaded<'a> {
     ///
     /// The model must be completely loaded, and nothing may change it while this is in use.
     #[inline(always)]
-    unsafe fn new(model: *const Model) -> Self {
+    pub(crate) unsafe fn new(model: *const Model) -> Self {
         // SAFETY: the caller guarantees this.
         let model = unsafe { &*model };
         Self {
@@ -66,7 +66,7 @@ impl<'a> Loaded<'a> {
 
     /// The node at the top of the tree of this model.
     #[inline(always)]
-    fn root(&self) -> Option<*const Node> {
+    pub(crate) fn root(&self) -> Option<*const Node> {
         self.node(self.model.quake1.hulls[0].first_node)
     }
 

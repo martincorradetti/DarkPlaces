@@ -69,11 +69,19 @@ cvar_t mod_recalculatenodeboxes = {CF_CLIENT | CF_SERVER, "mod_recalculatenodebo
 
 cvar_t mod_obj_orientation = {CF_CLIENT | CF_SERVER, "mod_obj_orientation", "1", "fix orientation of OBJ models to the usual conventions (if zero, use coordinates as is)"};
 
+#ifdef DP_RUST_MODEL_BRUSH_HULLS
+texture_t mod_q1bsp_texture_solid;
+texture_t mod_q1bsp_texture_sky;
+texture_t mod_q1bsp_texture_lava;
+texture_t mod_q1bsp_texture_slime;
+texture_t mod_q1bsp_texture_water;
+#else // DP_RUST_MODEL_BRUSH_HULLS
 static texture_t mod_q1bsp_texture_solid;
 static texture_t mod_q1bsp_texture_sky;
 static texture_t mod_q1bsp_texture_lava;
 static texture_t mod_q1bsp_texture_slime;
 static texture_t mod_q1bsp_texture_water;
+#endif // DP_RUST_MODEL_BRUSH_HULLS
 
 #ifndef DP_RUST_MODEL_BRUSH_BSP
 static qbool Mod_Q3BSP_TraceLineOfSight(struct model_s *model, const vec3_t start, const vec3_t end, const vec3_t acceptmins, const vec3_t acceptmaxs);
@@ -642,6 +650,7 @@ int Mod_BSP_BoxTouchingVisibleLeafs(model_t *model, const unsigned char *visible
 void Mod_BSP_FindNonSolidLocation(model_t *model, const vec3_t in, vec3_t out, float radius);
 #endif // DP_RUST_MODEL_BRUSH_BSP
 
+#ifndef DP_RUST_MODEL_BRUSH_HULLS
 int Mod_Q1BSP_SuperContentsFromNativeContents(int nativecontents)
 {
 	switch(nativecontents)
@@ -1540,6 +1549,16 @@ static void Mod_Q1BSP_TraceLineAgainstSurfaces(struct model_s *model, const fram
 	Mod_Q1BSP_TraceLineAgainstSurfacesRecursiveBSPNode(&rhc, model, model->brush.data_nodes + rhc.hull->firstclipnode, rhc.start, rhc.end);
 	VectorMA(rhc.start, rhc.trace->fraction, rhc.dist, rhc.trace->endpos);
 }
+#else // DP_RUST_MODEL_BRUSH_HULLS
+void Mod_Q1BSP_TracePoint(model_t *model, const frameblend_t *frameblend, const skeleton_t *skeleton, trace_t *trace, const vec3_t start, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask);
+void Mod_Q1BSP_TraceLine(model_t *model, const frameblend_t *frameblend, const skeleton_t *skeleton, trace_t *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask);
+void Mod_Q1BSP_TraceBox(model_t *model, const frameblend_t *frameblend, const skeleton_t *skeleton, trace_t *trace, const vec3_t start, const vec3_t boxmins, const vec3_t boxmaxs, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask);
+int Mod_Q1BSP_PointSuperContents(model_t *model, int frame, const vec3_t point);
+void Mod_Q1BSP_TraceLineAgainstSurfaces(model_t *model, const frameblend_t *frameblend, const skeleton_t *skeleton, trace_t *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask);
+qbool Mod_Q1BSP_TraceLineOfSight(model_t *model, const vec3_t start, const vec3_t end, const vec3_t acceptmins, const vec3_t acceptmaxs);
+void Mod_BSP_LightPoint(model_t *model, const vec3_t p, vec3_t ambientcolor, vec3_t diffusecolor, vec3_t diffusenormal);
+void Mod_Q1BSP_RoundUpToHullSize(model_t *cmodel, const vec3_t inmins, const vec3_t inmaxs, vec3_t outmins, vec3_t outmaxs);
+#endif // DP_RUST_MODEL_BRUSH_HULLS
 
 static void Mod_BSP_DecompressVis(const unsigned char *in, const unsigned char *inend, unsigned char *out, unsigned char *outend)
 {
@@ -3876,6 +3895,7 @@ unsigned char *Mod_BSP_GetPVS(model_t *model, const vec3_t p);
 size_t Mod_BSP_FatPVS(model_t *model, const vec3_t org, vec_t radius, unsigned char **pvsbuffer, mempool_t *pool, qbool merge);
 #endif // DP_RUST_MODEL_BRUSH_BSP
 
+#ifndef DP_RUST_MODEL_BRUSH_HULLS
 static void Mod_Q1BSP_RoundUpToHullSize(model_t *cmodel, const vec3_t inmins, const vec3_t inmaxs, vec3_t outmins, vec3_t outmaxs)
 {
 	vec3_t size;
@@ -3906,6 +3926,7 @@ static void Mod_Q1BSP_RoundUpToHullSize(model_t *cmodel, const vec3_t inmins, co
 	VectorCopy(inmins, outmins);
 	VectorAdd(inmins, hull->clip_size, outmaxs);
 }
+#endif // DP_RUST_MODEL_BRUSH_HULLS
 
 void Mod_CollisionBIH_TraceLineAgainstSurfaces(model_t *model, const frameblend_t *frameblend, const skeleton_t *skeleton, trace_t *trace, const vec3_t start, const vec3_t end, int hitsupercontentsmask, int skipsupercontentsmask, int skipmaterialflagsmask);
 

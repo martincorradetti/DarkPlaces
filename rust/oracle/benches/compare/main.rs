@@ -42,6 +42,7 @@ mod meshqueue;
 mod mod_skeletal;
 mod model_alias;
 mod model_brush_bsp;
+mod model_brush_hulls;
 mod model_brush_quake3;
 mod model_brush_trace;
 mod model_brush_tree;
@@ -162,6 +163,7 @@ fn main() {
     mod_skeletal::run(&bench);
     model_alias::run(&bench);
     model_brush_bsp::run(&bench);
+    model_brush_hulls::run(&bench);
     model_brush_trace::run(&bench);
     model_brush_quake3::run(&bench);
     model_brush_tree::run(&bench);

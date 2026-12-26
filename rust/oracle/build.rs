@@ -1069,6 +1069,24 @@ const MIGRATED_PARTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "model_brush.c",
+        "model_brush_hulls",
+        &[
+            "Collision_ClipTrace_Box",
+            "Collision_ClipTrace_Point",
+            "Mod_BSP_LightPoint",
+            "Mod_Q1BSP_NativeContentsFromSuperContents",
+            "Mod_Q1BSP_PointSuperContents",
+            "Mod_Q1BSP_RoundUpToHullSize",
+            "Mod_Q1BSP_SuperContentsFromNativeContents",
+            "Mod_Q1BSP_TraceBox",
+            "Mod_Q1BSP_TraceLine",
+            "Mod_Q1BSP_TraceLineAgainstSurfaces",
+            "Mod_Q1BSP_TraceLineOfSight",
+            "Mod_Q1BSP_TracePoint",
+        ],
+    ),
+    (
+        "model_brush.c",
         "model_brush_portals",
         &[
             "Mod_BSP_LoadNodes_RecursiveSetParent",
